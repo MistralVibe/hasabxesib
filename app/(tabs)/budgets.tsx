@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
@@ -56,6 +56,7 @@ export default function BudgetsScreen() {
 
   const [editing, setEditing] = useState<Category | null>(null);
   const [capInput, setCapInput] = useState('');
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const openEdit = (cat: Category, currentCap?: number) => {
     setEditing(cat);
@@ -75,166 +76,204 @@ export default function BudgetsScreen() {
     setCapInput('');
   };
 
-  const confirmDelete = (budgetId: string) => {
+  const confirmDelete = (budgetId: string, afterDelete?: () => void) => {
     Alert.alert(t('budgets.deleteTitle'), t('budgets.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('common.delete'), style: 'destructive', onPress: () => removeBudget(budgetId) },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => {
+          removeBudget(budgetId);
+          afterDelete?.();
+        },
+      },
     ]);
+  };
+
+  const editingBudget = editing ? budgets.find((b) => b.categoryId === editing.id) : undefined;
+
+  // The editor lives at the bottom of a long list; bring it into view once it
+  // has been laid out. `y` is relative to the scroll content, so subtracting the
+  // screen padding leaves a small breathing gap above the card.
+  const scrollEditorIntoView = (y: number) => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - theme.spacing.md), animated: true });
   };
 
 
   return (
-    <Screen>
-      <Text style={[styles.title, { color: c.text, fontSize: theme.type.title }]}>{t('budgets.title')}</Text>
+    <Screen scroll={false}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.flex}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={[styles.title, { color: c.text, fontSize: theme.type.title }]}>{t('budgets.title')}</Text>
 
-      {budgets.length > 0 ? (
-        <Card style={styles.summary}>
-          <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('budgets.totalBudget')}</Text>
-          <View style={styles.summaryRow}>
-            <Text style={[{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}>
-              {money(summary.totalSpent)} / {money(summary.totalBudget)}
-            </Text>
-            <Text style={{ color: budgetStatusColor(summary.status, { ok: c.income, warning: c.warning, danger: c.danger }), fontWeight: '700', fontSize: theme.type.caption }}>
-              {Math.round(summary.ratio * 100)}%
-            </Text>
-          </View>
-          <ProgressBar ratio={summary.ratio} color={budgetStatusColor(summary.status, { ok: c.accent, warning: c.warning, danger: c.danger })} />
-        </Card>
-      ) : null}
+        {budgets.length > 0 ? (
+          <Card style={styles.summary}>
+            <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('budgets.totalBudget')}</Text>
+            <View style={styles.summaryRow}>
+              <Text style={[{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}>
+                {money(summary.totalSpent)} / {money(summary.totalBudget)}
+              </Text>
+              <Text style={{ color: budgetStatusColor(summary.status, { ok: c.income, warning: c.warning, danger: c.danger }), fontWeight: '700', fontSize: theme.type.caption }}>
+                {Math.round(summary.ratio * 100)}%
+              </Text>
+            </View>
+            <ProgressBar ratio={summary.ratio} color={budgetStatusColor(summary.status, { ok: c.accent, warning: c.warning, danger: c.danger })} />
+          </Card>
+        ) : null}
 
-      <SectionTitle title={t('budgets.title')} />
-      {budgets.length === 0 && unbudgeted.length === 0 ? (
-        <EmptyState icon="pie-chart-outline" title={t('budgets.emptyTitle')} body={t('budgets.emptyBody')} />
-      ) : (
-        <FlashList
-          data={progress}
-          keyExtractor={(p) => p.budget.id}
-          scrollEnabled={false}
-          renderItem={({ item: p }) => {
-            const cat = categories.find((x) => x.id === p.budget.categoryId);
-            if (!cat) return null;
-            const catName = cat.nameKey ? categoryLabel(cat) : cat.name;
-            return (
+        <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('budgets.add')}</Text>
+        <View style={styles.chips}>
+          {expenseCategories.map((cat) => (
+            <Pressable
+              key={cat.id}
+              onPress={() => openEdit(cat, budgets.find((b) => b.categoryId === cat.id)?.amount)}
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('budgets.add')}: ${cat.nameKey ? categoryLabel(cat) : cat.name}`}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  borderColor: c.border,
+                  backgroundColor: c.surface,
+                  borderRadius: theme.radii.full,
+                  borderCurve: 'continuous',
+                  opacity: pressed ? PRESSED_OPACITY : 1,
+                },
+              ]}
+            >
+              <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
+              <Text style={{ color: c.text, fontSize: theme.type.caption, marginLeft: 6 }}>
+                {cat.nameKey ? categoryLabel(cat) : cat.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <SectionTitle title={t('budgets.yourBudgets')} />
+        {budgets.length === 0 && unbudgeted.length === 0 ? (
+          <EmptyState icon="pie-chart-outline" title={t('budgets.emptyTitle')} body={t('budgets.emptyBody')} />
+        ) : (
+          <FlashList
+            data={progress}
+            keyExtractor={(p) => p.budget.id}
+            scrollEnabled={false}
+            renderItem={({ item: p }) => {
+              const cat = categories.find((x) => x.id === p.budget.categoryId);
+              if (!cat) return null;
+              const catName = cat.nameKey ? categoryLabel(cat) : cat.name;
+              return (
+                <Pressable
+                  onPress={() => openEdit(cat, p.cap)}
+                  onLongPress={() => confirmDelete(p.budget.id)}
+                  hitSlop={ROW_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${catName}, ${budgetStatusLabel(p.status, t)}, ${t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}`}
+                  style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+                >
+                  <Card style={styles.row}>
+                    <CategoryIcon icon={cat.icon} color={cat.color} />
+                    <View style={styles.flex}>
+                      <View style={styles.summaryRow}>
+                        <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>
+                          {cat.nameKey ? categoryLabel(cat) : cat.name}
+                        </Text>
+                        <Text style={{ color: budgetStatusColor(p.status, { ok: c.income, warning: c.warning, danger: c.danger }), fontSize: theme.type.caption, fontWeight: '700' }}>
+                          {budgetStatusLabel(p.status, t)}
+                        </Text>
+                      </View>
+                      <ProgressBar ratio={p.ratio} color={budgetStatusColor(p.status, { ok: c.accent, warning: c.warning, danger: c.danger })} />
+                      <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 4 }, tabularNums]}>
+                        {t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}
+                        {p.status === 'exceeded' ? ` · ${t('budgets.overBy', { amount: money(p.spent - p.cap) })}` : p.status === 'warning' ? '' : ` · ${t('budgets.remaining', { amount: money(p.cap - p.spent) })}`}
+                      </Text>
+                    </View>
+                  </Card>
+                </Pressable>
+              );
+            }}
+          />
+        )}
+
+        {unbudgeted.length > 0 ? (
+          <>
+            <SectionTitle title={t('common.all')} style={styles.gap} />
+            {unbudgeted.map(({ category, spent }) => (
               <Pressable
-                onPress={() => openEdit(cat, p.cap)}
-                onLongPress={() => confirmDelete(p.budget.id)}
+                key={category.id}
+                onPress={() => openEdit(category)}
                 hitSlop={ROW_HIT_SLOP}
                 accessibilityRole="button"
-                accessibilityLabel={`${catName}, ${budgetStatusLabel(p.status, t)}, ${t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}`}
+                accessibilityLabel={`${category.nameKey ? categoryLabel(category) : category.name}, ${money(spent)}, ${t('home.noBudget')}`}
                 style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
               >
                 <Card style={styles.row}>
-                  <CategoryIcon icon={cat.icon} color={cat.color} />
+                  <CategoryIcon icon={category.icon} color={category.color} />
                   <View style={styles.flex}>
-                    <View style={styles.summaryRow}>
-                      <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>
-                        {cat.nameKey ? categoryLabel(cat) : cat.name}
-                      </Text>
-                      <Text style={{ color: budgetStatusColor(p.status, { ok: c.income, warning: c.warning, danger: c.danger }), fontSize: theme.type.caption, fontWeight: '700' }}>
-                        {budgetStatusLabel(p.status, t)}
-                      </Text>
-                    </View>
-                    <ProgressBar ratio={p.ratio} color={budgetStatusColor(p.status, { ok: c.accent, warning: c.warning, danger: c.danger })} />
-                    <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 4 }, tabularNums]}>
-                      {t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}
-                      {p.status === 'exceeded' ? ` · ${t('budgets.overBy', { amount: money(p.spent - p.cap) })}` : p.status === 'warning' ? '' : ` · ${t('budgets.remaining', { amount: money(p.cap - p.spent) })}`}
+                    <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>
+                      {category.nameKey ? categoryLabel(category) : category.name}
+                    </Text>
+                    <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
+                      {money(spent)} · {t('home.noBudget')}
                     </Text>
                   </View>
                 </Card>
               </Pressable>
-            );
-          }}
-        />
-      )}
+            ))}
+          </>
+        ) : null}
 
-      {unbudgeted.length > 0 ? (
-        <>
-          <SectionTitle title={t('common.all')} style={styles.gap} />
-          {unbudgeted.map(({ category, spent }) => (
-            <Pressable
-              key={category.id}
-              onPress={() => openEdit(category)}
-              hitSlop={ROW_HIT_SLOP}
-              accessibilityRole="button"
-              accessibilityLabel={`${category.nameKey ? categoryLabel(category) : category.name}, ${money(spent)}, ${t('home.noBudget')}`}
-              style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
-            >
-              <Card style={styles.row}>
-                <CategoryIcon icon={category.icon} color={category.color} />
-                <View style={styles.flex}>
-                  <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>
-                    {category.nameKey ? categoryLabel(category) : category.name}
-                  </Text>
-                  <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
-                    {money(spent)} · {t('home.noBudget')}
-                  </Text>
-                </View>
-              </Card>
-            </Pressable>
-          ))}
-        </>
-      ) : null}
-
-      <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption, marginTop: 12 }]}>{t('budgets.add')}</Text>
-      <View style={styles.chips}>
-        {expenseCategories.map((cat) => (
-          <Pressable
-            key={cat.id}
-            onPress={() => openEdit(cat, budgets.find((b) => b.categoryId === cat.id)?.amount)}
-            hitSlop={CHIP_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('budgets.add')}: ${cat.nameKey ? categoryLabel(cat) : cat.name}`}
-            style={({ pressed }) => [
-              styles.chip,
-              {
-                borderColor: c.border,
-                backgroundColor: c.surface,
-                borderRadius: theme.radii.full,
-                borderCurve: 'continuous',
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              },
-            ]}
-          >
-            <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
-            <Text style={{ color: c.text, fontSize: theme.type.caption, marginLeft: 6 }}>
-              {cat.nameKey ? categoryLabel(cat) : cat.name}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {editing ? (
-        <Card style={styles.editor}>
-          <Text style={{ color: c.text, fontWeight: '700', fontSize: theme.type.body, marginBottom: 8 }}>
-            {editing.nameKey ? categoryLabel(editing) : editing.name}
-          </Text>
-          <TextInput
-            value={capInput}
-            onChangeText={setCapInput}
-            placeholder={t('budgets.capPlaceholder')}
-            placeholderTextColor={c.textSecondary}
-            keyboardType="decimal-pad"
-            autoFocus
-            style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
-          />
-          <View style={styles.editorButtons}>
-            <Button title={t('common.cancel')} variant="ghost" onPress={() => setEditing(null)} style={styles.flex} />
-            <Button title={t('common.save')} onPress={saveBudget} style={styles.flex} />
+        {editing ? (
+          <View onLayout={(e) => scrollEditorIntoView(e.nativeEvent.layout.y)}>
+            <Card style={styles.editor}>
+              <Text style={{ color: c.text, fontWeight: '700', fontSize: theme.type.body, marginBottom: 8 }}>
+                {editing.nameKey ? categoryLabel(editing) : editing.name}
+              </Text>
+              <TextInput
+                value={capInput}
+                onChangeText={setCapInput}
+                placeholder={t('budgets.capPlaceholder')}
+                placeholderTextColor={c.textSecondary}
+                keyboardType="decimal-pad"
+                autoFocus
+                style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
+              />
+              <View style={styles.editorButtons}>
+                <Button title={t('common.cancel')} variant="ghost" onPress={() => setEditing(null)} style={styles.flex} />
+                <Button title={t('common.save')} onPress={saveBudget} style={styles.flex} />
+              </View>
+              {editingBudget ? (
+                <Button
+                  title={t('common.delete')}
+                  variant="danger"
+                  onPress={() =>
+                    confirmDelete(editingBudget.id, () => {
+                      setEditing(null);
+                      setCapInput('');
+                    })
+                  }
+                />
+              ) : null}
+            </Card>
           </View>
-        </Card>
-      ) : null}
+        ) : null}
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  content: { flexGrow: 1, paddingBottom: 32 },
   title: { fontWeight: '800', marginBottom: 12 },
   summary: { marginBottom: 16, gap: 6 },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8, paddingVertical: 10 },
   flex: { flex: 1 },
   gap: { marginTop: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4, marginBottom: 16 },
   chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderWidth: StyleSheet.hairlineWidth },
   label: { fontWeight: '600' },
   editor: { marginTop: 16, gap: 8 },
