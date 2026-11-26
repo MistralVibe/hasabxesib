@@ -105,6 +105,7 @@ export const en = {
     categoryName: 'Category name',
     noAccountsTitle: 'No accounts yet',
     noAccountsBody: 'Create an account before adding a transaction.',
+    ofAvailable: 'of {amount} available',
   },
   budgets: {
     title: 'Budgets',

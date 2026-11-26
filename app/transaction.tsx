@@ -4,6 +4,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
@@ -17,10 +19,22 @@ import { TransactionType } from '@/domain/types';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { DateField } from '@/components/ui/DateField';
-import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { tabularNums } from '@/components/ui/tabular';
-import { CHIP_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
+import { CHIP_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+
+/**
+ * Prototype fidelity (prototype-transaction-modal.html): selected segments use
+ * deepened fills (--expFill/--incFill) so the white label keeps contrast in
+ * both themes — the semantic type colors are too light for white text in dark.
+ */
+const SEGMENT_FILL: Record<TransactionType, string> = {
+  expense: '#E11D48',
+  income: '#047857',
+};
+
+/** Save glow — the modal's only gradient gets the prototype's grad1-based shadow. */
+const SAVE_SHADOW = '0px 12px 30px rgba(79, 70, 229, 0.42)';
 
 /** Validation messages, each rendered next to the field it belongs to. */
 type FieldErrors = {
@@ -37,12 +51,13 @@ export default function TransactionModal() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const categoryLabel = useCategoryLabel();
-  const { money } = useFormatters();
-  const { accounts, categories, transactions, addTransaction, updateTransaction, removeTransaction } = useDataStore(
+  const { money, currency } = useFormatters();
+  const { accounts, categories, transactions, balanceOf, addTransaction, updateTransaction, removeTransaction } = useDataStore(
     useShallow((s) => ({
       accounts: s.accounts,
       categories: s.categories,
       transactions: s.transactions,
+      balanceOf: s.balanceOf,
       addTransaction: s.addTransaction,
       updateTransaction: s.updateTransaction,
       removeTransaction: s.removeTransaction,
@@ -65,6 +80,8 @@ export default function TransactionModal() {
   const c = theme.colors;
   const visibleCategories = useMemo(() => categories.filter((cat) => cat.type === type), [categories, type]);
   const amount = parseAmountInput(amountInput);
+  const typeColor = type === 'income' ? c.income : c.expense;
+  const selectedAccount = accounts.find((a) => a.id === accountId);
 
   /** Drop stale messages as soon as the user edits anything. */
   const clearErrors = () => setErrors((prev) => (Object.keys(prev).length === 0 ? prev : {}));
@@ -77,8 +94,8 @@ export default function TransactionModal() {
       });
       return;
     }
-    const currency = useSettingsStore.getState().settings.currency;
-    const minorUnits = toMinor(amountInput, currency);
+    const cur = useSettingsStore.getState().settings.currency;
+    const minorUnits = toMinor(amountInput, cur);
     if (minorUnits === null || minorUnits <= 0) { setErrors({ amount: t('errors.invalidAmount') }); return; }
     setErrors({});
     const input = { accountId, categoryId, type, amount: minorUnits, note, date };
@@ -106,118 +123,191 @@ export default function TransactionModal() {
     <SafeAreaView style={[styles.root, { backgroundColor: c.background }]} edges={['top', 'bottom']}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ padding: theme.spacing.md, paddingBottom: theme.spacing.md + keyboardInset, gap: 12 }}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 26 + keyboardInset }]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }}>
-          {existing ? t('transactions.edit') : t('transactions.add')}
-        </Text>
-
-        <SegmentedControl
-          options={[
-            { value: 'expense', label: t('common.expense') },
-            { value: 'income', label: t('common.income') },
-          ]}
-          value={type}
-          onChange={(v) => { setType(v); setCategoryId(undefined); clearErrors(); }}
-          getColor={(v) => (v === 'income' ? c.income : c.expense)}
-        />
-
-        <TextInput
-          value={amountInput}
-          onChangeText={(v) => { setAmountInput(v); clearErrors(); }}
-          placeholder={t('transactions.amountPlaceholder')}
-          placeholderTextColor={c.textSecondary}
-          keyboardType="decimal-pad"
-          autoFocus={!existing}
-          style={[styles.bigInput, { color: c.text, borderColor: errors.amount ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', fontSize: theme.type.title }]}
-        />
-        {errors.amount ? (
-          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.amount}</Text>
-        ) : null}
-        {amount !== null ? (
-          <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
-            ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
+        {/* header */}
+        <View style={styles.headRow}>
+          <Text style={[styles.title, { color: c.text }]}>
+            {existing ? t('transactions.edit') : t('transactions.add')}
           </Text>
-        ) : null}
-
-        <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('common.category')}</Text>
-        <View style={styles.chips}>
-          {visibleCategories.map((cat) => (
-            <Pressable
-              key={cat.id}
-              onPress={() => { setCategoryId(cat.id); clearErrors(); }}
-              hitSlop={CHIP_HIT_SLOP}
-              accessibilityRole="button"
-              accessibilityLabel={cat.nameKey ? categoryLabel(cat) : cat.name}
-              accessibilityState={{ selected: categoryId === cat.id }}
-              style={({ pressed }) => [
-                styles.chip,
-                {
-                  borderColor: categoryId === cat.id ? cat.color : c.border,
-                  backgroundColor: categoryId === cat.id ? `${cat.color}22` : c.surface,
-                  borderRadius: theme.radii.full,
-                  borderCurve: 'continuous',
-                  opacity: pressed ? PRESSED_OPACITY : 1,
-                },
-              ]}
-            >
-              <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
-              <Text style={{ color: c.text, fontSize: theme.type.caption, marginLeft: 6 }}>
-                {cat.nameKey ? categoryLabel(cat) : cat.name}
-              </Text>
-            </Pressable>
-          ))}
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={ICON_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+            style={({ pressed }) => [
+              styles.closeBtn,
+              {
+                backgroundColor: c.surface,
+                borderColor: c.border,
+                borderRadius: theme.radii.full,
+                borderCurve: 'continuous',
+                opacity: pressed ? PRESSED_OPACITY : 1,
+              },
+            ]}
+          >
+            <Ionicons name="close" size={18} color={c.textSecondary} />
+          </Pressable>
         </View>
-        {errors.category ? (
-          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.category}</Text>
-        ) : null}
 
-        <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('common.account')}</Text>
-        <View style={styles.chips}>
-          {accounts.map((a) => (
-            <Pressable
-              key={a.id}
-              onPress={() => { setAccountId(a.id); clearErrors(); }}
-              hitSlop={CHIP_HIT_SLOP}
-              accessibilityRole="button"
-              accessibilityLabel={a.name}
-              accessibilityState={{ selected: accountId === a.id }}
-              style={({ pressed }) => [
-                styles.chip,
-                {
-                  borderColor: accountId === a.id ? c.accent : c.border,
-                  backgroundColor: accountId === a.id ? c.accentSoft : c.surface,
-                  borderRadius: theme.radii.full,
-                  borderCurve: 'continuous',
-                  opacity: pressed ? PRESSED_OPACITY : 1,
-                },
-              ]}
-            >
-              <Text style={{ color: c.text, fontSize: theme.type.caption }}>{a.name}</Text>
-            </Pressable>
-          ))}
+        {/* type segmented control */}
+        <View style={{ marginTop: 18 }}>
+          <SegmentedControl
+            options={[
+              { value: 'expense', label: t('common.expense') },
+              { value: 'income', label: t('common.income') },
+            ]}
+            value={type}
+            onChange={(v) => { setType(v); setCategoryId(undefined); clearErrors(); }}
+            getColor={(v) => SEGMENT_FILL[v]}
+          />
         </View>
-        {errors.account ? (
-          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.account}</Text>
-        ) : null}
 
+        {/* amount hero — borderless, centered, large type */}
+        <View style={styles.hero}>
+          <Text style={[styles.currencyCaption, { color: c.textSecondary }]}>{currency}</Text>
+          <TextInput
+            value={amountInput}
+            onChangeText={(v) => { setAmountInput(v); clearErrors(); }}
+            placeholder={t('transactions.amountPlaceholder')}
+            placeholderTextColor={c.textSecondary}
+            keyboardType="decimal-pad"
+            autoFocus={!existing}
+            cursorColor={typeColor}
+            selectionColor={typeColor}
+            style={[styles.heroInput, { color: c.text }, tabularNums]}
+          />
+          {selectedAccount ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.avail, { color: c.textSecondary }, tabularNums]}>
+              {t('transactions.ofAvailable', { amount: money(balanceOf(selectedAccount.id)) })}
+            </Text>
+          ) : null}
+          {errors.amount ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.heroError, { color: c.danger }]}>{errors.amount}</Text>
+          ) : null}
+          {amount !== null ? (
+            <Text style={[styles.heroHint, { color: c.textSecondary }, tabularNums]}>
+              ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* category chips */}
+        <View style={styles.section}>
+          <Text style={[styles.caption, { color: c.textSecondary }]}>{t('common.category')}</Text>
+          <View style={styles.chips}>
+            {visibleCategories.map((cat) => (
+              <Pressable
+                key={cat.id}
+                onPress={() => { setCategoryId(cat.id); clearErrors(); }}
+                hitSlop={CHIP_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel={cat.nameKey ? categoryLabel(cat) : cat.name}
+                accessibilityState={{ selected: categoryId === cat.id }}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    borderColor: categoryId === cat.id ? cat.color : c.border,
+                    backgroundColor: categoryId === cat.id ? `${cat.color}22` : c.surface,
+                    borderRadius: theme.radii.full,
+                    borderCurve: 'continuous',
+                    opacity: pressed ? PRESSED_OPACITY : 1,
+                  },
+                ]}
+              >
+                <View
+                  style={[styles.dot, { backgroundColor: cat.color, borderRadius: 4.5, borderCurve: 'continuous' }]}
+                />
+                <Text style={[styles.chipText, { color: c.text }]}>
+                  {cat.nameKey ? categoryLabel(cat) : cat.name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          {errors.category ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.fieldError, { color: c.danger }]}>{errors.category}</Text>
+          ) : null}
+        </View>
+
+        {/* account chips */}
+        <View style={styles.section}>
+          <Text style={[styles.caption, { color: c.textSecondary }]}>{t('common.account')}</Text>
+          <View style={styles.chips}>
+            {accounts.map((a) => (
+              <Pressable
+                key={a.id}
+                onPress={() => { setAccountId(a.id); clearErrors(); }}
+                hitSlop={CHIP_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel={a.name}
+                accessibilityState={{ selected: accountId === a.id }}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    borderColor: accountId === a.id ? c.accent : c.border,
+                    backgroundColor: accountId === a.id ? c.accentSoft : c.surface,
+                    borderRadius: theme.radii.full,
+                    borderCurve: 'continuous',
+                    opacity: pressed ? PRESSED_OPACITY : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: c.text }]}>{a.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {errors.account ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.fieldError, { color: c.danger }]}>{errors.account}</Text>
+          ) : null}
+        </View>
+
+        {/* note */}
         <TextInput
           value={note}
           onChangeText={(v) => { setNote(v); clearErrors(); }}
           placeholder={t('transactions.notePlaceholder')}
           placeholderTextColor={c.textSecondary}
-          style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.surface }]}
+          style={[styles.input, { color: c.text, backgroundColor: c.surface, borderColor: c.border, borderRadius: 18, borderCurve: 'continuous' }]}
         />
-        <DateField label={t('common.date')} value={date} onChange={setDate} />
+
+        {/* date */}
+        <View style={{ marginTop: 26 }}>
+          <DateField value={date} onChange={setDate} />
+        </View>
 
         {errors.general ? (
-          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.generalError, { color: c.danger }]}>{errors.general}</Text>
         ) : null}
 
-        <Button title={t('common.save')} onPress={save} />
-        {existing ? <Button title={t('common.delete')} variant="danger" onPress={confirmDelete} /> : null}
-        <Button title={t('common.cancel')} variant="ghost" onPress={() => router.back()} />
+        {/* actions — Save is the modal's only gradient */}
+        <View style={styles.actions}>
+          <Pressable
+            onPress={save}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.save')}
+            style={({ pressed }) => [
+              styles.saveBtn,
+              {
+                borderRadius: theme.radii.full,
+                borderCurve: 'continuous',
+                boxShadow: SAVE_SHADOW,
+                opacity: pressed ? PRESSED_OPACITY : 1,
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={[c.accent, c.accent2]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.saveGradient, { borderRadius: theme.radii.full, borderCurve: 'continuous' }]}
+            >
+              <Text style={styles.saveText}>{t('common.save')}</Text>
+            </LinearGradient>
+          </Pressable>
+          {existing ? <Button title={t('common.delete')} variant="danger" onPress={confirmDelete} /> : null}
+          <Button title={t('common.cancel')} variant="ghost" onPress={() => router.back()} />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -225,11 +315,35 @@ export default function TransactionModal() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  segmentRow: { flexDirection: 'row', gap: 8 },
-  segment: { flex: 1, paddingVertical: 12, alignItems: 'center', borderWidth: StyleSheet.hairlineWidth },
-  bigInput: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 14, fontWeight: '800', textAlign: 'center' },
-  input: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 10 },
-  label: { marginTop: 4, fontWeight: '600' },
+  scrollContent: { paddingHorizontal: 22, paddingTop: 8 },
+  headRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  hero: { marginTop: 26, alignItems: 'center' },
+  currencyCaption: { fontSize: 12, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase' },
+  heroInput: {
+    marginTop: 6,
+    fontSize: 50,
+    fontWeight: '800',
+    letterSpacing: -2,
+    textAlign: 'center',
+    paddingVertical: 4,
+    minWidth: 180,
+  },
+  avail: { marginTop: 10, fontSize: 13, fontWeight: '600' },
+  heroError: { marginTop: 8, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+  heroHint: { marginTop: 6, fontSize: 13, textAlign: 'center' },
+  section: { marginTop: 26 },
+  caption: { fontSize: 13, fontWeight: '600', marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderWidth: StyleSheet.hairlineWidth },
+  chip: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1.5 },
+  dot: { width: 9, height: 9 },
+  chipText: { fontSize: 14, fontWeight: '600', marginLeft: 7 },
+  fieldError: { marginTop: 8, fontSize: 13, fontWeight: '600' },
+  input: { marginTop: 26, minHeight: 54, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, borderWidth: StyleSheet.hairlineWidth },
+  generalError: { marginTop: 18, fontSize: 16 },
+  actions: { marginTop: 30, gap: 10 },
+  saveBtn: { overflow: 'hidden' },
+  saveGradient: { minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  saveText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800', letterSpacing: 0.2 },
 });

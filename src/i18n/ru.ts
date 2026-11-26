@@ -107,6 +107,7 @@ export const ru: Dictionary = {
     categoryName: 'Название категории',
     noAccountsTitle: 'Счетов пока нет',
     noAccountsBody: 'Сначала создайте счёт.',
+    ofAvailable: 'из {amount} доступно',
   },
   budgets: {
     title: 'Бюджеты',
