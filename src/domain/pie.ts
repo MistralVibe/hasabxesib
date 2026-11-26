@@ -18,6 +18,13 @@ export interface PieSlice {
   share: number;
 }
 
+/** Centre-hole comparison chip (prototype .vschip): text + tint pair. */
+export interface PieChip {
+  text: string;
+  color: string;
+  background: string;
+}
+
 /** Slivers below this many degrees are not worth a view pair. */
 const MIN_ARC_DEG = 0.05;
 

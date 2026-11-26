@@ -183,7 +183,7 @@ export const en = {
     cashIn: 'In',
     cashOut: 'Out',
     cashNet: 'Net',
-    vsPrevMonth: '{percent}% vs {month}',
+    vsPrevMonth: '{direction}{percent}% vs {month}',
     a11yByCategory: 'Spending by category, total {total}, top: {category} {percent}%',
     a11yByCategoryEmpty: 'Spending by category, no data for this month',
     a11yIncomeExpense: 'Income vs expenses, last 12 months: income {income}, expenses {expense}',

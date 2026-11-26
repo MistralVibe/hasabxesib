@@ -57,14 +57,14 @@ export function spendingTrend(transactions: Transaction[], endMonthKey: string, 
 }
 
 /**
- * Percent change of a month's total spending vs the previous month.
- * Null when the previous month has no spending to compare against.
+ * Change in a month's total spending vs the previous month, as a ratio
+ * (0.5 = +50%, -1 = spending stopped). Null when the previous month has no
+ * spending to compare against.
  */
-export function spendingChangePercent(transactions: Transaction[], monthKey: string): number | null {
+export function spendingChangeRatio(transactions: Transaction[], monthKey: string): number | null {
   const [previous, current] = monthlyIncomeExpense(transactions, monthKey, 2);
   if (previous.expense <= 0) return null;
-  const delta = current.expense - previous.expense;
-  return (delta / previous.expense) * 100;
+  return (current.expense - previous.expense) / previous.expense;
 }
 
 /** Biggest expense transactions of a month. */

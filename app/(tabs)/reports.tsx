@@ -14,8 +14,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
-import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangePercent, spendingTrend } from '@/domain/reports';
-import { pieArcs } from '@/domain/pie';
+import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangeRatio, spendingTrend } from '@/domain/reports';
+import { pieArcs, PieChip } from '@/domain/pie';
 import { addMonths, monthKeyOf, startOfDayISO } from '@/domain/dates';
 import { formatAmount } from '@/domain/money';
 import { Transaction } from '@/domain/types';
@@ -35,7 +35,7 @@ const PIE_SIZE = 168;
 const PIE_RADIUS = PIE_SIZE / 2;
 /** Inset of the centre hole that carries the total + comparison chip. */
 const PIE_HOLE_INSET = 32;
-const DONUT_MAX_SLICES = 5;
+const PIE_MAX_SLICES = 5;
 const TREND_HEIGHT = 124;
 const BAR_CHART_HEIGHT = 150;
 /** Headroom above the tallest bar so the dominant month's value labels fit. */
@@ -76,7 +76,7 @@ function CardTitle({ title, color }: { title: string; color: string }) {
  * and a surface-coloured hole carries the centre total, caption and
  * comparison chip.
  */
-function Donut({
+function SpendingPie({
   slices,
   centerLabel,
   centerCaption,
@@ -86,7 +86,7 @@ function Donut({
   slices: { color: string; share: number }[];
   centerLabel: string;
   centerCaption: string;
-  centerChip: { text: string; color: string; background: string } | null;
+  centerChip: PieChip | null;
   accessibilityLabel: string;
 }) {
   const { theme } = useTheme();
@@ -127,6 +127,7 @@ function Donut({
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
+          minimumFontScale={0.6}
           style={[styles.pieCenterLabel, { color: theme.colors.text }, tabularNums]}
         >
           {centerLabel}
@@ -361,10 +362,10 @@ export default function ReportsScreen() {
     () => spendingByCategory(transactions, categories, monthKey),
     [transactions, categories, monthKey],
   );
-  const donutRows = useMemo(() => byCategory.slice(0, DONUT_MAX_SLICES), [byCategory]);
-  const donutSlices = useMemo(
-    () => donutRows.map((row) => ({ color: row.category.color, share: row.share })),
-    [donutRows],
+  const pieRows = useMemo(() => byCategory.slice(0, PIE_MAX_SLICES), [byCategory]);
+  const pieSlices = useMemo(
+    () => pieRows.map((row) => ({ color: row.category.color, share: row.share })),
+    [pieRows],
   );
   const monthly = useMemo(
     () => monthlyIncomeExpense(transactions, monthKey, WINDOW_MONTHS),
@@ -373,8 +374,8 @@ export default function ReportsScreen() {
   const trend = useMemo(() => spendingTrend(transactions, monthKey, WINDOW_MONTHS), [transactions, monthKey]);
   const trendValues = useMemo(() => trend.map((p) => p.total), [trend]);
   const biggest = useMemo(() => biggestTransactions(transactions, monthKey, 5), [transactions, monthKey]);
-  const changePercent = useMemo(
-    () => spendingChangePercent(transactions, monthKey),
+  const changeRatio = useMemo(
+    () => spendingChangeRatio(transactions, monthKey),
     [transactions, monthKey],
   );
 
@@ -416,25 +417,28 @@ export default function ReportsScreen() {
   // Prototype .vschip: the selected month's spending vs the previous month.
   // Hidden when the previous month has no spending to compare against.
   const prevMonthKey = monthKeyOf(addMonths(`${monthKey}-01`, -1));
-  let centerChip: { text: string; color: string; background: string } | null = null;
-  if (changePercent !== null) {
-    const rounded = Math.round(Math.abs(changePercent));
-    const vsText = t('reports.vsPrevMonth', { percent: rounded, month: shortMonth(prevMonthKey, locale) });
-    if (rounded === 0) {
-      centerChip = { text: vsText, color: c.textSecondary, background: surface2 };
-    } else if (changePercent > 0) {
-      centerChip = {
-        text: `▲ ${vsText}`,
-        color: c.expense,
-        background: isDark ? 'rgba(251,113,133,0.16)' : 'rgba(190,18,60,0.1)',
-      };
-    } else {
-      centerChip = {
-        text: `▼ ${vsText}`,
-        color: c.income,
-        background: isDark ? 'rgba(52,211,153,0.16)' : 'rgba(4,120,87,0.1)',
-      };
-    }
+  let centerChip: PieChip | null = null;
+  if (changeRatio !== null) {
+    const rounded = Math.round(Math.abs(changeRatio) * 100);
+    const vsText = t('reports.vsPrevMonth', {
+      direction: rounded === 0 ? '' : changeRatio > 0 ? '▲ ' : '▼ ',
+      percent: rounded,
+      month: shortMonth(prevMonthKey, locale),
+    });
+    centerChip =
+      rounded === 0
+        ? { text: vsText, color: c.textSecondary, background: surface2 }
+        : changeRatio > 0
+          ? {
+              text: vsText,
+              color: c.expense,
+              background: isDark ? 'rgba(251,113,133,0.16)' : 'rgba(190,18,60,0.1)',
+            }
+          : {
+              text: vsText,
+              color: c.income,
+              background: isDark ? 'rgba(52,211,153,0.16)' : 'rgba(4,120,87,0.1)',
+            };
   }
 
   const canGoNext = monthKey < thisMonth;
@@ -444,8 +448,8 @@ export default function ReportsScreen() {
 
   // Screen-reader summaries: the charts are pure Views, so each one carries a
   // spoken description of what it draws and the numbers behind it.
-  const topRow = donutRows[0];
-  const donutSummary = topRow
+  const topRow = pieRows[0];
+  const pieSummary = topRow
     ? t('reports.a11yByCategory', {
         total: money(monthExpense),
         category: categoryLabel(topRow.category),
@@ -559,13 +563,13 @@ export default function ReportsScreen() {
         <Card style={[styles.card, { boxShadow: cardShadow }]}>
           <CardTitle title={t('reports.byCategory')} color={c.text} />
           {hasMonthData ? (
-            <View style={styles.donutWrap}>
-              <Donut
-                slices={donutSlices}
-                centerLabel={money(monthExpense)}
+            <View style={styles.pieWrap}>
+              <SpendingPie
+                slices={pieSlices}
+                centerLabel={formatAmount(monthExpense, currency, locale)}
                 centerCaption={t('reports.expenseLabel')}
                 centerChip={centerChip}
-                accessibilityLabel={donutSummary}
+                accessibilityLabel={pieSummary}
               />
             </View>
           ) : (
@@ -573,7 +577,7 @@ export default function ReportsScreen() {
           )}
         </Card>
 
-        {/* — top categories: progress rows double as the donut's legend — */}
+        {/* — top categories: progress rows double as the pie's legend — */}
         {hasMonthData ? (
           <Card style={[styles.card, { boxShadow: cardShadow }]}>
             <CardTitle title={t('reports.topCategories')} color={c.text} />
@@ -793,7 +797,7 @@ const styles = StyleSheet.create({
   cardCaption: { fontSize: 13, marginTop: 3 },
 
   // — solid pie (rotated halves) —
-  donutWrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 10 },
+  pieWrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 10 },
   pie: {
     width: PIE_SIZE,
     height: PIE_SIZE,

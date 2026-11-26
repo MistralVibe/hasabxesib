@@ -185,7 +185,7 @@ export const ru: Dictionary = {
     cashIn: 'Доход',
     cashOut: 'Расход',
     cashNet: 'Итог',
-    vsPrevMonth: '{percent}% против {month}',
+    vsPrevMonth: '{direction}{percent}% против {month}',
     a11yByCategory: 'Траты по категориям, всего {total}, главная: {category} {percent}%',
     a11yByCategoryEmpty: 'Траты по категориям, за этот месяц данных нет',
     a11yIncomeExpense: 'Доходы и расходы, последние 12 месяцев: доходы {income}, расходы {expense}',
