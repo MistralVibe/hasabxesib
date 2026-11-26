@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Button } from '@/components/ui/Button';
 import { tabularNums } from '@/components/ui/tabular';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n, Language } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -134,9 +135,19 @@ export default function SettingsScreen() {
         <Pressable
           key={o.value}
           onPress={() => onChange(o.value)}
-          style={[
+          hitSlop={CHIP_HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel={o.label}
+          accessibilityState={{ selected: current === o.value }}
+          style={({ pressed }) => [
             styles.chip,
-            { borderColor: current === o.value ? c.accent : c.border, backgroundColor: current === o.value ? c.accentSoft : c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'},
+            {
+              borderColor: current === o.value ? c.accent : c.border,
+              backgroundColor: current === o.value ? c.accentSoft : c.surface,
+              borderRadius: theme.radii.full,
+              borderCurve: 'continuous',
+              opacity: pressed ? PRESSED_OPACITY : 1,
+            },
           ]}
         >
           <Text style={{ color: current === o.value ? c.accent : c.text, fontSize: theme.type.caption, fontWeight: '600' }}>{o.label}</Text>
@@ -169,11 +180,23 @@ export default function SettingsScreen() {
 
       <SectionTitle title={t('settings.manage')} style={styles.gap} />
       <Card style={styles.card}>
-        <Pressable style={[styles.rowBetween, styles.manageRow]} onPress={() => router.push('/accounts')}>
+        <Pressable
+          style={({ pressed }) => [styles.rowBetween, styles.manageRow, pressed && { opacity: PRESSED_OPACITY }]}
+          onPress={() => router.push('/accounts')}
+          hitSlop={ROW_HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel={t('settings.accounts')}
+        >
           <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>{t('settings.accounts')}</Text>
           <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
         </Pressable>
-        <Pressable style={styles.rowBetween} onPress={() => router.push('/recurring')}>
+        <Pressable
+          style={({ pressed }) => [styles.rowBetween, pressed && { opacity: PRESSED_OPACITY }]}
+          onPress={() => router.push('/recurring')}
+          hitSlop={ROW_HIT_SLOP}
+          accessibilityRole="button"
+          accessibilityLabel={t('settings.recurring')}
+        >
           <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>{t('settings.recurring')}</Text>
           <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
         </Pressable>

@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { BudgetRing } from '@/components/ui/BudgetRing';
 import { tabularNums } from '@/components/ui/tabular';
+import { PRESSED_OPACITY, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TranslationPath, useI18n } from '@/i18n';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
@@ -53,7 +54,13 @@ function GroupHeader({ title, action, onAction, color, accent }: { title: string
   return (
     <View style={styles.groupHeader}>
       <Text style={[styles.groupTitle, { color }]}>{title}</Text>
-      <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} hitSlop={8}>
+      <Pressable
+        onPress={onAction}
+        hitSlop={TEXT_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={action}
+        style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+      >
         <Text style={[styles.groupAction, { color: accent }]}>{action}</Text>
       </Pressable>
     </View>
@@ -312,7 +319,16 @@ export default function HomeScreen() {
 
       <Pressable
         onPress={() => router.push({ pathname: '/transaction', params: {} })}
-        style={[styles.fab, theme.shadows.fab, { backgroundColor: c.accent, borderRadius: theme.radii.full, borderCurve: 'continuous' }]}
+        style={({ pressed }) => [
+          styles.fab,
+          theme.shadows.fab,
+          {
+            backgroundColor: c.accent,
+            borderRadius: theme.radii.full,
+            borderCurve: 'continuous',
+            opacity: pressed ? PRESSED_OPACITY : 1,
+          },
+        ]}
         accessibilityRole="button"
         accessibilityLabel={t('home.addTransaction')}
       >

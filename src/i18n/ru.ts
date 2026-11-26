@@ -189,6 +189,7 @@ export const ru: Dictionary = {
     typeCard: 'Карта',
     typeBank: 'Банк',
     balance: 'Баланс',
+    color: 'Цвет',
     totalBalance: 'Общий баланс',
     initialBalance: 'Начальный баланс',
     transfer: 'Перевод',
@@ -272,6 +273,8 @@ export const ru: Dictionary = {
     lastMonth: 'Прошлый месяц',
     monthYear: '{month} {year}',
     weekdaysShort: 'Пн Вт Ср Чт Пт Сб Вс',
+    prevMonth: 'Предыдущий месяц',
+    nextMonth: 'Следующий месяц',
   },
   categories: {
     food: 'Еда',

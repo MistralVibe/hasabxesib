@@ -14,6 +14,7 @@ import { toMinor } from '@/domain/money';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { PRESSED_OPACITY } from '@/components/ui/press';
 
 type Step = 'currency' | 'budgets';
 
@@ -83,7 +84,10 @@ export default function OnboardingScreen() {
             renderItem={({ item }) => (
               <Pressable
                 onPress={() => setCurrency(item.code)}
-                style={[styles.row, { borderColor: theme.colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.code}, ${item.name}`}
+                accessibilityState={{ selected: currency === item.code }}
+                style={({ pressed }) => [styles.row, { borderColor: theme.colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
               >
                 <View style={styles.rowText}>
                   <Text style={{ color: theme.colors.text, fontSize: theme.type.body, fontWeight: '600' }}>{item.code}</Text>

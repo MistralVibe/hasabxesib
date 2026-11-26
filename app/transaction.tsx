@@ -19,6 +19,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { DateField } from '@/components/ui/DateField';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { tabularNums } from '@/components/ui/tabular';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
 
 export default function TransactionModal() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -118,9 +119,19 @@ export default function TransactionModal() {
             <Pressable
               key={cat.id}
               onPress={() => setCategoryId(cat.id)}
-              style={[
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={cat.nameKey ? categoryLabel(cat) : cat.name}
+              accessibilityState={{ selected: categoryId === cat.id }}
+              style={({ pressed }) => [
                 styles.chip,
-                { borderColor: categoryId === cat.id ? cat.color : c.border, backgroundColor: categoryId === cat.id ? `${cat.color}22` : c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'},
+                {
+                  borderColor: categoryId === cat.id ? cat.color : c.border,
+                  backgroundColor: categoryId === cat.id ? `${cat.color}22` : c.surface,
+                  borderRadius: theme.radii.full,
+                  borderCurve: 'continuous',
+                  opacity: pressed ? PRESSED_OPACITY : 1,
+                },
               ]}
             >
               <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
@@ -137,9 +148,19 @@ export default function TransactionModal() {
             <Pressable
               key={a.id}
               onPress={() => setAccountId(a.id)}
-              style={[
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={a.name}
+              accessibilityState={{ selected: accountId === a.id }}
+              style={({ pressed }) => [
                 styles.chip,
-                { borderColor: accountId === a.id ? c.accent : c.border, backgroundColor: accountId === a.id ? c.accentSoft : c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'},
+                {
+                  borderColor: accountId === a.id ? c.accent : c.border,
+                  backgroundColor: accountId === a.id ? c.accentSoft : c.surface,
+                  borderRadius: theme.radii.full,
+                  borderCurve: 'continuous',
+                  opacity: pressed ? PRESSED_OPACITY : 1,
+                },
               ]}
             >
               <Text style={{ color: c.text, fontSize: theme.type.caption }}>{a.name}</Text>

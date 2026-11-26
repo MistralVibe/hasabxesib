@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { tabularNums } from '@/components/ui/tabular';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
@@ -79,9 +80,19 @@ export default function TransactionsScreen() {
     <Pressable
       key={key}
       onPress={onPress}
-      style={[
+      hitSlop={CHIP_HIT_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [
         styles.chip,
-        { borderColor: active ? c.accent : c.border, backgroundColor: active ? c.accentSoft : c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'},
+        {
+          borderColor: active ? c.accent : c.border,
+          backgroundColor: active ? c.accentSoft : c.surface,
+          borderRadius: theme.radii.full,
+          borderCurve: 'continuous',
+          opacity: pressed ? PRESSED_OPACITY : 1,
+        },
       ]}
     >
       <Text style={[styles.chipText, { color: active ? c.accent : c.text, fontSize: theme.type.caption }]}>{label}</Text>
@@ -144,8 +155,15 @@ export default function TransactionsScreen() {
           const { tx } = item;
           const cat = catById(tx.categoryId);
           const acc = accById(tx.accountId);
+          const catName = cat?.nameKey ? categoryLabel(cat) : cat?.name ?? '';
           return (
-            <Pressable onPress={() => router.push({ pathname: '/transaction', params: { id: tx.id } })}>
+            <Pressable
+              onPress={() => router.push({ pathname: '/transaction', params: { id: tx.id } })}
+              hitSlop={ROW_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={`${catName}${tx.note ? ` · ${tx.note}` : ''}, ${signed(tx.type === 'income' ? tx.amount : -tx.amount)}`}
+              style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+            >
               <Card style={styles.txRow}>
                 {cat ? <CategoryIcon icon={cat.icon} color={cat.color} /> : null}
                 <View style={styles.flex}>
@@ -173,7 +191,15 @@ export default function TransactionsScreen() {
 
       <Pressable
         onPress={() => router.push({ pathname: '/transaction', params: {} })}
-        style={[styles.fab, { backgroundColor: c.accent, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}
+        style={({ pressed }) => [
+          styles.fab,
+          {
+            backgroundColor: c.accent,
+            borderRadius: theme.radii.full,
+            borderCurve: 'continuous',
+            opacity: pressed ? PRESSED_OPACITY : 1,
+          },
+        ]}
         accessibilityRole="button"
         accessibilityLabel={t('transactions.add')}
       >

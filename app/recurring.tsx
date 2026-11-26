@@ -13,6 +13,7 @@ import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { tabularNums } from '@/components/ui/tabular';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -151,12 +152,18 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
           <Pressable
             key={cat.id}
             onPress={() => setCategoryId(cat.id)}
-            style={[
+            hitSlop={CHIP_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={cat.nameKey ? t(cat.nameKey as never) : cat.name}
+            accessibilityState={{ selected: categoryId === cat.id }}
+            style={({ pressed }) => [
               styles.chip,
               {
                 borderColor: categoryId === cat.id ? cat.color : c.border,
                 backgroundColor: categoryId === cat.id ? `${cat.color}22` : c.surface,
-                borderRadius: theme.radii.full, borderCurve: 'continuous',
+                borderRadius: theme.radii.full,
+                borderCurve: 'continuous',
+                opacity: pressed ? PRESSED_OPACITY : 1,
               },
             ]}
           >
@@ -174,12 +181,18 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
           <Pressable
             key={a.id}
             onPress={() => setAccountId(a.id)}
-            style={[
+            hitSlop={CHIP_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={a.name}
+            accessibilityState={{ selected: accountId === a.id }}
+            style={({ pressed }) => [
               styles.chip,
               {
                 borderColor: accountId === a.id ? c.accent : c.border,
                 backgroundColor: accountId === a.id ? c.accentSoft : c.surface,
-                borderRadius: theme.radii.full, borderCurve: 'continuous',
+                borderRadius: theme.radii.full,
+                borderCurve: 'continuous',
+                opacity: pressed ? PRESSED_OPACITY : 1,
               },
             ]}
           >
@@ -194,12 +207,18 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
           <Pressable
             key={f}
             onPress={() => setFrequency(f)}
-            style={[
+            hitSlop={CHIP_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={t(FREQUENCY_LABEL_KEY[f])}
+            accessibilityState={{ selected: frequency === f }}
+            style={({ pressed }) => [
               styles.chip,
               {
                 borderColor: frequency === f ? c.accent : c.border,
                 backgroundColor: frequency === f ? c.accentSoft : c.surface,
-                borderRadius: theme.radii.full, borderCurve: 'continuous',
+                borderRadius: theme.radii.full,
+                borderCurve: 'continuous',
+                opacity: pressed ? PRESSED_OPACITY : 1,
               },
             ]}
           >
@@ -259,7 +278,17 @@ export default function RecurringScreen() {
         <Pressable
           onPress={() => (formMode.open ? closeForm() : openForm())}
           accessibilityRole="button"
-          style={[styles.headerAction, { borderColor: c.border, borderRadius: theme.radii.full, borderCurve: 'continuous', backgroundColor: c.surface }]}
+          accessibilityLabel={formMode.open ? t('common.close') : t('recurring.add')}
+          style={({ pressed }) => [
+            styles.headerAction,
+            {
+              borderColor: c.border,
+              borderRadius: theme.radii.full,
+              borderCurve: 'continuous',
+              backgroundColor: c.surface,
+              opacity: pressed ? PRESSED_OPACITY : 1,
+            },
+          ]}
         >
           <Ionicons name={formMode.open ? 'close' : 'add'} size={20} color={c.accent} />
         </Pressable>
@@ -280,7 +309,13 @@ export default function RecurringScreen() {
                 const queue = rule.isActive ? queueFor(rule, today) : [];
                 return (
                   <Card key={rule.id} style={styles.ruleCard}>
-                    <Pressable onPress={() => openForm(rule.id)} style={styles.ruleRow}>
+                    <Pressable
+                      onPress={() => openForm(rule.id)}
+                      hitSlop={{ top: 4, bottom: 4 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={rule.note || (category?.nameKey ? t(category.nameKey as never) : category?.name ?? t('recurring.title'))}
+                      style={({ pressed }) => [styles.ruleRow, pressed && { opacity: PRESSED_OPACITY }]}
+                    >
                       {category ? <CategoryIcon icon={category.icon} color={category.color} /> : null}
                       <View style={styles.flex}>
                         <Text style={{ color: c.text, fontSize: theme.type.body, fontWeight: '600' }}>
@@ -320,7 +355,9 @@ export default function RecurringScreen() {
                             <Pressable
                               onPress={() => skipRecurringOccurrence(rule.id, date)}
                               accessibilityRole="button"
-                              hitSlop={8}
+                              accessibilityLabel={`${t('recurring.skip')} ${date}`}
+                              hitSlop={10}
+                              style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
                             >
                               <Text style={{ color: c.accent, fontSize: theme.type.caption, fontWeight: '600' }}>
                                 {t('recurring.skip')}
@@ -344,7 +381,7 @@ export default function RecurringScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  headerAction: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   ruleCard: { marginBottom: 12, padding: 14, gap: 10 },
   ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   queue: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },

@@ -19,6 +19,7 @@ import { DateField } from '@/components/ui/DateField';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { tabularNums } from '@/components/ui/tabular';
+import { CHIP_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 
 type Mode = 'list' | 'editor' | 'transfer';
 
@@ -122,7 +123,13 @@ export default function AccountsScreen() {
       <ScrollView contentContainerStyle={{ padding: theme.spacing.md, gap: 12 }} keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
           <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }}>{t('accounts.title')}</Text>
-          <Pressable onPress={() => router.back()}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={ICON_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+            style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+          >
             <Ionicons name="close" size={24} color={c.text} />
           </Pressable>
         </View>
@@ -141,7 +148,15 @@ export default function AccountsScreen() {
                   transactions.some((tx) => tx.accountId === a.id) ||
                   transfers.some((tr) => tr.fromAccountId === a.id || tr.toAccountId === a.id);
                 return (
-                  <Pressable key={a.id} onPress={() => openEdit(a)} onLongPress={() => hasActivity && confirmDelete(a)}>
+                  <Pressable
+                    key={a.id}
+                    onPress={() => openEdit(a)}
+                    onLongPress={() => hasActivity && confirmDelete(a)}
+                    hitSlop={ROW_HIT_SLOP}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${a.name}, ${money(balanceOf(a.id))}`}
+                    style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+                  >
                     <Card style={styles.accountRow}>
                       <View style={[styles.badge, { backgroundColor: `${a.color}22`, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}>
                         <Ionicons name={a.icon as never} size={20} color={a.color} />
@@ -185,20 +200,43 @@ export default function AccountsScreen() {
                 <Pressable
                   key={opt}
                   onPress={() => setType(opt)}
-                  style={[styles.chip, { borderColor: type === opt ? c.accent : c.border, backgroundColor: type === opt ? c.accentSoft : c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}
+                  hitSlop={CHIP_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`accounts.type${opt[0].toUpperCase()}${opt.slice(1)}` as never)}
+                  accessibilityState={{ selected: type === opt }}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    {
+                      borderColor: type === opt ? c.accent : c.border,
+                      backgroundColor: type === opt ? c.accentSoft : c.surface,
+                      borderRadius: theme.radii.full,
+                      borderCurve: 'continuous',
+                      opacity: pressed ? PRESSED_OPACITY : 1,
+                    },
+                  ]}
                 >
                   <Text style={{ color: c.text, fontSize: theme.type.caption }}>{t(`accounts.type${opt[0].toUpperCase()}${opt.slice(1)}` as never)}</Text>
                 </Pressable>
               ))}
             </View>
             <View style={styles.chips}>
-              {ACCOUNT_COLORS.map((col) => (
+              {ACCOUNT_COLORS.map((col, index) => (
                 <Pressable
                   key={col}
                   onPress={() => setColor(col)}
-                  style={[
+                  hitSlop={CHIP_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('accounts.color')} ${index + 1}`}
+                  accessibilityState={{ selected: color === col }}
+                  style={({ pressed }) => [
                     styles.colorDot,
-                    { backgroundColor: col, borderColor: color === col ? c.text : 'transparent', borderRadius: theme.radii.full , borderCurve: 'continuous'},
+                    {
+                      backgroundColor: col,
+                      borderColor: color === col ? c.text : 'transparent',
+                      borderRadius: theme.radii.full,
+                      borderCurve: 'continuous',
+                      opacity: pressed ? PRESSED_OPACITY : 1,
+                    },
                   ]}
                 />
               ))}
@@ -227,7 +265,20 @@ export default function AccountsScreen() {
                 <Pressable
                   key={a.id}
                   onPress={() => setFromId(a.id)}
-                  style={[styles.chip, { borderColor: fromId === a.id ? c.accent : c.border, backgroundColor: fromId === a.id ? c.accentSoft : c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}
+                  hitSlop={CHIP_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.name}
+                  accessibilityState={{ selected: fromId === a.id }}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    {
+                      borderColor: fromId === a.id ? c.accent : c.border,
+                      backgroundColor: fromId === a.id ? c.accentSoft : c.surface,
+                      borderRadius: theme.radii.full,
+                      borderCurve: 'continuous',
+                      opacity: pressed ? PRESSED_OPACITY : 1,
+                    },
+                  ]}
                 >
                   <Text style={{ color: c.text, fontSize: theme.type.caption }}>{a.name}</Text>
                 </Pressable>
@@ -239,7 +290,20 @@ export default function AccountsScreen() {
                 <Pressable
                   key={a.id}
                   onPress={() => setToId(a.id)}
-                  style={[styles.chip, { borderColor: toId === a.id ? c.accent : c.border, backgroundColor: toId === a.id ? c.accentSoft : c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}
+                  hitSlop={CHIP_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.name}
+                  accessibilityState={{ selected: toId === a.id }}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    {
+                      borderColor: toId === a.id ? c.accent : c.border,
+                      backgroundColor: toId === a.id ? c.accentSoft : c.surface,
+                      borderRadius: theme.radii.full,
+                      borderCurve: 'continuous',
+                      opacity: pressed ? PRESSED_OPACITY : 1,
+                    },
+                  ]}
                 >
                   <Text style={{ color: c.text, fontSize: theme.type.caption }}>{a.name}</Text>
                 </Pressable>

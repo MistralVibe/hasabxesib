@@ -37,6 +37,7 @@ export function Button({
         style,
       ]}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
     >
       <Text style={{ color: fg, fontSize: theme.type.body, fontWeight: '700' }}>{title}</Text>
     </Pressable>

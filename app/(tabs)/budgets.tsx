@@ -18,6 +18,7 @@ import { useFormatters } from '@/hooks/useFormatters';
 import { allBudgetsProgress, monthBudgetSummary, spentForCategory } from '@/domain/budgets';
 import { budgetStatusColor, budgetStatusLabel } from '@/components/ui/budgetStatus';
 import { tabularNums } from '@/components/ui/tabular';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { startOfDayISO, monthKeyOf } from '@/domain/dates';
 import { toMinor, minorToInputString } from '@/domain/money';
 import { Category } from '@/domain/types';
@@ -112,8 +113,16 @@ export default function BudgetsScreen() {
           renderItem={({ item: p }) => {
             const cat = categories.find((x) => x.id === p.budget.categoryId);
             if (!cat) return null;
+            const catName = cat.nameKey ? categoryLabel(cat) : cat.name;
             return (
-              <Pressable onPress={() => openEdit(cat, p.cap)} onLongPress={() => confirmDelete(p.budget.id)}>
+              <Pressable
+                onPress={() => openEdit(cat, p.cap)}
+                onLongPress={() => confirmDelete(p.budget.id)}
+                hitSlop={ROW_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel={`${catName}, ${budgetStatusLabel(p.status, t)}, ${t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}`}
+                style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+              >
                 <Card style={styles.row}>
                   <CategoryIcon icon={cat.icon} color={cat.color} />
                   <View style={styles.flex}>
@@ -142,7 +151,14 @@ export default function BudgetsScreen() {
         <>
           <SectionTitle title={t('common.all')} style={styles.gap} />
           {unbudgeted.map(({ category, spent }) => (
-            <Pressable key={category.id} onPress={() => openEdit(category)}>
+            <Pressable
+              key={category.id}
+              onPress={() => openEdit(category)}
+              hitSlop={ROW_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={`${category.nameKey ? categoryLabel(category) : category.name}, ${money(spent)}, ${t('home.noBudget')}`}
+              style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+            >
               <Card style={styles.row}>
                 <CategoryIcon icon={category.icon} color={category.color} />
                 <View style={styles.flex}>
@@ -165,7 +181,19 @@ export default function BudgetsScreen() {
           <Pressable
             key={cat.id}
             onPress={() => openEdit(cat, budgets.find((b) => b.categoryId === cat.id)?.amount)}
-            style={[styles.chip, { borderColor: c.border, backgroundColor: c.surface, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}
+            hitSlop={CHIP_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('budgets.add')}: ${cat.nameKey ? categoryLabel(cat) : cat.name}`}
+            style={({ pressed }) => [
+              styles.chip,
+              {
+                borderColor: c.border,
+                backgroundColor: c.surface,
+                borderRadius: theme.radii.full,
+                borderCurve: 'continuous',
+                opacity: pressed ? PRESSED_OPACITY : 1,
+              },
+            ]}
           >
             <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
             <Text style={{ color: c.text, fontSize: theme.type.caption, marginLeft: 6 }}>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
+import { PRESSED_OPACITY } from './press';
 
 /** Pill segmented control, e.g. Expense | Income. */
 export function SegmentedControl<T extends string>({
@@ -31,15 +32,19 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={opt.value}
             onPress={() => onChange(opt.value)}
-            style={[
+            hitSlop={{ top: 4, bottom: 4 }}
+            style={({ pressed }) => [
               styles.segment,
               {
                 borderRadius: theme.radii.full,
                 borderCurve: 'continuous',
                 backgroundColor: active ? tint : 'transparent',
+                opacity: pressed ? PRESSED_OPACITY : 1,
               },
             ]}
             accessibilityRole="button"
+            accessibilityLabel={opt.label}
+            accessibilityState={{ selected: active }}
           >
             <Text
               style={{

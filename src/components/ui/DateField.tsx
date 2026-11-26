@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { addMonths, monthKeyOf, parseISODate, toISODate } from '@/domain/dates';
+import { PRESSED_OPACITY } from './press';
 
 /**
  * Date field that opens a real calendar picker modal (no native deps — works
@@ -53,24 +54,37 @@ export function DateField({
     setOpen(false);
   };
 
+  // One formatter for the field and for the day-cell labels ("12 November 2026").
+  const longDate = useMemo(
+    () => new Intl.DateTimeFormat(language === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }),
+    [language],
+  );
+
   const display = useMemo(() => {
     try {
-      return new Intl.DateTimeFormat(language === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }).format(parseISODate(value));
+      return longDate.format(parseISODate(value));
     } catch {
       return value;
     }
-  }, [value, language]);
+  }, [value, longDate]);
 
   return (
     <View>
       {label ? <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{label}</Text> : null}
       <Pressable
         onPress={() => { setViewMonth(monthKeyOf(value)); setOpen(true); }}
-        style={[
+        style={({ pressed }) => [
           styles.field,
-          { backgroundColor: c.surface, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous' },
+          {
+            backgroundColor: c.surface,
+            borderColor: c.border,
+            borderRadius: theme.radii.md,
+            borderCurve: 'continuous',
+            opacity: pressed ? PRESSED_OPACITY : 1,
+          },
         ]}
         accessibilityRole="button"
+        accessibilityLabel={label ?? t('common.date')}
       >
         <Ionicons name="calendar-outline" size={18} color={c.accent} />
         <Text style={{ color: c.text, fontSize: theme.type.body, marginLeft: 10, flex: 1 }}>{display}</Text>
@@ -84,11 +98,23 @@ export function DateField({
             onPress={(e) => e.stopPropagation()}
           >
             <View style={styles.header}>
-              <Pressable onPress={() => setViewMonth((k) => addMonths(`${k}-01`, -1).slice(0, 7))} hitSlop={12} accessibilityRole="button" accessibilityLabel="prev">
+              <Pressable
+                onPress={() => setViewMonth((k) => addMonths(`${k}-01`, -1).slice(0, 7))}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={t('dates.prevMonth')}
+                style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+              >
                 <Ionicons name="chevron-back" size={22} color={c.text} />
               </Pressable>
               <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '700', textTransform: 'capitalize' }}>{monthLabel}</Text>
-              <Pressable onPress={() => setViewMonth((k) => addMonths(`${k}-01`, 1).slice(0, 7))} hitSlop={12} accessibilityRole="button" accessibilityLabel="next">
+              <Pressable
+                onPress={() => setViewMonth((k) => addMonths(`${k}-01`, 1).slice(0, 7))}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={t('dates.nextMonth')}
+                style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+              >
                 <Ionicons name="chevron-forward" size={22} color={c.text} />
               </Pressable>
             </View>
@@ -102,19 +128,23 @@ export function DateField({
               <View key={ri} style={styles.weekRow}>
                 {row.map((day, di) => {
                   if (day === null) return <View key={di} style={styles.dayCell} />;
-                  const iso = toISODate(new Date(Number(viewMonth.slice(0, 4)), Number(viewMonth.slice(5, 7)) - 1, day));
+                  const cellDate = new Date(Number(viewMonth.slice(0, 4)), Number(viewMonth.slice(5, 7)) - 1, day);
+                  const iso = toISODate(cellDate);
                   const isSelected = iso === selected;
                   const isToday = iso === today;
                   return (
                     <Pressable
                       key={di}
                       onPress={() => pick(day)}
-                      style={[
+                      style={({ pressed }) => [
                         styles.dayCell,
                         isSelected && { backgroundColor: c.accent, borderRadius: theme.radii.full, borderCurve: 'continuous' },
                         !isSelected && isToday && { borderWidth: 1, borderColor: c.accent, borderRadius: theme.radii.full, borderCurve: 'continuous' },
+                        pressed && { opacity: PRESSED_OPACITY },
                       ]}
                       accessibilityRole="button"
+                      accessibilityLabel={longDate.format(cellDate)}
+                      accessibilityState={{ selected: isSelected }}
                     >
                       <Text
                         style={{
@@ -134,8 +164,12 @@ export function DateField({
             <View style={styles.footer}>
               <Pressable
                 onPress={() => { onChange(today); setOpen(false); }}
-                style={[styles.todayBtn, { backgroundColor: c.accentSoft, borderRadius: theme.radii.full, borderCurve: 'continuous' }]}
+                style={({ pressed }) => [
+                  styles.todayBtn,
+                  { backgroundColor: c.accentSoft, borderRadius: theme.radii.full, borderCurve: 'continuous', opacity: pressed ? PRESSED_OPACITY : 1 },
+                ]}
                 accessibilityRole="button"
+                hitSlop={{ top: 4, bottom: 4 }}
               >
                 <Text style={{ color: c.accent, fontWeight: '700', fontSize: theme.type.body }}>{t('dates.today')}</Text>
               </Pressable>

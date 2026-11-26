@@ -187,6 +187,7 @@ export const en = {
     typeCard: 'Card',
     typeBank: 'Bank',
     balance: 'Balance',
+    color: 'Color',
     totalBalance: 'Total balance',
     initialBalance: 'Starting balance',
     transfer: 'Transfer',
@@ -270,6 +271,8 @@ export const en = {
     lastMonth: 'Last month',
     monthYear: '{month} {year}',
     weekdaysShort: 'Mo Tu We Th Fr Sa Su',
+    prevMonth: 'Previous month',
+    nextMonth: 'Next month',
   },
   categories: {
     food: 'Food & dining',
