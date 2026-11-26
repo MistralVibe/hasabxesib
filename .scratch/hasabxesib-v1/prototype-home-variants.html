@@ -13,12 +13,20 @@
   and RN styles. System fonts only.
 
   Run: open this file in any browser. No server needed.
+
+  TYPE DIRECTION (user verdict on font-specimens.html): Variant A "Dusk" now
+  shows direction 02 — Space Grotesk display + Inter body via Google Fonts
+  CDN (RN build: @expo-google-fonts/space-grotesk + @expo-google-fonts/inter).
+  Rejected reference variants B/C keep system fonts.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HasabXesib — Home prototype (3 variants)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --phone-w: 390px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -291,6 +299,12 @@
   }
   .switcher button:hover { background: #eee; }
   .switcher .lbl { font-weight: 700; min-width: 130px; text-align: center; }
+
+  /* ---------- type direction 02: Space Grotesk display + Inter body (variant A) ---------- */
+  .vA, .vA * { font-family: 'Inter', -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  .vA .hero-balance, .vA .hero-spent, .vA .ringlabel b, .vA .budgetcard .big {
+    font-family: 'Space Grotesk', 'Inter', sans-serif; }
+  .vA .hero-balance { letter-spacing: -1.5px; }
 </style>
 </head>
 <body>

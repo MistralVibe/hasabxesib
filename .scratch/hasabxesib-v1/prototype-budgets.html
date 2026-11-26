@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HasabXesib — Budgets prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --phone-w: 390px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -168,6 +171,28 @@
     cursor: pointer; border-radius: 999px; font-family: inherit;
   }
   .switcher button:hover { background: #eee; }
+</style>
+<style id="type-direction">
+  /* Type direction 02: Space Grotesk display + Inter body/UI */
+
+  /* All body/UI text → Inter */
+  body, .ui, .ui .scroll {
+    font-family: 'Inter', -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Display roles → Space Grotesk */
+  .ui .headrow h2 {                      /* screen title in dusk band */
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  }
+  .ui .sumbig {                           /* summary big money figure */
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  }
+  .ui .sumbig .of {                       /* "of X" qualifier inside the big figure */
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  }
+  .ui .pct-badge {                        /* percent label number */
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  }
 </style>
 </head>
 <body>

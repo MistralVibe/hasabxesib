@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HasabXesib — Recurring modal prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --phone-w: 390px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -146,6 +149,27 @@
     .screen { border-radius: 0; height: 100dvh; }
     .switcher { bottom: max(10px, env(safe-area-inset-bottom)); padding: 4px; }
   }
+</style>
+<style id="type-direction">
+  /* Type direction 02 (user verdict): Space Grotesk display + Inter body.
+     Appended after the base styles — later rules win at equal specificity.
+     Colors, spacing, layout and JS untouched. */
+
+  /* Body/UI text → Inter */
+  body, .screen {
+    font-family: 'Inter', -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Display roles → Space Grotesk */
+  .behind .bal .n,  /* hero balance in the dusk gradient band */
+  .head h2,         /* sheet/modal title */
+  .amount .n {      /* centered amount figure */
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  }
+
+  /* Space Grotesk glyphs are wider: ease -2px tracking to -1.5px to avoid collisions.
+     (font-variant-numeric: tabular-nums on .amount .n is kept from the base styles.) */
+  .amount .n { letter-spacing: -1.5px; }
 </style>
 </head>
 <body>

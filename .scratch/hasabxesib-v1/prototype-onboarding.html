@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HasabXesib — Onboarding prototype (2 steps)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --phone-w: 390px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -157,6 +160,22 @@
     .switcher { bottom: max(10px, env(safe-area-inset-bottom)); padding: 4px; }
   }
 </style>
+<style id="type-direction">
+  /* Type direction 02 (user verdict): Space Grotesk display + Inter body.
+     Appended after the base styles — later rules win at equal specificity. */
+  body {
+    font-family: 'Inter', -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  }
+  /* Display roles -> Space Grotesk */
+  .sky h2,          /* onboarding welcome headline (dusk gradient band) */
+  .band h2,         /* step 2 screen title */
+  .cap-input {      /* budget cap amounts (amount-entry figures) */
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+    font-weight: 700; /* Space Grotesk ships 500–700; 800 would synthesize a faux bold */
+  }
+  .cap-input { font-variant-numeric: tabular-nums; /* kept from base */ }
+</style>
+
 </head>
 <body>
   <h1>HasabXesib — Onboarding prototype</h1>

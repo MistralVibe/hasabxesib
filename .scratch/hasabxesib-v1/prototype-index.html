@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HasabXesib — Dusk A v2 · all screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -26,6 +29,14 @@
   .card h2 { font-size: 18px; font-weight: 700; margin-top: 6px; }
   .card p { font-size: 13px; color: #8B93B8; margin-top: 6px; line-height: 1.5; }
   .note { margin-top: 36px; font-size: 12px; color: #8B93B8; opacity: .8; line-height: 1.7; }
+</style>
+<style id="type-direction">
+  /* Type direction 02 (user verdict): Space Grotesk display + Inter body/UI. Later rules win. */
+  body, .wrap { font-family: 'Inter', -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  /* Display roles → Space Grotesk */
+  h1, .card h2 {
+    font-family: 'Space Grotesk', 'Inter', -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
 </style>
 </head>
 <body>
@@ -71,7 +82,7 @@
       </a>
     </div>
     <div class="note">
-      Honesty constraints: no backdrop blur anywhere; system fonts; inline SVG icons; tabular money figures; every tappable ≥ 44px.
+      Honesty constraints: no backdrop blur anywhere; type direction 02 (user verdict): Space Grotesk display + Inter body via Google Fonts CDN (RN build: @expo-google-fonts/space-grotesk + @expo-google-fonts/inter); inline SVG icons; tabular money figures; every tappable ≥ 44px.
       Everything shown is buildable in Expo Go with expo-linear-gradient + built-in Animated — no new native dependencies (ADR-0005), no reanimated.
       Mockups share one dataset: TMT, Nov 2026, Cash 900.00 / Card 2,055.00, total 2,955.00.
     </div>

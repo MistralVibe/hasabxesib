@@ -226,6 +226,13 @@ The direction was extended to every remaining screen; all mockups live in `.scra
 
 Per-screen notes worth recording for the RN build: modals are **quiet** (sky lives only on tab screens + onboarding); the Settings mock proves the theme segmented control can switch live; the Transactions mock is a working filter demo — its empty state ("Nothing found / Try another search or reset the filters") uses the already-present but currently-unused `noResultsBody` key. Two children assigned Entertainment a violet (`#C084FC`/`#F472B6`) category color since the shared set had none — **decide the real Entertainment color when implementing**.
 
+### Type direction — VERDICT (user decision): direction 02 · Space Grotesk display + Inter body
+
+Picked from `font-specimens.html` (4 candidates: Inter-only / Space Grotesk+Inter / Manrope+Inter / Sora+Inter; all verified to exist in `@expo-google-fonts` on npm). Space Grotesk takes the **display roles only** — dusk-band screen titles, oversized balances/hero figures, budget-card big amounts, ring % labels, modal/sheet titles and centered amount inputs; everything else (row text, chips including language selectors, segmented controls, captions, small list amounts) is Inter. Amounts keep `tabular-nums` everywhere (Space Grotesk digits are tabular by design; list amounts stay Inter+`tabular-nums`). Negative tracking more than −1px on display text eases to −1/−1.5px (wider glyphs).
+
+This **supersedes the §e "no custom fonts" non-goal** and the §c "no custom fonts" note: ticket-00 must add `@expo-google-fonts/space-grotesk` + `@expo-google-fonts/inter` (pure-JS font loading via expo-font — Expo Go-safe, no native deps) and a `type` token split (`display` vs `body`). All full-screen prototypes were re-set in this direction on the Google Fonts CDN so the set reads as one app.
+
+
 ### How this is meant to be used (per the prototype skill)
 
 1. The user flips between A/B/C (and light/dark) and reacts — the usual winning answer is a mix ("the ring from A, the table rows from B").

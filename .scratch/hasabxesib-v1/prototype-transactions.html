@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HasabXesib — Transactions tab mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --phone-w: 390px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -169,6 +172,18 @@
     .phone { width: 100vw; border-radius: 0; padding: 0; box-shadow: none; background: transparent; }
     .screen { border-radius: 0; height: 100dvh; }
     .switcher { bottom: max(10px, env(safe-area-inset-bottom)); padding: 4px; }
+  }
+</style>
+<style id="type-direction">
+  /* Type direction 02 (user verdict): Space Grotesk display + Inter body.
+     Later rules win at equal specificity — body/UI routes to Inter,
+     the dusk-band screen title routes to Space Grotesk. */
+  body {
+    font-family: 'Inter', -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  }
+  .sky h2 {
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+    letter-spacing: -1px; /* keep at -1px; Space Grotesk glyphs are wider */
   }
 </style>
 </head>
