@@ -30,6 +30,7 @@ export const ru: Dictionary = {
   },
   common: {
     cancel: 'Отмена',
+    clear: 'Очистить',
     save: 'Сохранить',
     delete: 'Удалить',
     edit: 'Изменить',

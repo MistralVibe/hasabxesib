@@ -440,7 +440,13 @@ export default function AccountsScreen() {
               value={amount} onChangeText={(v) => { setAmount(v); clearErrors(); }}
               placeholder={`${t('common.amount')} (${currency})`} placeholderTextColor={c.textSecondary}
               keyboardType="decimal-pad"
-              style={[styles.amountInput, { color: c.text }]}
+              style={[
+                styles.amountInput,
+                { color: c.text },
+                errors.amount
+                  ? { borderWidth: 1, borderColor: c.danger, borderRadius: theme.radii.lg, borderCurve: 'continuous', paddingHorizontal: 16 }
+                  : null,
+              ]}
             />
             <Text style={[styles.amountCur, { color: c.textSecondary }]}>{currency}</Text>
             {errors.amount ? (

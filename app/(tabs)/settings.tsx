@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { tabularNums } from '@/components/ui/tabular';
-import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Toggle } from '@/components/ui/Toggle';
 import { useI18n, Language } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDataStore } from '@/stores/useDataStore';
@@ -359,7 +360,7 @@ export default function SettingsScreen() {
               <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.appLock')}</Text>
               <Text style={[styles.rowSub, { color: c.textSecondary }]}>{t('settings.appLockBody')}</Text>
             </View>
-            <Switch value={settings.lockEnabled} onValueChange={toggleLock} trackColor={{ true: c.accent }} />
+            <Toggle value={settings.lockEnabled} onValueChange={toggleLock} accessibilityLabel={t('settings.appLock')} />
           </View>
         </Card>
 
@@ -370,7 +371,7 @@ export default function SettingsScreen() {
               <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.dailyReminder')}</Text>
               <Text style={[styles.rowSub, { color: c.textSecondary }]}>{t('notifications.dailyReminderBody')}</Text>
             </View>
-            <Switch value={settings.reminderEnabled} onValueChange={toggleReminder} trackColor={{ true: c.accent }} />
+            <Toggle value={settings.reminderEnabled} onValueChange={toggleReminder} accessibilityLabel={t('settings.dailyReminder')} />
           </View>
           {settings.reminderEnabled ? (
             <View style={styles.reminderBlock}>
@@ -401,6 +402,17 @@ export default function SettingsScreen() {
                       { color: c.text, borderColor: c.border, borderRadius: theme.radii.sm, borderCurve: 'continuous', backgroundColor: surface2 },
                     ]}
                   />
+                  {timeDraft !== '' ? (
+                    <Pressable
+                      onPress={() => { setTimeDraft(''); }}
+                      hitSlop={TEXT_HIT_SLOP}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.clear')}
+                      style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+                    >
+                      <Ionicons name="close" size={18} color={c.textSecondary} />
+                    </Pressable>
+                  ) : null}
                   <Text style={[styles.hint, { color: c.textSecondary }]}>{t('settings.reminderTimeHint')}</Text>
                 </>
               ) : null}

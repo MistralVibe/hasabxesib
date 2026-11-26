@@ -28,8 +28,14 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset';
  * deepened fills (--expFill/--incFill) so the white label keeps contrast in
  * both themes — the semantic type colors are too light for white text in dark.
  */
-const SEGMENT_FILL: Record<TransactionType, string> = {
+const SEGMENT_FILL_DARK: Record<TransactionType, string> = {
   expense: '#E11D48',
+  income: '#047857',
+};
+
+/** Light theme uses the prototype's --expFill/--incFill (one notch deeper). */
+const SEGMENT_FILL_LIGHT: Record<TransactionType, string> = {
+  expense: '#BE123C',
   income: '#047857',
 };
 
@@ -160,7 +166,7 @@ export default function TransactionModal() {
             ]}
             value={type}
             onChange={(v) => { setType(v); setCategoryId(undefined); clearErrors(); }}
-            getColor={(v) => SEGMENT_FILL[v]}
+            getColor={(v) => (theme.scheme === 'dark' ? SEGMENT_FILL_DARK[v] : SEGMENT_FILL_LIGHT[v])}
           />
         </View>
 
@@ -176,7 +182,14 @@ export default function TransactionModal() {
             autoFocus={!existing}
             cursorColor={typeColor}
             selectionColor={typeColor}
-            style={[styles.heroInput, { color: c.text }, tabularNums]}
+            style={[
+              styles.heroInput,
+              { color: c.text },
+              tabularNums,
+              errors.amount
+                ? { borderWidth: 1, borderColor: c.danger, borderRadius: theme.radii.lg, borderCurve: 'continuous', paddingHorizontal: 18 }
+                : null,
+            ]}
           />
           {selectedAccount ? (
             <Text accessibilityLiveRegion="polite" style={[styles.avail, { color: c.textSecondary }, tabularNums]}>

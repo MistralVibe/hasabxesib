@@ -225,6 +225,17 @@ export default function TransactionsScreen() {
           placeholderTextColor={c.textSecondary}
           style={[styles.searchInput, { color: c.text }]}
         />
+        {query !== '' ? (
+          <Pressable
+            onPress={() => setQuery('')}
+            hitSlop={TEXT_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.clear')}
+            style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+          >
+            <Ionicons name="close" size={18} color={c.textSecondary} />
+          </Pressable>
+        ) : null}
       </View>
 
       {filterGroup(

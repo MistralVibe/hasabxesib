@@ -28,6 +28,7 @@ export const en = {
   },
   common: {
     cancel: 'Cancel',
+    clear: 'Clear',
     save: 'Save',
     delete: 'Delete',
     edit: 'Edit',
