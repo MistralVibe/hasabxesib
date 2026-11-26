@@ -80,6 +80,7 @@ export const en = {
     edit: 'Edit transaction',
     searchPlaceholder: 'Search note or amount',
     filters: 'Filters',
+    activeFilters: '{count} active',
     filterType: 'Type',
     filterCategory: 'Category',
     filterAccount: 'Account',

@@ -82,6 +82,7 @@ export const ru: Dictionary = {
     edit: 'Изменить операцию',
     searchPlaceholder: 'Поиск по заметке или сумме',
     filters: 'Фильтры',
+    activeFilters: 'активно: {count}',
     filterType: 'Тип',
     filterCategory: 'Категория',
     filterAccount: 'Счёт',
