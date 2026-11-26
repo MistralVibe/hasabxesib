@@ -132,7 +132,7 @@ export default function AccountsScreen() {
   const saveTransfer = () => {
     const minor = toMinor(amount, currency);
     let accountsError: string | undefined;
-    if (!fromId || !toId) accountsError = t('errors.noAccounts');
+    if (!fromId || !toId) accountsError = t('transactions.selectAccount');
     else if (fromId === toId) accountsError = t('accounts.sameAccount');
     setErrors({
       accounts: accountsError,
@@ -286,7 +286,7 @@ export default function AccountsScreen() {
               <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.opening}</Text>
             ) : null}
             {errors.general ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.general}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
             ) : null}
             <View style={styles.buttonRow}>
               <Button title={t('common.cancel')} variant="ghost" onPress={() => { resetEditor(); setMode('list'); }} style={styles.flex} />
@@ -371,7 +371,7 @@ export default function AccountsScreen() {
               style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
             />
             {errors.general ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.general}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
             ) : null}
             <View style={styles.buttonRow}>
               <Button title={t('common.cancel')} variant="ghost" onPress={() => setMode('list')} style={styles.flex} />

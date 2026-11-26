@@ -260,7 +260,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
         style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.surface }]}
       />
 
-      <DateField label={t('recurring.startDate')} value={startDate} onChange={setStartDate} />
+      <DateField label={t('recurring.startDate')} value={startDate} onChange={(v) => { setStartDate(v); clearErrors(); }} />
 
       {errors.date ? (
         <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.date}</Text>
