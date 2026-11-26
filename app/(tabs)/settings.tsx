@@ -20,6 +20,19 @@ import { exportCsv, exportJsonBackup, importJsonBackup } from '@/services/backup
 import { scheduleNotification, cancelNotification, ensurePermissions } from '@/services/notifications';
 import Constants from 'expo-constants';
 
+/** Preset reminder times (24h "HH:MM"). Anything else is a custom time. */
+const REMINDER_PRESETS = ['18:00', '20:00', '21:00'];
+
+/** Parses "H:MM"/"HH:MM" into a 24h time, or null when it is not a real time. */
+function parseTime(value: string): { hour: number; minute: number } | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return { hour, minute };
+}
+
 export default function SettingsScreen() {
   const { theme, mode, setMode } = useTheme();
   const { t, language, setLanguage } = useI18n();
@@ -31,6 +44,11 @@ export default function SettingsScreen() {
 
   const [busy, setBusy] = useState('');
   const router = useRouter();
+  // Settings are loaded before the tabs mount (StartupGate), so the store is a
+  // safe initial value for the editable draft.
+  const [timeDraft, setTimeDraft] = useState(settings.reminderTime);
+  const [customTimeOpen, setCustomTimeOpen] = useState(!REMINDER_PRESETS.includes(settings.reminderTime));
+  const customTimeSelected = customTimeOpen || !REMINDER_PRESETS.includes(settings.reminderTime);
 
   const toggleLock = async (value: boolean) => {
     if (value) {
@@ -52,31 +70,42 @@ export default function SettingsScreen() {
         update('reminderEnabled', false);
         return;
       }
-      const [h, m] = settings.reminderTime.split(':').map(Number);
+      const time = parseTime(settings.reminderTime) ?? { hour: 20, minute: 0 };
       await scheduleNotification({
         id: 'daily-reminder',
         title: t('notifications.dailyReminderTitle'),
         body: t('notifications.dailyReminderBody'),
-        trigger: { hour: h, minute: m },
+        trigger: time,
       });
     } else {
       await cancelNotification('daily-reminder');
     }
   };
 
-  const changeReminderTime = (text: string) => {
-    update('reminderTime', text);
-    if (settings.reminderEnabled) {
-      const [h, m] = text.split(':').map(Number);
-      if (Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h < 24 && m >= 0 && m < 60) {
-        void scheduleNotification({
-          id: 'daily-reminder',
-          title: t('notifications.dailyReminderTitle'),
-          body: t('notifications.dailyReminderBody'),
-          trigger: { hour: h, minute: m },
-        });
-      }
+  const applyReminderTime = async (value: string) => {
+    update('reminderTime', value);
+    const time = parseTime(value);
+    if (settings.reminderEnabled && time) {
+      await scheduleNotification({
+        id: 'daily-reminder',
+        title: t('notifications.dailyReminderTitle'),
+        body: t('notifications.dailyReminderBody'),
+        trigger: time,
+      });
     }
+  };
+
+  const choosePresetTime = (value: string) => {
+    setTimeDraft(value);
+    setCustomTimeOpen(false);
+    void applyReminderTime(value);
+  };
+
+  const changeCustomTime = (text: string) => {
+    setTimeDraft(text);
+    // Only valid times are committed: the schedule must never be built from a
+    // half-typed value, and the stored setting should stay schedulable.
+    if (parseTime(text)) void applyReminderTime(text);
   };
 
   const doExportCsv = async () => {
@@ -120,7 +149,7 @@ export default function SettingsScreen() {
           const r = await importJsonBackup(asset);
           if (r.ok) {
             reload();
-            Alert.alert(t('common.done'));
+            Alert.alert(t('settings.importDoneTitle'), t('settings.importDoneBody'));
           } else {
             Alert.alert(t('common.error'), `${t('errors.importFailed')}: ${r.error}`);
           }
@@ -129,7 +158,7 @@ export default function SettingsScreen() {
     ]);
   };
 
-  const optionRow = (label: string, options: { value: string; label: string }[], current: string, onChange: (v: string) => void) => (
+  const optionRow = (options: { value: string; label: string }[], current: string, onChange: (v: string) => void) => (
     <View style={styles.chips}>
       {options.map((o) => (
         <Pressable
@@ -163,13 +192,13 @@ export default function SettingsScreen() {
       <SectionTitle title={t('settings.appearance')} />
       <Card style={styles.card}>
         <Text style={{ color: c.textSecondary, fontSize: theme.type.caption, marginBottom: 6 }}>{t('settings.theme')}</Text>
-        {optionRow('', [
+        {optionRow([
           { value: 'system', label: t('settings.themeSystem') },
           { value: 'light', label: t('settings.themeLight') },
           { value: 'dark', label: t('settings.themeDark') },
         ], mode, (v) => setMode(v as ThemeMode))}
         <Text style={{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 8, marginBottom: 8 }}>{t('settings.language')}</Text>
-        {optionRow('', [
+        {optionRow([
           { value: 'en', label: 'English' },
           { value: 'ru', label: 'Русский' },
         ], language, (v) => setLanguage(v as Language))}
@@ -218,24 +247,45 @@ export default function SettingsScreen() {
           <Switch value={settings.reminderEnabled} onValueChange={toggleReminder} trackColor={{ true: c.accent }} />
         </View>
         {settings.reminderEnabled ? (
-          <TextInput
-            value={settings.reminderTime}
-            onChangeText={changeReminderTime}
-            placeholder="HH:MM"
-            placeholderTextColor={c.textSecondary}
-            keyboardType="numbers-and-punctuation"
-            style={[
-              styles.timeInput,
-              { color: c.text, borderColor: c.border, borderRadius: theme.radii.sm, borderCurve: 'continuous', backgroundColor: c.background, marginTop: 8 },
-            ]}
-          />
+          <View style={styles.reminderBlock}>
+            <Text style={[styles.fieldLabel, { color: c.textSecondary, fontSize: theme.type.caption }]}>
+              {t('settings.reminderTime')}
+            </Text>
+            {optionRow(
+              [...REMINDER_PRESETS.map((preset) => ({ value: preset, label: preset })), { value: 'custom', label: t('settings.reminderTimeCustom') }],
+              customTimeSelected ? 'custom' : settings.reminderTime,
+              (v) => {
+                if (v === 'custom') setCustomTimeOpen(true);
+                else choosePresetTime(v);
+              },
+            )}
+            {customTimeSelected ? (
+              <>
+                <TextInput
+                  value={timeDraft}
+                  onChangeText={changeCustomTime}
+                  placeholder="HH:MM"
+                  maxLength={5}
+                  placeholderTextColor={c.textSecondary}
+                  keyboardType="numbers-and-punctuation"
+                  accessibilityLabel={t('settings.reminderTime')}
+                  accessibilityHint={t('settings.reminderTimeHint')}
+                  style={[
+                    styles.timeInput,
+                    { color: c.text, borderColor: c.border, borderRadius: theme.radii.sm, borderCurve: 'continuous', backgroundColor: c.background },
+                  ]}
+                />
+                <Text style={[styles.hint, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('settings.reminderTimeHint')}</Text>
+              </>
+            ) : null}
+          </View>
         ) : null}
       </Card>
 
       <SectionTitle title={t('settings.data')} style={styles.gap} />
       <Card style={styles.card}>
-        <Button title={busy === 'csv' ? '…' : t('settings.exportCsv')} variant="secondary" onPress={doExportCsv} style={styles.dataBtn} />
-        <Button title={busy === 'json' ? '…' : t('settings.exportJson')} variant="secondary" onPress={doExportJson} style={styles.dataBtn} />
+        <Button title={busy === 'csv' ? '…' : t('settings.exportCsv')} variant="secondary" onPress={doExportCsv} disabled={busy === 'csv'} style={styles.dataBtn} />
+        <Button title={busy === 'json' ? '…' : t('settings.exportJson')} variant="secondary" onPress={doExportJson} disabled={busy === 'json'} style={styles.dataBtn} />
         <Button title={t('settings.importJson')} variant="secondary" onPress={doImport} style={styles.dataBtn} />
       </Card>
 
@@ -260,5 +310,8 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderWidth: StyleSheet.hairlineWidth },
   timeInput: { alignSelf: 'flex-start', borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 6, fontWeight: '700' },
+  reminderBlock: { marginTop: 8, gap: 8 },
+  fieldLabel: { fontWeight: '600' },
+  hint: { marginTop: 2 },
   dataBtn: { marginBottom: 8 },
 });
