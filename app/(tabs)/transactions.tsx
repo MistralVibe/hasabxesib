@@ -3,9 +3,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { tabularNums } from '@/components/ui/tabular';
@@ -21,6 +21,11 @@ import { Transaction } from '@/domain/types';
 
 type ListItem = { kind: 'header'; date: string } | { kind: 'tx'; tx: Transaction };
 
+// Prototype fidelity: sky band bottom corners 28, grouped list surface 22.
+const SKY_RADIUS = 28;
+const LIST_RADIUS = 22;
+const HAIR = StyleSheet.hairlineWidth;
+
 // Hermes-safe: Intl.DateTimeFormat exists, Intl.DisplayNames / supportedValuesOf do not.
 const dateFmtCache = new Map<string, Intl.DateTimeFormat>();
 function dayFormatter(locale: string): Intl.DateTimeFormat {
@@ -30,6 +35,22 @@ function dayFormatter(locale: string): Intl.DateTimeFormat {
     dateFmtCache.set(locale, fmt);
   }
   return fmt;
+}
+
+const monthFmtCache = new Map<string, Intl.DateTimeFormat>();
+function monthFormatter(locale: string, style: 'long' | 'short'): Intl.DateTimeFormat {
+  const key = `${locale}:${style}`;
+  let fmt = monthFmtCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, { month: style, year: 'numeric' });
+    monthFmtCache.set(key, fmt);
+  }
+  return fmt;
+}
+
+/** "Nov 2026" / "November 2026" for a "yyyy-mm" month key. */
+function monthLabel(key: string, locale: string, style: 'long' | 'short'): string {
+  return monthFormatter(locale, style).format(parseISODate(`${key}-01`));
 }
 
 export default function TransactionsScreen() {
@@ -50,6 +71,14 @@ export default function TransactionsScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const c = theme.colors;
+  const isDark = theme.scheme === 'dark';
+  // Sky colors are fixed by the gradient, so the band owns its own palette (as on Home).
+  const onSky = isDark ? '#F1F0FF' : '#171935';
+  const onSkyMuted = isDark ? 'rgba(241,240,255,0.72)' : 'rgba(23,25,53,0.62)';
+  const onSkyBorder = isDark ? 'rgba(241,240,255,0.55)' : 'rgba(23,25,53,0.45)';
+  // Aurora opacity capped at 0.35 per plan §f.
+  const auroraA = isDark ? 'rgba(129,140,248,0.35)' : 'rgba(99,102,241,0.22)';
+  const auroraB = isDark ? 'rgba(192,132,252,0.30)' : 'rgba(168,85,247,0.18)';
 
   const months = useMemo(() => {
     const set = new Set(transactions.map((tx) => monthKeyOf(tx.date)));
@@ -132,13 +161,11 @@ export default function TransactionsScreen() {
         {
           borderColor: active ? c.accent : c.border,
           backgroundColor: active ? c.accentSoft : c.surface,
-          borderRadius: theme.radii.full,
-          borderCurve: 'continuous',
           opacity: pressed ? PRESSED_OPACITY : 1,
         },
       ]}
     >
-      <Text style={[styles.chipText, { color: active ? c.accent : c.text, fontSize: theme.type.caption }]}>{label}</Text>
+      <Text style={[styles.chipText, { color: active ? c.accent : c.text }, active && styles.chipTextOn]}>{label}</Text>
     </Pressable>
   );
 
@@ -149,16 +176,57 @@ export default function TransactionsScreen() {
     </View>
   );
 
-  return (
-    <Screen scroll={false} style={styles.screen}>
-      <Text style={[styles.title, { color: c.text, fontSize: theme.type.title }]}>{t('transactions.title')}</Text>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t('transactions.searchPlaceholder')}
-        placeholderTextColor={c.textSecondary}
-        style={[styles.search, { backgroundColor: c.surface, color: c.text, borderColor: c.border, borderRadius: theme.radii.md , borderCurve: 'continuous'}]}
-      />
+  // Month chip shows the selected month, or the current month when no filter is set.
+  const chipMonthKey = monthFilter !== 'all' ? monthFilter : monthKeyOf(toISODate(new Date()));
+  const countText =
+    filtered.length === 1 ? t('transactions.countOne') : t('transactions.count', { count: filtered.length });
+
+  // The header scrolls with the list like the prototype; element types stay stable
+  // across renders so the search input keeps focus while typing.
+  const header = (
+    <View>
+      <LinearGradient
+        colors={theme.colors.skyGradient}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.sky}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', auroraA, 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={[styles.aurora, styles.auroraA]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['transparent', auroraB, 'transparent']}
+          start={{ x: 0, y: 1 }}
+          end={{ x: 0, y: 0 }}
+          style={[styles.aurora, styles.auroraB]}
+        />
+        <View style={styles.skyRow}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.skyTitle, { color: onSky }]}>
+            {t('transactions.title')}
+          </Text>
+          <View style={[styles.monthChip, { borderColor: onSkyBorder }]}>
+            <Text style={[styles.monthChipText, { color: onSky }]}>{monthLabel(chipMonthKey, locale, 'long')}</Text>
+          </View>
+        </View>
+        <Text style={[styles.skyCount, { color: onSkyMuted }]}>{countText}</Text>
+      </LinearGradient>
+
+      <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <Ionicons name="search-outline" size={18} color={c.textSecondary} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('transactions.searchPlaceholder')}
+          placeholderTextColor={c.textSecondary}
+          style={[styles.searchInput, { color: c.text }]}
+        />
+      </View>
+
       {filterGroup(
         'transactions.filterType',
         <>
@@ -171,7 +239,9 @@ export default function TransactionsScreen() {
         'transactions.filterMonth',
         <>
           {chip('month-all', t('transactions.allMonths'), monthFilter === 'all', () => setMonthFilter('all'))}
-          {months.slice(0, 6).map((m) => chip(`month-${m}`, m, monthFilter === m, () => setMonthFilter(monthFilter === m ? 'all' : m)))}
+          {months.slice(0, 6).map((m) =>
+            chip(`month-${m}`, monthLabel(m, locale, 'short'), monthFilter === m, () => setMonthFilter(monthFilter === m ? 'all' : m)),
+          )}
         </>,
       )}
 
@@ -187,17 +257,15 @@ export default function TransactionsScreen() {
           {
             backgroundColor: c.surface,
             borderColor: c.border,
-            borderRadius: theme.radii.md,
-            borderCurve: 'continuous',
             opacity: pressed ? PRESSED_OPACITY : 1,
           },
         ]}
       >
         <View style={styles.disclosureLabel}>
           <Ionicons name="options-outline" size={16} color={c.textSecondary} />
-          <Text style={[styles.disclosureText, { color: c.text, fontSize: theme.type.caption }]}>{t('transactions.filters')}</Text>
+          <Text style={[styles.disclosureText, { color: c.text }]}>{t('transactions.filters')}</Text>
           {activeAdvanced > 0 ? (
-            <Text style={[styles.badge, { color: c.accent, backgroundColor: c.accentSoft, borderRadius: theme.radii.full, borderCurve: 'continuous', fontSize: theme.type.caption }]}>
+            <Text style={[styles.badge, { color: c.accent, backgroundColor: c.accentSoft }]}>
               {t('transactions.activeFilters', { count: activeAdvanced })}
             </Text>
           ) : null}
@@ -205,7 +273,7 @@ export default function TransactionsScreen() {
         <Ionicons name={filtersOpen ? 'chevron-up' : 'chevron-down'} size={16} color={c.textSecondary} />
       </Pressable>
       {filtersOpen ? (
-        <View style={[styles.disclosureBody, { borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous' }]}>
+        <View style={[styles.disclosureBody, { backgroundColor: c.surface, borderColor: c.border }]}>
           <Text style={[styles.filterLabel, { color: c.textSecondary }]}>{t('transactions.filterCategory')}</Text>
           <View style={styles.chipRow}>
             {chip('cat-all', t('transactions.allCategories'), categoryFilter === 'all', () => setCategoryFilter('all'))}
@@ -221,16 +289,36 @@ export default function TransactionsScreen() {
           </View>
         </View>
       ) : null}
+    </View>
+  );
 
+  return (
+    <Screen scroll={false} style={styles.screen} background={c.skyGradient[0]}>
       <FlashList
         data={listData}
+        style={styles.list}
         contentContainerStyle={styles.listContent}
+        ListHeaderComponent={header}
         getItemType={(item: ListItem) => item.kind}
         keyExtractor={(item: ListItem) => (item.kind === 'header' ? `h-${item.date}` : item.tx.id)}
-        renderItem={({ item }: { item: ListItem }) => {
+        renderItem={({ item, index }: { item: ListItem; index: number }) => {
+          const isFirst = index === 0;
+          const isLast = index === listData.length - 1;
           if (item.kind === 'header') {
             return (
-              <Text style={[styles.header, { color: c.textSecondary, fontSize: theme.type.caption }]}>
+              <Text
+                style={[
+                  styles.dhead,
+                  {
+                    backgroundColor: c.surface,
+                    color: c.textSecondary,
+                    borderColor: c.border,
+                    borderLeftWidth: HAIR,
+                    borderRightWidth: HAIR,
+                  },
+                  isFirst && { borderTopWidth: HAIR, borderTopLeftRadius: LIST_RADIUS, borderTopRightRadius: LIST_RADIUS },
+                ]}
+              >
                 {dateHeaderLabel(item.date)}
               </Text>
             );
@@ -245,32 +333,46 @@ export default function TransactionsScreen() {
               hitSlop={ROW_HIT_SLOP}
               accessibilityRole="button"
               accessibilityLabel={`${catName}${tx.note ? ` · ${tx.note}` : ''}, ${signed(tx.type === 'income' ? tx.amount : -tx.amount)}`}
-              style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+              style={({ pressed }) => [
+                styles.txRow,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: c.border,
+                  borderLeftWidth: HAIR,
+                  borderRightWidth: HAIR,
+                  borderBottomWidth: HAIR,
+                },
+                isLast && {
+                  borderBottomLeftRadius: LIST_RADIUS,
+                  borderBottomRightRadius: LIST_RADIUS,
+                },
+                pressed ? { opacity: PRESSED_OPACITY } : null,
+              ]}
             >
-              <Card style={styles.txRow}>
-                {cat ? <CategoryIcon icon={cat.icon} color={cat.color} /> : null}
-                <View style={styles.flex}>
-                  <Text style={{ color: c.text, fontSize: theme.type.body, fontWeight: '600' }} numberOfLines={1}>
-                    {cat?.nameKey ? categoryLabel(cat) : cat?.name ?? ''}
-                    {tx.note ? ` · ${tx.note}` : ''}
-                  </Text>
-                  <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{acc?.name ?? ''}</Text>
-                </View>
-                <Text style={[{ color: tx.type === 'income' ? c.income : c.expense, fontWeight: '700', fontSize: theme.type.body }, tabularNums]}>
-                  {signed(tx.type === 'income' ? tx.amount : -tx.amount)}
+              {cat ? <CategoryIcon icon={cat.icon} color={cat.color} /> : null}
+              <View style={styles.flex}>
+                <Text numberOfLines={1} style={[styles.txTitle, { color: c.text }]}>
+                  {catName}
+                  {tx.note ? ` · ${tx.note}` : ''}
                 </Text>
-              </Card>
+                <Text style={[styles.txSub, { color: c.textSecondary }]}>{acc?.name ?? ''}</Text>
+              </View>
+              <Text style={[styles.txAmount, { color: tx.type === 'income' ? c.income : c.expense }]}>
+                {signed(tx.type === 'income' ? tx.amount : -tx.amount)}
+              </Text>
             </Pressable>
           );
         }}
         ListEmptyComponent={
           <View>
-            <EmptyState
-              icon={hasFilters ? 'search-outline' : 'receipt-outline'}
-              title={hasFilters ? t('transactions.noResultsTitle') : t('transactions.emptyTitle')}
-              body={hasFilters ? t('transactions.noResultsBody') : t('transactions.emptyBody')}
-              action={hasFilters ? undefined : { label: t('transactions.add'), onPress: openAdd }}
-            />
+            <View style={[styles.emptyCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <EmptyState
+                icon={hasFilters ? 'search-outline' : 'receipt-outline'}
+                title={hasFilters ? t('transactions.noResultsTitle') : t('transactions.emptyTitle')}
+                body={hasFilters ? t('transactions.noResultsBody') : t('transactions.emptyBody')}
+                action={hasFilters ? undefined : { label: t('transactions.add'), onPress: openAdd }}
+              />
+            </View>
             {hasFilters ? (
               <Button title={t('common.reset')} variant="secondary" onPress={resetFilters} style={styles.resetAction} />
             ) : null}
@@ -299,39 +401,143 @@ export default function TransactionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { position: 'relative' },
-  title: { fontWeight: '800', marginBottom: 12 },
-  search: { paddingHorizontal: 14, paddingVertical: 10, borderWidth: StyleSheet.hairlineWidth, marginBottom: 8 },
-  filterGroup: { marginBottom: 10 },
-  filterLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  chip: { paddingHorizontal: 10, paddingVertical: 5, borderWidth: StyleSheet.hairlineWidth },
-  chipText: { fontWeight: '600' },
+  screen: { position: 'relative', padding: 0 },
+  list: { flex: 1 },
+  // FAB clearance: 56 FAB + 20 bottom offset + breathing room, matching Home.
+  listContent: { paddingBottom: 96 },
+
+  // — compact dusk band —
+  sky: {
+    paddingHorizontal: 22,
+    paddingTop: 18,
+    paddingBottom: 24,
+    borderBottomLeftRadius: SKY_RADIUS,
+    borderBottomRightRadius: SKY_RADIUS,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  // Aurora washes bleed past the sky's edges and fade to transparent, so no hard
+  // boundary is visible (a blurred radial glow would need expo-blur, banned by ADR-0005).
+  aurora: { position: 'absolute', left: -70, right: -70 },
+  auroraA: { height: 240, top: -90, transform: [{ rotate: '-12deg' }] },
+  auroraB: { height: 200, bottom: -80, transform: [{ rotate: '9deg' }] },
+  skyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  skyTitle: { flex: 1, fontSize: 30, fontWeight: '800', letterSpacing: -1, lineHeight: 32 },
+  monthChip: {
+    borderWidth: 1,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    flexShrink: 0,
+  },
+  monthChipText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3, ...tabularNums },
+  skyCount: { marginTop: 7, fontSize: 13, fontWeight: '600', ...tabularNums },
+
+  // — search pill —
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    marginHorizontal: 18,
+    marginTop: 14,
+    paddingHorizontal: 18,
+    borderWidth: HAIR,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+  },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
+
+  // — filter chip groups —
+  filterGroup: { marginHorizontal: 18, marginTop: 14 },
+  filterLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 7 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderWidth: HAIR,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+  },
+  chipText: { fontSize: 14, fontWeight: '600' },
+  chipTextOn: { fontWeight: '700' },
+
+  // — filters disclosure —
   disclosure: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 10,
+    marginHorizontal: 18,
+    marginTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: HAIR,
+    borderRadius: 16,
+    borderCurve: 'continuous',
   },
-  disclosureLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  disclosureText: { fontWeight: '700' },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, fontWeight: '700', overflow: 'hidden' },
+  disclosureLabel: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  disclosureText: { fontWeight: '700', fontSize: 13 },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    fontWeight: '700',
+    fontSize: 12,
+    overflow: 'hidden',
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+  },
   disclosureBody: {
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 10,
+    marginHorizontal: 18,
+    marginTop: 10,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 6,
+    borderWidth: HAIR,
+    borderRadius: 16,
+    borderCurve: 'continuous',
   },
-  header: { fontWeight: '700', marginTop: 10, marginBottom: 4, paddingHorizontal: 4 },
-  // FAB clearance: 56 FAB + 20 bottom offset + breathing room, matching Home.
-  listContent: { paddingBottom: 96 },
-  txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8, paddingVertical: 10 },
+
+  // — ONE grouped list surface, assembled across items: every item carries the
+  // surface background + side hairlines, the first rounds the top, the last the
+  // bottom, and rows are split by hairline separators (prototype .txlist).
+  dhead: {
+    marginHorizontal: 18,
+    paddingHorizontal: 16,
+    paddingTop: 13,
+    paddingBottom: 5,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    borderCurve: 'continuous',
+  },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderCurve: 'continuous',
+  },
+  txTitle: { fontSize: 15, fontWeight: '600' },
+  txSub: { fontSize: 12, marginTop: 2 },
+  txAmount: { fontSize: 15, fontWeight: '700', ...tabularNums },
   flex: { flex: 1 },
-  resetAction: { alignSelf: 'center', marginBottom: 24 },
+
+  // — empty state —
+  emptyCard: {
+    marginHorizontal: 18,
+    marginTop: 18,
+    padding: 12,
+    borderWidth: HAIR,
+    borderRadius: LIST_RADIUS,
+    borderCurve: 'continuous',
+  },
+  resetAction: { alignSelf: 'center', marginTop: 16, marginBottom: 8 },
+
   fab: {
     position: 'absolute', right: 20, bottom: 20, width: 56, height: 56,
     alignItems: 'center', justifyContent: 'center',
