@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
-import { SectionTitle } from '@/components/ui/SectionTitle';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { tabularNums } from '@/components/ui/tabular';
@@ -16,18 +16,27 @@ import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingTrend } from '@/domain/reports';
 import { addMonths, monthKeyOf, startOfDayISO } from '@/domain/dates';
+import { formatAmount } from '@/domain/money';
 import { Transaction } from '@/domain/types';
 
 const WINDOW_MONTHS = 12;
-const DONUT_SIZE = 184;
-const DONUT_THICKNESS = 16;
-const DONUT_TICKS = 132;
+const BAND_RADIUS = 36;
 /**
- * Ring and legend both stop at five categories (no-pie-overuse); the ring
- * normalises shares over the slices it receives, so it always closes exactly.
+ * Dashed activity ring (prototype §donut): fat tangential dashes riding a thin
+ * hairline track, one dash per tick. Ring and legend both stop at five
+ * categories (no-pie-overuse); the ring normalises shares over the slices it
+ * receives, so it always closes exactly.
  */
+const DONUT_SIZE = 168;
+const DONUT_RADIUS = 75;
+const DASH_WIDTH = 10;
+const DASH_HEIGHT = 7;
+const DONUT_TICKS = 32;
 const DONUT_MAX_SLICES = 5;
 const TREND_HEIGHT = 124;
+const BAR_CHART_HEIGHT = 150;
+/** Headroom above the tallest bar so the dominant month's value labels fit. */
+const BAR_LABEL_HEADROOM = 32;
 
 /** "March 2025" in the active language, built from the month key. */
 const monthFmtCache = new Map<string, Intl.DateTimeFormat>();
@@ -52,28 +61,34 @@ function shortMonth(key: string, locale: string): string {
   return monthFormatter(locale, 'short').format(new Date(year, month - 1, 1));
 }
 
+/** Card heading — the prototype's quiet 15px h3, quieter than a page title. */
+function CardTitle({ title, color }: { title: string; color: string }) {
+  return <Text style={[styles.cardTitle, { color }]}>{title}</Text>;
+}
+
 /**
- * Donut drawn as a ring of colored ticks. Two reasons it is not victory-native:
- * the library needs react-native-skia (a peer that is not part of this app's
- * dependency set), and a ring of rotated dots stays sharp at every size without
- * a canvas. Each tick maps to one slice by cumulative share.
+ * Donut drawn as a ring of fat rounded dashes (the tick-donut technique, per
+ * ADR-0005: no chart/svg libs). Each dash maps to one slice by cumulative
+ * share and is rotated to sit tangentially on the ring.
  */
 function Donut({
   slices,
   centerLabel,
   centerCaption,
   accessibilityLabel,
+  trackColor,
 }: {
   slices: { color: string; share: number }[];
   centerLabel: string;
   centerCaption: string;
   accessibilityLabel: string;
+  trackColor: string;
 }) {
   const { theme } = useTheme();
-  const dots = useMemo(() => {
+  const dashes = useMemo(() => {
     if (slices.length === 0) return [];
     const total = slices.reduce((sum, s) => sum + s.share, 0) || 1;
-    // Turn shares into whole tick counts, handing the rounding remainder to the
+    // Turn shares into whole dash counts, handing the rounding remainder to the
     // largest slice so the ring always closes exactly.
     const counts = slices.map((s) => Math.round((s.share / total) * DONUT_TICKS));
     const drift = DONUT_TICKS - counts.reduce((sum, n) => sum + n, 0);
@@ -81,17 +96,17 @@ function Donut({
       const largest = counts.indexOf(Math.max(...counts));
       counts[largest] += drift;
     }
-    const result: { color: string; x: number; y: number }[] = [];
-    const radius = DONUT_SIZE / 2 - DONUT_THICKNESS / 2;
+    const result: { color: string; left: number; top: number; rotate: number }[] = [];
     const center = DONUT_SIZE / 2;
     let index = 0;
-    counts.forEach((count, sliceIndex) => {
-      for (let i = 0; i < Math.max(count, 0); i++) {
+    slices.forEach((slice, sliceIndex) => {
+      for (let i = 0; i < Math.max(counts[sliceIndex], 0); i++) {
         const angle = (index / DONUT_TICKS) * Math.PI * 2 - Math.PI / 2;
         result.push({
-          color: slices[sliceIndex].color,
-          x: center + radius * Math.cos(angle) - DONUT_THICKNESS / 2,
-          y: center + radius * Math.sin(angle) - DONUT_THICKNESS / 2,
+          color: slice.color,
+          left: center + DONUT_RADIUS * Math.cos(angle) - DASH_WIDTH / 2,
+          top: center + DONUT_RADIUS * Math.sin(angle) - DASH_HEIGHT / 2,
+          rotate: ((angle + Math.PI / 2) * 180) / Math.PI,
         });
         index += 1;
       }
@@ -107,18 +122,20 @@ function Donut({
       accessibilityLabel={accessibilityLabel}
       style={[styles.donut, { width: DONUT_SIZE, height: DONUT_SIZE }]}
     >
-      {dots.map((dot, i) => (
+      <View
+        pointerEvents="none"
+        style={[styles.donutTrack, { borderColor: trackColor }]}
+      />
+      {dashes.map((dash, i) => (
         <View
           key={i}
           style={[
-            styles.donutTick,
+            styles.donutDash,
             {
-              width: DONUT_THICKNESS,
-              height: DONUT_THICKNESS,
-              borderRadius: DONUT_THICKNESS / 2, borderCurve: 'continuous',
-              backgroundColor: dot.color,
-              left: dot.x,
-              top: dot.y,
+              backgroundColor: dash.color,
+              left: dash.left,
+              top: dash.top,
+              transform: [{ rotate: `${dash.rotate}deg` }],
             },
           ]}
         />
@@ -127,11 +144,11 @@ function Donut({
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          style={[{ color: theme.colors.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}
+          style={[styles.donutCenterLabel, { color: theme.colors.text }, tabularNums]}
         >
           {centerLabel}
         </Text>
-        <Text numberOfLines={1} style={{ color: theme.colors.textSecondary, fontSize: theme.type.caption }}>
+        <Text numberOfLines={1} style={[styles.donutCenterCaption, { color: theme.colors.textSecondary }]}>
           {centerCaption}
         </Text>
       </View>
@@ -139,44 +156,117 @@ function Donut({
   );
 }
 
-/** Income vs expense bars for the report window. */
+/** Income vs expense bars for the report window; the selected month is dominant. */
 function IncomeExpenseChart({
   series,
   labels,
   incomeColor,
   expenseColor,
-  height = 132,
+  softIncomeColor,
+  softExpenseColor,
+  height = BAR_CHART_HEIGHT,
   axisColor,
   labelColor,
+  textColor,
+  format,
   accessibilityLabel,
 }: {
   series: { income: number; expense: number }[];
   labels: string[];
   incomeColor: string;
   expenseColor: string;
+  softIncomeColor: string;
+  softExpenseColor: string;
   height?: number;
   axisColor: string;
   labelColor: string;
+  textColor: string;
+  format: (value: number) => string;
   accessibilityLabel: string;
 }) {
   const max = Math.max(1, ...series.flatMap((m) => [m.income, m.expense]));
-  const barHeight = (value: number) => (value > 0 ? Math.max(2, (value / max) * height) : 0);
+  const plotHeight = height - BAR_LABEL_HEADROOM;
+  const barHeight = (value: number) => (value > 0 ? Math.max(2, (value / max) * plotHeight) : 0);
+  const nowIndex = series.length - 1;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
-      <View style={[styles.barArea, { height }]}>
-        {series.map((m, i) => (
-          <View key={i} style={styles.barGroup}>
-            <View style={styles.barPair}>
-              <View style={[styles.bar, { height: barHeight(m.income), backgroundColor: incomeColor }]} />
-              <View style={[styles.bar, { height: barHeight(m.expense), backgroundColor: expenseColor }]} />
-            </View>
-          </View>
+      <View style={[styles.barChart, { height }]}>
+        {[max, max / 2].map((value, i) => (
+          <React.Fragment key={`grid-${i}`}>
+            <View style={[styles.gridLine, { top: height - (value / max) * plotHeight, backgroundColor: axisColor }]} />
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.55}
+              style={[
+                styles.gridLabel,
+                { top: height - (value / max) * plotHeight - 5, color: labelColor },
+              ]}
+            >
+              {format(value)}
+            </Text>
+          </React.Fragment>
         ))}
+        <View style={styles.barArea}>
+          {series.map((m, i) => {
+            const isNow = i === nowIndex;
+            return (
+              <View key={i} style={[styles.barGroup, { opacity: isNow ? 1 : 0.4 }]}>
+                <View style={styles.barPair}>
+                  <View style={styles.barCol}>
+                    {isNow && m.income > 0 ? (
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.5}
+                        style={[styles.barValue, { color: incomeColor }]}
+                      >
+                        {format(m.income)}
+                      </Text>
+                    ) : null}
+                    <LinearGradient
+                      colors={[softIncomeColor, incomeColor]}
+                      start={{ x: 0, y: 1 }}
+                      end={{ x: 0, y: 0 }}
+                      style={[styles.bar, { height: barHeight(m.income) }]}
+                    />
+                  </View>
+                  <View style={styles.barCol}>
+                    {isNow && m.expense > 0 ? (
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.5}
+                        style={[styles.barValue, { color: expenseColor }]}
+                      >
+                        {format(m.expense)}
+                      </Text>
+                    ) : null}
+                    <LinearGradient
+                      colors={[softExpenseColor, expenseColor]}
+                      start={{ x: 0, y: 1 }}
+                      end={{ x: 0, y: 0 }}
+                      style={[styles.bar, { height: barHeight(m.expense) }]}
+                    />
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
       </View>
       <View style={[styles.axis, { backgroundColor: axisColor }]} />
       <View style={styles.axisRow}>
         {labels.map((label, i) => (
-          <Text key={i} numberOfLines={1} style={[styles.axisLabel, { color: labelColor }]}>
+          <Text
+            key={i}
+            numberOfLines={1}
+            style={[
+              styles.axisLabel,
+              { color: i === nowIndex ? textColor : labelColor },
+              i === nowIndex && styles.axisLabelNow,
+            ]}
+          >
             {label}
           </Text>
         ))}
@@ -260,8 +350,8 @@ function TrendChart({
 
 export default function ReportsScreen() {
   const { theme } = useTheme();
-  const { t, language } = useI18n();
-  const { money, signed } = useFormatters();
+  const { t } = useI18n();
+  const { money, signed, currency, locale } = useFormatters();
   const categoryLabel = useCategoryLabel();
   const { transactions, categories } = useDataStore(
     useShallow((s) => ({ transactions: s.transactions, categories: s.categories })),
@@ -269,8 +359,6 @@ export default function ReportsScreen() {
 
   const thisMonth = monthKeyOf(startOfDayISO(new Date()));
   const [monthKey, setMonthKey] = useState(thisMonth);
-
-  const localeTag = language === 'ru' ? 'ru-RU' : 'en-US';
 
   const byCategory = useMemo(
     () => spendingByCategory(transactions, categories, monthKey),
@@ -301,9 +389,27 @@ export default function ReportsScreen() {
   const trendLow = trendSpendMonths.length > 0 ? Math.min(...trendSpendMonths) : 0;
   const trendHigh = trendSpendMonths.length > 0 ? Math.max(...trendSpendMonths) : 0;
 
+  // Cashflow strip: the window ends at the selected month, so the last slot is it.
+  const selected = monthly[monthly.length - 1];
+  const selectedNet = selected.income - selected.expense;
+
   const c = theme.colors;
+  const isDark = theme.scheme === 'dark';
+  // Sky colors are fixed by the gradient, so the band owns its own palette.
+  const onSky = isDark ? '#F1F0FF' : '#171935';
+  const onSkyMuted = isDark ? 'rgba(241,240,255,0.66)' : 'rgba(23,25,53,0.62)';
+  const auroraA = isDark ? 'rgba(129,140,248,0.35)' : 'rgba(99,102,241,0.22)';
+  const auroraB = isDark ? 'rgba(192,132,252,0.32)' : 'rgba(168,85,247,0.18)';
+  const hairline = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(20,22,43,0.08)';
+  const surface2 = isDark ? '#1B2140' : '#F4F4FE';
+  const softIncome = isDark ? 'rgba(52,211,153,0.25)' : 'rgba(4,120,87,0.2)';
+  const softExpense = isDark ? 'rgba(251,113,133,0.25)' : 'rgba(190,18,60,0.2)';
+  const cardShadow = isDark ? '0px 14px 34px rgba(0,0,0,0.24)' : '0px 14px 34px rgba(31,41,85,0.08)';
+  const monthShadow = isDark ? '0px 14px 34px rgba(0,0,0,0.28)' : '0px 14px 34px rgba(31,41,85,0.1)';
+  const chartFormat = (value: number) => formatAmount(value, currency, locale);
+
   const canGoNext = monthKey < thisMonth;
-  const monthText = t('dates.monthYear', { month: monthLabel(monthKey, localeTag), year: monthKey.slice(0, 4) });
+  const monthText = t('dates.monthYear', { month: monthLabel(monthKey, locale), year: monthKey.slice(0, 4) });
 
   const categoryById = (id: string) => categories.find((cat) => cat.id === id);
 
@@ -326,206 +432,429 @@ export default function ReportsScreen() {
     : t('reports.a11yTrendEmpty');
 
   return (
-    <Screen>
-      <Text style={[styles.title, { color: c.text, fontSize: theme.type.title }]}>{t('reports.title')}</Text>
-
-      <Card style={styles.monthCard}>
-        <Pressable
-          onPress={() => setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, -1)))}
-          accessibilityRole="button"
-          accessibilityLabel={t('reports.prevMonth')}
-          hitSlop={ICON_HIT_SLOP}
-          style={({ pressed }) => [styles.monthButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+    <Screen scroll={false} style={styles.screen} background={c.skyGradient[0]}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* — compact dusk band; the month card straddles its bottom edge — */}
+        <LinearGradient
+          colors={c.skyGradient}
+          start={{ x: 0.1, y: 0 }}
+          end={{ x: 0.9, y: 1 }}
+          style={styles.sky}
         >
-          <Ionicons name="chevron-back" size={20} color={c.text} />
-        </Pressable>
-        <Text style={{ color: c.text, fontSize: theme.type.body, fontWeight: '700' }}>{monthText}</Text>
-        <Pressable
-          onPress={() => setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, 1)))}
-          disabled={!canGoNext}
-          accessibilityRole="button"
-          accessibilityLabel={t('reports.nextMonth')}
-          accessibilityState={{ disabled: !canGoNext }}
-          hitSlop={ICON_HIT_SLOP}
-          style={({ pressed }) => [styles.monthButton, { opacity: !canGoNext ? 0.3 : pressed ? PRESSED_OPACITY : 1 }]}
-        >
-          <Ionicons name="chevron-forward" size={20} color={c.text} />
-        </Pressable>
-      </Card>
-
-      <Card style={styles.card}>
-        <SectionTitle title={t('reports.byCategory')} />
-        {hasMonthData ? (
-          <View style={styles.donutWrap}>
-            <Donut
-              slices={donutSlices}
-              centerLabel={money(monthExpense)}
-              centerCaption={t('reports.expenseLabel')}
-              accessibilityLabel={donutSummary}
-            />
-            <View style={styles.donutLegend}>
-              {donutRows.map((row) => (
-                <View key={row.category.id} style={styles.donutLegendItem}>
-                  <View style={[styles.chartLegendDot, { backgroundColor: row.category.color }]} />
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.donutLegendName, { color: c.text, fontSize: theme.type.caption }]}
-                  >
-                    {categoryLabel(row.category)}
-                  </Text>
-                  <Text style={{ color: c.textSecondary, fontSize: theme.type.caption, fontWeight: '700' }}>
-                    {Math.round(row.share * 100)}%
-                  </Text>
-                </View>
-              ))}
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', auroraA, 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={[styles.aurora, styles.auroraA]}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['transparent', auroraB, 'transparent']}
+            start={{ x: 0, y: 1 }}
+            end={{ x: 0, y: 0 }}
+            style={[styles.aurora, styles.auroraB]}
+          />
+          <View style={styles.bandRow}>
+            <Text style={[styles.bandTitle, { color: onSky }]}>{t('reports.title')}</Text>
+            <View style={[styles.currencyChip, { borderColor: onSkyMuted }]}>
+              <Text style={[styles.currencyChipText, { color: onSky }]}>{currency}</Text>
             </View>
           </View>
-        ) : (
-          <EmptyState icon="pie-chart-outline" title={t('reports.noData')} />
-        )}
-      </Card>
+        </LinearGradient>
 
-      {hasMonthData ? (
-        <Card style={styles.card}>
-          <SectionTitle title={t('reports.topCategories')} />
-          {byCategory.slice(0, 5).map((row) => (
-            <View key={row.category.id} style={styles.row}>
-              <CategoryIcon icon={row.category.icon} color={row.category.color} />
-              <View style={styles.flex}>
-                <Text style={{ color: c.text, fontSize: theme.type.body, fontWeight: '600' }}>
-                  {categoryLabel(row.category)}
-                </Text>
-                <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>
+        {/* — month selector card, riding the band's bottom edge — */}
+        <Card style={[styles.monthCard, { boxShadow: monthShadow }]}>
+          <Pressable
+            onPress={() => setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, -1)))}
+            accessibilityRole="button"
+            accessibilityLabel={t('reports.prevMonth')}
+            hitSlop={ICON_HIT_SLOP}
+            style={({ pressed }) => [styles.monthButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+          >
+            <Ionicons name="chevron-back" size={20} color={c.text} />
+          </Pressable>
+          <Text style={[styles.monthLabel, { color: c.text }]}>{monthText}</Text>
+          <Pressable
+            onPress={() => setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, 1)))}
+            disabled={!canGoNext}
+            accessibilityRole="button"
+            accessibilityLabel={t('reports.nextMonth')}
+            accessibilityState={{ disabled: !canGoNext }}
+            hitSlop={ICON_HIT_SLOP}
+            style={({ pressed }) => [styles.monthButton, { opacity: !canGoNext ? 0.3 : pressed ? PRESSED_OPACITY : 1 }]}
+          >
+            <Ionicons name="chevron-forward" size={20} color={c.text} />
+          </Pressable>
+        </Card>
+
+        {/* — cashflow strip for the selected month — */}
+        <View style={styles.cash}>
+          <View style={[styles.cashChip, { backgroundColor: surface2, borderColor: hairline }]}>
+            <Text style={[styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashIn')}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.cashChipValue, { color: c.income }, tabularNums]}
+            >
+              {money(selected.income)}
+            </Text>
+          </View>
+          <View style={[styles.cashChip, { backgroundColor: surface2, borderColor: hairline }]}>
+            <Text style={[styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashOut')}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.cashChipValue, { color: c.expense }, tabularNums]}
+            >
+              {money(selected.expense)}
+            </Text>
+          </View>
+          <View style={[styles.cashChip, { backgroundColor: surface2, borderColor: hairline }]}>
+            <Text style={[styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashNet')}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[
+                styles.cashChipValue,
+                { color: selectedNet > 0 ? c.income : selectedNet < 0 ? c.expense : c.text },
+                tabularNums,
+              ]}
+            >
+              {signed(selectedNet)}
+            </Text>
+          </View>
+        </View>
+
+        {/* — spending by category: dashed activity ring — */}
+        <Card style={[styles.card, { boxShadow: cardShadow }]}>
+          <CardTitle title={t('reports.byCategory')} color={c.text} />
+          {hasMonthData ? (
+            <View style={styles.donutWrap}>
+              <Donut
+                slices={donutSlices}
+                centerLabel={money(monthExpense)}
+                centerCaption={t('reports.expenseLabel')}
+                accessibilityLabel={donutSummary}
+                trackColor={hairline}
+              />
+            </View>
+          ) : (
+            <EmptyState icon="pie-chart-outline" title={t('reports.noData')} />
+          )}
+        </Card>
+
+        {/* — top categories: progress rows double as the donut's legend — */}
+        {hasMonthData ? (
+          <Card style={[styles.card, { boxShadow: cardShadow }]}>
+            <CardTitle title={t('reports.topCategories')} color={c.text} />
+            {byCategory.slice(0, 5).map((row) => (
+              <View key={row.category.id} style={styles.catRow}>
+                <View style={styles.catRowLine}>
+                  <View style={[styles.catDot, { backgroundColor: row.category.color }]} />
+                  <Text numberOfLines={1} style={[styles.catName, { color: c.text }]}>
+                    {categoryLabel(row.category)}
+                  </Text>
+                  <Text style={[styles.catAmount, { color: c.text }, tabularNums]}>{money(row.amount)}</Text>
+                </View>
+                <View style={[styles.catTrack, { backgroundColor: hairline }]}>
+                  <View
+                    style={[
+                      styles.catTrackFill,
+                      { width: `${Math.round(row.share * 100)}%`, backgroundColor: row.category.color },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.catPct, { color: c.textSecondary }]}>
                   {t('reports.ofTotal', { percent: Math.round(row.share * 100) })}
                 </Text>
               </View>
-              <Text style={[{ color: c.text, fontSize: theme.type.body, fontWeight: '700' }, tabularNums]}>{money(row.amount)}</Text>
-            </View>
-          ))}
-        </Card>
-      ) : null}
+            ))}
+          </Card>
+        ) : null}
 
-      <Card style={styles.card}>
-        <SectionTitle title={t('reports.incomeVsExpense')} />
-        <Text style={[styles.caption, { color: c.textSecondary, fontSize: theme.type.caption }]}>
-          {t('reports.lastMonths')}
-        </Text>
-        <View style={styles.legend}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: c.income }]} />
-            <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('reports.incomeLabel')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: c.expense }]} />
-            <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('reports.expenseLabel')}</Text>
-          </View>
-        </View>
-        <IncomeExpenseChart
-          series={monthly}
-          labels={monthly.map((m) => shortMonth(m.month, localeTag))}
-          incomeColor={c.income}
-          expenseColor={c.expense}
-          axisColor={c.border}
-          labelColor={c.textSecondary}
-          accessibilityLabel={incomeExpenseSummary}
-        />
-      </Card>
-
-      <Card style={styles.card}>
-        <SectionTitle title={t('reports.trend')} />
-        {hasWindowData ? (
-          <View style={styles.trendRow}>
-            <View style={[styles.trendAxis, { height: TREND_HEIGHT }]}>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-                style={[styles.trendAxisLabel, { color: c.textSecondary }]}
-              >
-                {money(trendTop)}
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-                style={[styles.trendAxisLabel, { color: c.textSecondary }]}
-              >
-                {money(0)}
-              </Text>
-            </View>
-            <View style={styles.flex}>
-              <TrendChart
-                values={trendValues}
-                color={c.accent}
-                height={TREND_HEIGHT}
-                accessibilityLabel={trendSummary}
-                scaleMax={trendTop}
-              />
-            </View>
-          </View>
-        ) : (
-          <EmptyState icon="trending-down-outline" title={t('reports.noData')} />
-        )}
-      </Card>
-
-      {biggest.length > 0 ? (
-        <Card style={styles.card}>
-          <SectionTitle title={t('reports.biggest')} />
-          {biggest.map((tx: Transaction) => {
-            const category = categoryById(tx.categoryId);
-            return (
-              <View key={tx.id} style={styles.row}>
-                {category ? <CategoryIcon icon={category.icon} color={category.color} /> : null}
-                <View style={styles.flex}>
-                  <Text numberOfLines={1} style={{ color: c.text, fontSize: theme.type.body, fontWeight: '600' }}>
-                    {tx.note || (category ? categoryLabel(category) : '')}
-                  </Text>
-                  <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>
-                    {category ? categoryLabel(category) : ''} · {tx.date}
-                  </Text>
-                </View>
-                <Text style={[{ color: c.expense, fontSize: theme.type.body, fontWeight: '700' }, tabularNums]}>
-                  {signed(-tx.amount)}
+        {/* — income vs expenses: dominant selected month — */}
+        <Card style={[styles.card, { boxShadow: cardShadow }]}>
+          <View style={styles.ieHeader}>
+            <CardTitle title={t('reports.incomeVsExpense')} color={c.text} />
+            <View style={styles.ieLegend}>
+              <View style={styles.ieLegendItem}>
+                <View style={[styles.ieDot, { backgroundColor: c.income }]} />
+                <Text numberOfLines={1} style={[styles.ieLegendText, { color: c.textSecondary }]}>
+                  {t('reports.incomeLabel')}
                 </Text>
               </View>
-            );
-          })}
+              <View style={styles.ieLegendItem}>
+                <View style={[styles.ieDot, { backgroundColor: c.expense }]} />
+                <Text numberOfLines={1} style={[styles.ieLegendText, { color: c.textSecondary }]}>
+                  {t('reports.expenseLabel')}
+                </Text>
+              </View>
+            </View>
+          </View>
+          <Text style={[styles.cardCaption, { color: c.textSecondary }]}>{t('reports.lastMonths')}</Text>
+          <IncomeExpenseChart
+            series={monthly}
+            labels={monthly.map((m) => shortMonth(m.month, locale))}
+            incomeColor={c.income}
+            expenseColor={c.expense}
+            softIncomeColor={softIncome}
+            softExpenseColor={softExpense}
+            axisColor={c.border}
+            labelColor={c.textSecondary}
+            textColor={c.text}
+            format={chartFormat}
+            accessibilityLabel={incomeExpenseSummary}
+          />
         </Card>
-      ) : null}
 
+        {/* — spending trend — */}
+        <Card style={[styles.card, { boxShadow: cardShadow }]}>
+          <CardTitle title={t('reports.trend')} color={c.text} />
+          <Text style={[styles.cardCaption, { color: c.textSecondary }]}>{t('reports.lastMonths')}</Text>
+          {hasWindowData ? (
+            <View style={styles.trendRow}>
+              <View style={[styles.trendAxis, { height: TREND_HEIGHT }]}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  style={[styles.trendAxisLabel, { color: c.textSecondary }]}
+                >
+                  {money(trendTop)}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  style={[styles.trendAxisLabel, { color: c.textSecondary }]}
+                >
+                  {money(0)}
+                </Text>
+              </View>
+              <View style={styles.trendChartWrap}>
+                <View style={[styles.trendGrid, { top: 8, backgroundColor: c.border }]} />
+                <View style={[styles.trendGrid, { bottom: 8, backgroundColor: c.border }]} />
+                <TrendChart
+                  values={trendValues}
+                  color={c.accent}
+                  height={TREND_HEIGHT}
+                  accessibilityLabel={trendSummary}
+                  scaleMax={trendTop}
+                />
+                <View style={[styles.trendChip, { backgroundColor: surface2, borderColor: hairline }]}>
+                  <Text numberOfLines={1} style={[styles.trendChipText, { color: c.text }, tabularNums]}>
+                    {money(monthExpense)} · {shortMonth(monthKey, locale)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <EmptyState icon="trending-down-outline" title={t('reports.noData')} />
+          )}
+        </Card>
+
+        {/* — biggest transactions: one grouped surface — */}
+        {biggest.length > 0 ? (
+          <Card style={[styles.card, styles.lastCard, { boxShadow: cardShadow }]}>
+            <CardTitle title={t('reports.biggest')} color={c.text} />
+            <View style={styles.txs}>
+            {biggest.map((tx: Transaction, index) => {
+              const category = categoryById(tx.categoryId);
+              const isLast = index === biggest.length - 1;
+              return (
+                <View
+                  key={tx.id}
+                  style={[
+                    styles.tx,
+                    !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+                  ]}
+                >
+                  {category ? <CategoryIcon icon={category.icon} color={category.color} /> : null}
+                  <View style={styles.flex}>
+                    <Text numberOfLines={1} style={[styles.txTitle, { color: c.text }]}>
+                      {tx.note || (category ? categoryLabel(category) : '')}
+                    </Text>
+                    <Text style={[styles.txSub, { color: c.textSecondary }]}>
+                      {category ? categoryLabel(category) : ''} · {tx.date}
+                    </Text>
+                  </View>
+                  <Text style={[styles.txAmount, { color: c.expense }, tabularNums]}>{signed(-tx.amount)}</Text>
+                </View>
+              );
+            })}
+            </View>
+          </Card>
+        ) : null}
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontWeight: '800', marginBottom: 12 },
-  monthCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  monthButton: { paddingVertical: 4, paddingHorizontal: 8 },
-  card: { marginBottom: 12 },
-  caption: { marginTop: -4 },
-  donutWrap: { alignItems: 'center', paddingVertical: 8 },
-  donut: { alignItems: 'center', justifyContent: 'center' },
-  donutTick: { position: 'absolute' },
-  donutCenter: { position: 'absolute', width: DONUT_SIZE - DONUT_THICKNESS * 4, alignItems: 'center' },
-  donutLegend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, columnGap: 12, marginTop: 14, alignSelf: 'stretch' },
-  donutLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 6, width: '47%' },
-  donutLegendName: { flexShrink: 1, fontWeight: '600' },
-  chartLegendDot: { width: 8, height: 8, borderRadius: 4, borderCurve: 'continuous' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  screen: { padding: 0 },
+  scrollContent: { flexGrow: 1, paddingBottom: 96 },
   flex: { flex: 1 },
-  legend: { flexDirection: 'row', gap: 16, marginTop: 6, marginBottom: 10 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 , borderCurve: 'continuous'},
-  barArea: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+
+  // — compact dusk band —
+  sky: {
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 46,
+    borderBottomLeftRadius: BAND_RADIUS,
+    borderBottomRightRadius: BAND_RADIUS,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  // Aurora washes bleed past the sky's side edges and fade to transparent
+  // top and bottom, so no hard boundary is ever visible (no blur, ADR-0005).
+  aurora: { position: 'absolute', left: -70, right: -70 },
+  auroraA: { height: 300, top: -70, transform: [{ rotate: '-12deg' }] },
+  auroraB: { height: 250, bottom: -60, transform: [{ rotate: '9deg' }] },
+  bandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  bandTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -1 },
+  currencyChip: {
+    borderWidth: 1,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+  },
+  currencyChipText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+
+  // — month selector card (straddles the band's bottom edge) —
+  monthCard: {
+    marginTop: -32,
+    marginHorizontal: 18,
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  monthButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  monthLabel: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+
+  // — cashflow strip —
+  cash: { flexDirection: 'row', gap: 8, marginHorizontal: 18, marginTop: 10 },
+  cashChip: {
+    flex: 1,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  cashChipLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
+  cashChipValue: { fontSize: 15, fontWeight: '800', letterSpacing: -0.3, marginTop: 2 },
+
+  // — cards —
+  card: {
+    marginHorizontal: 18,
+    marginTop: 14,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+  },
+  lastCard: { marginBottom: 26 },
+  cardTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.1 },
+  cardCaption: { fontSize: 13, marginTop: 3 },
+
+  // — dashed activity-ring donut —
+  donutWrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 10 },
+  donut: { alignItems: 'center', justifyContent: 'center' },
+  donutTrack: {
+    position: 'absolute',
+    left: 9,
+    top: 9,
+    width: DONUT_SIZE - 18,
+    height: DONUT_SIZE - 18,
+    borderWidth: 7,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+  },
+  donutDash: {
+    position: 'absolute',
+    width: DASH_WIDTH,
+    height: DASH_HEIGHT,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+  },
+  donutCenter: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    top: 24,
+    bottom: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  donutCenterLabel: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  donutCenterCaption: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+
+  // — top categories progress rows —
+  catRow: { marginTop: 13 },
+  catRowLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  catDot: { width: 10, height: 10, borderRadius: 9999, borderCurve: 'continuous' },
+  catName: { flex: 1, fontSize: 15, fontWeight: '600' },
+  catAmount: { fontSize: 15, fontWeight: '700' },
+  catTrack: {
+    height: 6,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    marginTop: 8,
+    marginLeft: 20,
+    overflow: 'hidden',
+  },
+  catTrackFill: { height: '100%', borderRadius: 9999, borderCurve: 'continuous' },
+  catPct: { fontSize: 11, fontWeight: '600', marginTop: 5, marginLeft: 20, textAlign: 'right' },
+
+  // — income vs expenses bars —
+  ieHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' },
+  ieLegend: { flexDirection: 'row', gap: 14 },
+  ieLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ieDot: { width: 9, height: 9, borderRadius: 9999, borderCurve: 'continuous' },
+  ieLegendText: { fontSize: 13, flexShrink: 1 },
+  barChart: { marginTop: 14 },
+  gridLine: { position: 'absolute', left: 50, right: 0, height: StyleSheet.hairlineWidth },
+  gridLabel: { position: 'absolute', left: 0, width: 46, fontSize: 9, fontWeight: '600', lineHeight: 9 },
+  barArea: { position: 'absolute', left: 50, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   barGroup: { flex: 1, alignItems: 'center' },
   barPair: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  bar: { width: 5, borderRadius: 2 , borderCurve: 'continuous'},
+  barCol: { alignItems: 'center' },
+  barValue: { fontSize: 9, fontWeight: '700', marginBottom: 3 },
+  bar: { width: 9, borderTopLeftRadius: 3, borderTopRightRadius: 3, borderCurve: 'continuous' },
   axis: { height: StyleSheet.hairlineWidth, marginTop: 4 },
-  axisRow: { flexDirection: 'row', marginTop: 4 },
-  axisLabel: { flex: 1, textAlign: 'center', fontSize: 9 },
+  axisRow: { flexDirection: 'row', marginLeft: 50, marginTop: 6 },
+  axisLabel: { flex: 1, textAlign: 'center', fontSize: 9, fontWeight: '600' },
+  axisLabelNow: { fontWeight: '800' },
+
+  // — spending trend —
   trendRow: { flexDirection: 'row', alignItems: 'flex-start' },
   trendAxis: { width: 58, justifyContent: 'space-between', alignItems: 'flex-end', paddingRight: 6, paddingVertical: 8 },
   trendAxisLabel: { fontSize: 9, fontWeight: '600', ...tabularNums },
+  trendChartWrap: { flex: 1, marginTop: 16 },
+  trendGrid: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  trendChip: {
+    position: 'absolute',
+    top: -8,
+    right: 36,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  trendChipText: { fontSize: 11, fontWeight: '700' },
   lineSegment: { position: 'absolute' },
   lineDot: { position: 'absolute', width: 6, height: 6, borderRadius: 3, borderCurve: 'continuous', borderWidth: 1 },
+
+  // — biggest transactions (grouped surface) —
+  txs: { marginTop: 8 },
+  tx: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  txTitle: { fontSize: 15, fontWeight: '600' },
+  txSub: { fontSize: 12, marginTop: 1 },
+  txAmount: { fontSize: 15, fontWeight: '700' },
 });
