@@ -189,16 +189,19 @@ function TrendChart({
   color,
   height = TREND_HEIGHT,
   accessibilityLabel,
+  scaleMax,
 }: {
   values: number[];
   color: string;
   height?: number;
   accessibilityLabel: string;
+  /** Caller-known scale max (the axis label value) — keeps label and drawn line in sync. */
+  scaleMax?: number;
 }) {
   const { theme } = useTheme();
   const [width, setWidth] = useState(0);
   const pad = 8;
-  const max = Math.max(1, ...values);
+  const max = scaleMax ?? Math.max(1, ...values);
   const points = useMemo(() => {
     if (width === 0 || values.length === 0) return [];
     const innerWidth = Math.max(width - pad * 2, 1);
@@ -451,6 +454,7 @@ export default function ReportsScreen() {
                 color={c.accent}
                 height={TREND_HEIGHT}
                 accessibilityLabel={trendSummary}
+                scaleMax={trendTop}
               />
             </View>
           </View>

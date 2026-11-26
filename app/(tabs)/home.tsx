@@ -108,7 +108,7 @@ export default function HomeScreen() {
   const onSky = isDark ? '#F1F0FF' : '#171935';
   const onSkyMuted = isDark ? 'rgba(241,240,255,0.66)' : 'rgba(23,25,53,0.62)';
   const onSkyTrack = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(23,25,53,0.12)';
-  const auroraA = isDark ? 'rgba(129,140,248,0.40)' : 'rgba(99,102,241,0.22)';
+  const auroraA = isDark ? 'rgba(129,140,248,0.35)' : 'rgba(99,102,241,0.22)';
   const auroraB = isDark ? 'rgba(192,132,252,0.32)' : 'rgba(168,85,247,0.18)';
 
   const ringRatio = summary.totalBudget > 0 ? Math.min(summary.totalSpent / summary.totalBudget, 1) : 0;
