@@ -46,7 +46,27 @@ User reviewed the device after tickets 21-33: only Home got the full Dusk redesi
 - Ticket 39: Recurring grouped rule cards w/ queue, quiet sheet, frequency chips
 - Ticket 40: Accounts grouped surfaces, quiet sheets
 - Ticket 41: Onboarding full-bleed dusk sky
-ALL tickets 21-33 remain DONE through commit c02972a; final on-device sweep for t29/t31 pending this wave's completion.
+## Phase 5 progress (COMPLETE — all screens at Dusk A v2 prototype fidelity)
+
+Wave 1 (8 glm-5.3-high children, parallel, all landed + reviewed by p5 standards/spec subagent pairs — 0 hard violations):
+- t34 Transactions d846988 — dusk band r28 + month chip + count, search pill, grouped list surface w/ hairlines
+- t35 Budgets 7a0ebe1 — gradient bar + % badge, status rows, chip selected state (then t35b 0dbd2da added the dusk header band + straddling summary card after user feedback that Budgets read as unchanged)
+- t36 Reports cd007e7 — straddling month card, cashflow strip, bars, grouped biggest-tx (then t36b 0a860dc replaced the tick-donut with a SOLID pie per user request, added the ▲ vs-prev-month center chip, dominant bar pinned to current month)
+- t37 Settings 969c540 — captions outside cards, live-preview segmented theme control, separated import + warning caption
+- t38 transaction modal bd186ed — hero amount, type segments, gradient Save
+- t39 Recurring 7131290 — grouped rule cards w/ queue rows, quiet sheet, frequency chips
+- t40 Accounts 4256582 — grouped surfaces, tabular balances, quiet sheets
+- t41 Onboarding 90e3115 — full-bleed sky hero, quiet surfaces, gradient CTA
+
+Overseer fix batch from user feedback + p5 review (a76a740): iOS-style inset `Toggle` component (src/components/ui/Toggle.tsx) replaces both native Switches (appLock, dailyReminder); clear-X buttons on the Transactions search pill + Settings custom time input (new common.clear en+ru); danger border restored on hero amount inputs (transaction/accounts); light-theme expense segment fill per prototype (#BE123C).
+
+Hygiene note: t34's transactions.count/countOne keys were added in t41's commit (cross-ticket i18n ownership violation — keys exist in both dicts, works, but t34 is broken in isolation). Tech debt candidates (judgement smells, deferred): shared SkyBand component + onSky palette (duplicated across 4 screens, onSkyMuted diverges 0.72 vs 0.66); monthLabel helpers triplicated (→ src/domain/dates.ts); FieldError machinery duplicated in the 3 forms; Home BudgetRing still uses the tick technique.
+
+FONT DIRECTION (user request): mockup page `.scratch/hasabxesib-v1/font-specimens.html` (9431486) — 4 type directions × Home/Transactions/Settings specimen cards; served at http://127.0.0.1:4317/font-specimens.html; **USER PICK PENDING** — implementation will add @expo-google-fonts deps (AGENTS install ritual + expo export smoke test required; expo-font is Expo Go-safe, JS-only).
+
+Device evidence (RZCY91BGC2P, LAN URL, 0 logcat errors in every shot): /tmp/shots/p5-01b-home.png, p5-02-transactions.png, p5-03/07-budgets*.png (band + straddle verified), p5-04/05/08-reports*.png (solid pie verified), p5-06-settings.png, sweep-01..08 (phase 4). REMAINING device items: t32 onboarding walkthrough needs pm clear (SYNTHETIC test data only — export JSON first as good practice; ask user before wiping); t29 keyboard-open proof (Note/Save reachable with keyboard up) not explicitly re-verified after the t38 restyle.
+
+Gates at HEAD (post 0a860dc): tsc clean, eslint 0 problems, jest green (75 tests), CI=1 expo export --platform android exit 0 (web export not re-run this phase).
 
 ## Phase 4 progress (OVERSEER session dusk-overseer-glm53 drove tickets 21-33; main session spawned the deepseek children on its behalf — overseer is depth-limited and cannot start_session)
 
