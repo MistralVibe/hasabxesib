@@ -16,5 +16,8 @@ export const TEXT_HIT_SLOP = { top: 14, bottom: 14, left: 8, right: 8 };
 /** Full-width rows whose own padding does not reach 44pt vertically. */
 export const ROW_HIT_SLOP = { top: 12, bottom: 12 };
 
+/** Small round targets (28px color dots): horizontal slop stays within the 8px gap. */
+export const DOT_HIT_SLOP = { top: 10, bottom: 10, left: 8, right: 8 };
+
 /** Opacity for pressed feedback, applied through a Pressable style callback. */
 export const PRESSED_OPACITY = 0.85;

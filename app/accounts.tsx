@@ -19,7 +19,7 @@ import { DateField } from '@/components/ui/DateField';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { tabularNums } from '@/components/ui/tabular';
-import { CHIP_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
+import { CHIP_HIT_SLOP, DOT_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 type Mode = 'list' | 'editor' | 'transfer';
@@ -143,7 +143,7 @@ export default function AccountsScreen() {
     const result = addTransfer({ fromAccountId: fromId, toAccountId: toId, amount: minor, note: tNote, date: tDate });
     if (!result.ok) { setErrors({ general: t(`errors.${result.error}` as never) }); return; }
     setMode('list'); setAmount(''); setTNote(''); setErrors({});
-    Alert.alert(t('accounts.transferSaved'));
+    Alert.alert(t('accounts.transferSavedTitle'), t('accounts.transferSaved'));
   };
 
   return (
@@ -259,7 +259,7 @@ export default function AccountsScreen() {
                 <Pressable
                   key={col}
                   onPress={() => setColor(col)}
-                  hitSlop={CHIP_HIT_SLOP}
+                  hitSlop={DOT_HIT_SLOP}
                   accessibilityRole="button"
                   accessibilityLabel={`${t('accounts.color')} ${index + 1}`}
                   accessibilityState={{ selected: color === col }}

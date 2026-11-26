@@ -202,6 +202,7 @@ export const en = {
     reassignDelete: 'Move to another account & delete',
     deleteGuard: 'Move or delete the transactions on {name} first',
     saved: 'Account saved',
+    transferSavedTitle: 'Transfer complete',
     transferSaved: 'Transfer saved',
   },
   settings: {

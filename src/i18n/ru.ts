@@ -204,6 +204,7 @@ export const ru: Dictionary = {
     reassignDelete: 'Перенести на другой счёт и удалить',
     deleteGuard: 'Сначала перенесите или удалите операции по счёту «{name}»',
     saved: 'Счёт сохранён',
+    transferSavedTitle: 'Перевод выполнен',
     transferSaved: 'Перевод сохранён',
   },
   settings: {

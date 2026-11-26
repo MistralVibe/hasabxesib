@@ -13,7 +13,7 @@ import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { tabularNums } from '@/components/ui/tabular';
-import { CHIP_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -345,7 +345,7 @@ export default function RecurringScreen() {
                     <Card key={rule.id} style={styles.ruleCard}>
                       <Pressable
                         onPress={() => openForm(rule.id)}
-                        hitSlop={{ top: 4, bottom: 4 }}
+                        hitSlop={ROW_HIT_SLOP}
                         accessibilityRole="button"
                         accessibilityLabel={rule.note || (category?.nameKey ? t(category.nameKey as never) : category?.name ?? t('recurring.title'))}
                         style={({ pressed }) => [styles.ruleRow, pressed && { opacity: PRESSED_OPACITY }]}
@@ -390,7 +390,7 @@ export default function RecurringScreen() {
                                 onPress={() => skipRecurringOccurrence(rule.id, date)}
                                 accessibilityRole="button"
                                 accessibilityLabel={`${t('recurring.skip')} ${date}`}
-                                hitSlop={10}
+                                hitSlop={TEXT_HIT_SLOP}
                                 style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
                               >
                                 <Text style={{ color: c.accent, fontSize: theme.type.caption, fontWeight: '600' }}>
