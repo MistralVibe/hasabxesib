@@ -1,12 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { CategoryIcon } from '@/components/ui/CategoryIcon';
-import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Button } from '@/components/ui/Button';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
@@ -23,12 +21,14 @@ import { startOfDayISO, monthKeyOf } from '@/domain/dates';
 import { toMinor, minorToInputString } from '@/domain/money';
 import { Category } from '@/domain/types';
 
+const clamp01 = (ratio: number) => Math.min(Math.max(ratio, 0), 1);
+
 export default function BudgetsScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const categoryLabel = useCategoryLabel();
-  const { money } = useFormatters();
-  const currency = useSettingsStore((s) => s.settings.currency);
+  const { money, currency, locale } = useFormatters();
+  const settingsCurrency = useSettingsStore((s) => s.settings.currency);
   const { categories, transactions, budgets, upsertBudget, removeBudget } = useDataStore(
     useShallow((s) => ({
       categories: s.categories, transactions: s.transactions, budgets: s.budgets,
@@ -58,6 +58,13 @@ export default function BudgetsScreen() {
   const [capInput, setCapInput] = useState('');
   const scrollRef = useRef<ScrollViewInstance>(null);
 
+  // Hermes-safe month label (Intl.DateTimeFormat is available; never touch
+  // DisplayNames / supportedValuesOf).
+  const monthLabel = useMemo(
+    () => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date()),
+    [locale],
+  );
+
   const openEdit = (cat: Category, currentCap?: number) => {
     setEditing(cat);
     setCapInput(currentCap ? minorToInputString(currentCap, useSettingsStore.getState().settings.currency) : '');
@@ -72,7 +79,7 @@ export default function BudgetsScreen() {
 
   const saveBudget = () => {
     if (!editing) return;
-    const minor = toMinor(capInput, currency);
+    const minor = toMinor(capInput, settingsCurrency);
     if (minor === null || minor <= 0) {
       Alert.alert(t('common.error'), t('errors.invalidAmount'));
       return;
@@ -106,6 +113,11 @@ export default function BudgetsScreen() {
     scrollRef.current?.scrollTo({ y: Math.max(0, y - theme.spacing.md), animated: true });
   };
 
+  const isLight = theme.scheme === 'light';
+  const summaryShadow = isLight ? '0px 14px 34px rgba(31,41,85,0.1)' : '0px 14px 34px rgba(0,0,0,0.28)';
+  const groupShadow = isLight ? '0px 14px 34px rgba(31,41,85,0.08)' : '0px 14px 34px rgba(0,0,0,0.2)';
+  const totalLeft = summary.totalBudget - summary.totalSpent;
+  const percent = Math.round(summary.ratio * 100);
 
   return (
     <Screen scroll={false}>
@@ -118,49 +130,87 @@ export default function BudgetsScreen() {
         <Text style={[styles.title, { color: c.text, fontSize: theme.type.title }]}>{t('budgets.title')}</Text>
 
         {budgets.length > 0 ? (
-          <Card style={styles.summary}>
-            <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('budgets.totalBudget')}</Text>
+          <View
+            style={[
+              styles.summaryCard,
+              { backgroundColor: c.surface, borderColor: c.border, boxShadow: summaryShadow },
+            ]}
+          >
+            <Text style={[styles.cap, { color: c.textSecondary }]}>{t('budgets.totalBudget')}</Text>
             <View style={styles.summaryRow}>
-              <Text style={[{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}>
-                {money(summary.totalSpent)} / {money(summary.totalBudget)}
+              <Text style={[styles.sumbig, { color: c.text }, tabularNums]} numberOfLines={1} adjustsFontSizeToFit>
+                {money(summary.totalSpent)}
+                <Text style={[styles.sumOf, { color: c.textSecondary }]}>
+                  {' '}
+                  {t('budgets.sumOf', { limit: money(summary.totalBudget) })}
+                </Text>
               </Text>
-              <Text style={{ color: budgetStatusColor(summary.status, { ok: c.income, warning: c.warning, danger: c.danger }), fontWeight: '700', fontSize: theme.type.caption }}>
-                {Math.round(summary.ratio * 100)}%
-              </Text>
+              <View style={[styles.pctBadge, { backgroundColor: `${c.accent}29` }]}>
+                <Text style={[styles.pctText, { color: c.accent }, tabularNums]}>{percent}%</Text>
+              </View>
             </View>
-            <ProgressBar ratio={summary.ratio} color={budgetStatusColor(summary.status, { ok: c.accent, warning: c.warning, danger: c.danger })} />
-          </Card>
+            <View style={[styles.bbarTrack, { backgroundColor: `${c.textSecondary}2E` }]}>
+              <LinearGradient
+                colors={[c.accent, c.accent2]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[styles.bbarFill, { width: `${clamp01(summary.ratio) * 100}%` }]}
+              />
+            </View>
+            <View style={styles.summeta}>
+              <Text
+                style={[
+                  styles.summetaText,
+                  { color: totalLeft >= 0 ? c.income : c.danger },
+                  tabularNums,
+                ]}
+              >
+                {totalLeft >= 0
+                  ? t('budgets.remaining', { amount: money(totalLeft) })
+                  : t('budgets.overBy', { amount: money(-totalLeft) })}
+              </Text>
+              <Text style={[styles.summetaText, { color: c.textSecondary }, tabularNums]}>{currency}</Text>
+            </View>
+          </View>
         ) : null}
 
-        <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('budgets.add')}</Text>
+        <View style={styles.sect}>
+          <Text style={[styles.sectTitle, { color: c.text }]}>{t('budgets.add')}</Text>
+          <Text style={[styles.sectSub, { color: c.textSecondary }]}>{t('budgets.pickCategory')}</Text>
+        </View>
         <View style={styles.chips}>
-          {expenseCategories.map((cat) => (
-            <Pressable
-              key={cat.id}
-              onPress={() => openEdit(cat, budgets.find((b) => b.categoryId === cat.id)?.amount)}
-              hitSlop={CHIP_HIT_SLOP}
-              accessibilityRole="button"
-              accessibilityLabel={`${t('budgets.add')}: ${cat.nameKey ? categoryLabel(cat) : cat.name}`}
-              style={({ pressed }) => [
-                styles.chip,
-                {
-                  borderColor: c.border,
-                  backgroundColor: c.surface,
-                  borderRadius: theme.radii.full,
-                  borderCurve: 'continuous',
-                  opacity: pressed ? PRESSED_OPACITY : 1,
-                },
-              ]}
-            >
-              <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
-              <Text style={{ color: c.text, fontSize: theme.type.caption, marginLeft: 6 }}>
-                {cat.nameKey ? categoryLabel(cat) : cat.name}
-              </Text>
-            </Pressable>
-          ))}
+          {expenseCategories.map((cat) => {
+            const selected = editing?.id === cat.id;
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => openEdit(cat, budgets.find((b) => b.categoryId === cat.id)?.amount)}
+                hitSlop={CHIP_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('budgets.add')}: ${cat.nameKey ? categoryLabel(cat) : cat.name}`}
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    borderColor: selected ? c.income : c.border,
+                    backgroundColor: selected ? `${c.income}21` : c.surface,
+                    opacity: pressed ? PRESSED_OPACITY : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.chipDot, { backgroundColor: cat.color }]} />
+                <Text style={[styles.chipText, { color: c.text }]}>
+                  {cat.nameKey ? categoryLabel(cat) : cat.name}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
-        <SectionTitle title={t('budgets.yourBudgets')} />
+        <View style={styles.sect}>
+          <Text style={[styles.sectTitle, { color: c.text }]}>{t('budgets.yourBudgets')}</Text>
+          <Text style={[styles.sectSub, { color: c.textSecondary }, tabularNums]}>{monthLabel}</Text>
+        </View>
         {budgets.length === 0 && unbudgeted.length === 0 ? (
           <EmptyState
             icon="pie-chart-outline"
@@ -168,73 +218,141 @@ export default function BudgetsScreen() {
             body={t('budgets.emptyBody')}
             action={{ label: t('budgets.add'), onPress: openAddBudget }}
           />
-        ) : (
-          <FlashList
-            data={progress}
-            keyExtractor={(p) => p.budget.id}
-            scrollEnabled={false}
-            renderItem={({ item: p }) => {
-              const cat = categories.find((x) => x.id === p.budget.categoryId);
-              if (!cat) return null;
-              const catName = cat.nameKey ? categoryLabel(cat) : cat.name;
-              return (
-                <Pressable
-                  onPress={() => openEdit(cat, p.cap)}
-                  onLongPress={() => confirmDelete(p.budget.id)}
-                  hitSlop={ROW_HIT_SLOP}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${catName}, ${budgetStatusLabel(p.status, t)}, ${t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}`}
-                  style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
-                >
-                  <Card style={styles.row}>
-                    <CategoryIcon icon={cat.icon} color={cat.color} />
-                    <View style={styles.flex}>
-                      <View style={styles.summaryRow}>
-                        <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>
-                          {cat.nameKey ? categoryLabel(cat) : cat.name}
-                        </Text>
-                        <Text style={{ color: budgetStatusColor(p.status, { ok: c.income, warning: c.warning, danger: c.danger }), fontSize: theme.type.caption, fontWeight: '700' }}>
+        ) : budgets.length > 0 ? (
+          <>
+            <View
+              style={[
+                styles.group,
+                { backgroundColor: c.surface, borderColor: c.border, boxShadow: groupShadow },
+              ]}
+            >
+              <FlashList
+                data={progress}
+                keyExtractor={(p) => p.budget.id}
+                scrollEnabled={false}
+                renderItem={({ item: p, index }) => {
+                  const cat = categories.find((x) => x.id === p.budget.categoryId);
+                  if (!cat) return null;
+                  const catName = cat.nameKey ? categoryLabel(cat) : cat.name;
+                  return (
+                    <Pressable
+                      onPress={() => openEdit(cat, p.cap)}
+                      onLongPress={() => confirmDelete(p.budget.id)}
+                      hitSlop={ROW_HIT_SLOP}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${catName}, ${budgetStatusLabel(p.status, t)}, ${t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}`}
+                      style={({ pressed }) => [
+                        styles.brow,
+                        index < progress.length - 1 && {
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          borderBottomColor: c.border,
+                        },
+                        pressed && { opacity: PRESSED_OPACITY },
+                      ]}
+                    >
+                      <View style={styles.browL1}>
+                        <View style={styles.browName}>
+                          <View style={[styles.cdot, { backgroundColor: cat.color }]} />
+                          <Text style={[styles.browNameText, { color: c.text }]} numberOfLines={1}>
+                            {catName}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.bstat,
+                            {
+                              color: budgetStatusColor(p.status, {
+                                ok: c.income,
+                                warning: c.warning,
+                                danger: c.danger,
+                              }),
+                            },
+                          ]}
+                        >
                           {budgetStatusLabel(p.status, t)}
                         </Text>
                       </View>
-                      <ProgressBar ratio={p.ratio} color={budgetStatusColor(p.status, { ok: c.accent, warning: c.warning, danger: c.danger })} />
-                      <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 4 }, tabularNums]}>
+                      <View style={[styles.btrack, { backgroundColor: `${c.textSecondary}29` }]}>
+                        <View
+                          style={[
+                            styles.btrackFill,
+                            {
+                              width: `${clamp01(p.ratio) * 100}%`,
+                              backgroundColor: budgetStatusColor(p.status, {
+                                ok: c.accent,
+                                warning: c.warning,
+                                danger: c.danger,
+                              }),
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.bmeta,
+                          {
+                            color:
+                              p.status === 'exceeded'
+                                ? c.danger
+                                : p.status === 'warning'
+                                  ? c.warning
+                                  : c.textSecondary,
+                          },
+                          tabularNums,
+                        ]}
+                      >
                         {t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}
                         {p.status === 'exceeded' ? ` · ${t('budgets.overBy', { amount: money(p.spent - p.cap) })}` : p.status === 'warning' ? '' : ` · ${t('budgets.remaining', { amount: money(p.cap - p.spent) })}`}
                       </Text>
-                    </View>
-                  </Card>
-                </Pressable>
-              );
-            }}
-          />
-        )}
+                    </Pressable>
+                  );
+                }}
+              />
+            </View>
+            <Text style={[styles.hint, { color: c.textSecondary }]}>{t('budgets.tapHint')}</Text>
+          </>
+        ) : null}
 
         {unbudgeted.length > 0 ? (
           <>
-            <SectionTitle title={t('common.all')} style={styles.gap} />
-            {unbudgeted.map(({ category, spent }) => (
-              <Pressable
-                key={category.id}
-                onPress={() => openEdit(category)}
-                hitSlop={ROW_HIT_SLOP}
-                accessibilityRole="button"
-                accessibilityLabel={`${category.nameKey ? categoryLabel(category) : category.name}, ${money(spent)}, ${t('home.noBudget')}`}
-                style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
-              >
-                <Card style={styles.row}>
-                  <CategoryIcon icon={category.icon} color={category.color} />
-                  <View style={styles.flex}>
-                    <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>
-                      {category.nameKey ? categoryLabel(category) : category.name}
-                    </Text>
-                    <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
-                      {money(spent)} · {t('home.noBudget')}
-                    </Text>
+            <View style={[styles.sect, styles.sectGap]}>
+              <Text style={[styles.sectTitle, { color: c.text }]}>{t('common.all')}</Text>
+            </View>
+            <View
+              style={[
+                styles.group,
+                { backgroundColor: c.surface, borderColor: c.border, boxShadow: groupShadow },
+              ]}
+            >
+              {unbudgeted.map(({ category, spent }, index) => (
+                <Pressable
+                  key={category.id}
+                  onPress={() => openEdit(category)}
+                  hitSlop={ROW_HIT_SLOP}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${category.nameKey ? categoryLabel(category) : category.name}, ${money(spent)}, ${t('home.noBudget')}`}
+                  style={({ pressed }) => [
+                    styles.brow,
+                    index < unbudgeted.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: c.border,
+                    },
+                    pressed && { opacity: PRESSED_OPACITY },
+                  ]}
+                >
+                  <View style={styles.browL1}>
+                    <View style={styles.browName}>
+                      <View style={[styles.cdot, { backgroundColor: category.color }]} />
+                      <Text style={[styles.browNameText, { color: c.text }]} numberOfLines={1}>
+                        {category.nameKey ? categoryLabel(category) : category.name}
+                      </Text>
+                    </View>
+                    <Text style={[styles.bstat, { color: c.textSecondary }, tabularNums]}>{money(spent)}</Text>
                   </View>
-                </Card>
-              </Pressable>
-            ))}
+                  <Text style={[styles.bmeta, { color: c.textSecondary }]}>{t('home.noBudget')}</Text>
+                </Pressable>
+              ))}
+            </View>
           </>
         ) : null}
 
@@ -279,16 +397,76 @@ export default function BudgetsScreen() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingBottom: 32 },
-  title: { fontWeight: '800', marginBottom: 12 },
-  summary: { marginBottom: 16, gap: 6 },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8, paddingVertical: 10 },
   flex: { flex: 1 },
-  gap: { marginTop: 16 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4, marginBottom: 16 },
-  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderWidth: StyleSheet.hairlineWidth },
-  label: { fontWeight: '600' },
-  editor: { marginTop: 16, gap: 8 },
+  title: { fontWeight: '800', letterSpacing: -1, marginBottom: 18 },
+
+  // — summary card —
+  summaryCard: {
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    marginBottom: 24,
+  },
+  cap: { fontSize: 13, fontWeight: '600' },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6 },
+  sumbig: { fontSize: 27, fontWeight: '800', letterSpacing: -1, flexShrink: 1 },
+  sumOf: { fontSize: 17, fontWeight: '700', letterSpacing: -0.3 },
+  pctBadge: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+  },
+  pctText: { fontSize: 13, fontWeight: '800' },
+  bbarTrack: { height: 9, marginTop: 15, borderRadius: 9999, borderCurve: 'continuous', overflow: 'hidden' },
+  bbarFill: { height: '100%', borderRadius: 9999, borderCurve: 'continuous' },
+  summeta: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 8 },
+  summetaText: { fontSize: 12.5, fontWeight: '600' },
+
+  // — section headers —
+  sect: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
+  sectGap: { marginTop: 24 },
+  sectTitle: { fontSize: 15, fontWeight: '700' },
+  sectSub: { fontSize: 12.5, fontWeight: '600' },
+
+  // — new-budget chips —
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 24 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+  },
+  chipDot: { width: 9, height: 9, borderRadius: 9999, borderCurve: 'continuous' },
+  chipText: { fontSize: 13, fontWeight: '600' },
+
+  // — grouped budget rows —
+  group: {
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  brow: { paddingHorizontal: 18, paddingVertical: 14, minHeight: 44 },
+  browL1: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  browName: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  cdot: { width: 10, height: 10, borderRadius: 9999, borderCurve: 'continuous' },
+  browNameText: { fontSize: 15.5, fontWeight: '600' },
+  bstat: { fontSize: 12.5, fontWeight: '700' },
+  btrack: { height: 7, marginTop: 10, borderRadius: 9999, borderCurve: 'continuous', overflow: 'hidden' },
+  btrackFill: { height: '100%', borderRadius: 9999, borderCurve: 'continuous' },
+  bmeta: { fontSize: 12.5, fontWeight: '600', marginTop: 7 },
+  hint: { fontSize: 12, fontWeight: '500', textAlign: 'center', marginTop: 10, opacity: 0.8 },
+
+  // — editor —
+  editor: { marginTop: 24, gap: 8, borderRadius: 24, borderCurve: 'continuous' },
   input: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 10 },
   editorButtons: { flexDirection: 'row', gap: 12 },
 });
