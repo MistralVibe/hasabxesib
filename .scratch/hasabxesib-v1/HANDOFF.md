@@ -34,7 +34,21 @@ OPEN (deferred per user): JSON import restart-persistence anomaly — replaceAll
 - Implement with `implement` skill, DIFFERENT subagent per ticket, model **deepseek-v4-1-flash-1017**; each ticket: device-verify with screenshots + logcat clean, gates green, commit to main, never push.
 - Latest commits: 7cf6b7f (HANDOFF), fa0b75a+6e610ed (import fix), 5cd97fc (plan+prototypes), c1f2201 (balance card padding). Gates green at 7cf6b7f: tsc, eslint 0, jest 12 suites/62 tests, expo export android+web exit 0.
 
-## Phase 4 progress (OVERSEER session dusk-overseer-glm53 drives tickets 21-33; main session spawns the deepseek children on its behalf — overseer is depth-limited and cannot start_session)
+## Phase 5 (user-directed after reviewing device): Dusk A v2 prototype FIDELITY pass — tickets 34-41
+
+User reviewed the device after tickets 21-33: only Home got the full Dusk redesign; the other screens still read as old v1 with small fixes. New wave brings every remaining screen to prototype fidelity — tickets `.scratch/hasabxesib-v1/issues/34..41-*.md`, one per screen (Transactions/Budgets/Reports/Settings/transaction modal/recurring/accounts/onboarding), visual spec = the matching `.scratch/hasabxesib-v1/prototype-*.html`. Implementation model per USER DIRECTIVE: **zai-glm-5-3, reasoning high** (not deepseek). Overseer verifies on device after each wave. Wave A = 34-37 (tabs) + Wave B = 38-41 (modals+onboarding), run in parallel per user.
+
+- Ticket 34: Transactions dusk band radius 28 + month chip, search pill, refined filter groups, one grouped surface w/ hairlines — glm 5.3 child
+- Ticket 35: Budgets summary gradient bar + % badge, status-colored grouped rows, chip selected state
+- Ticket 36: Reports month card straddling dusk band, on-chart legend, dominant current month bar
+- Ticket 37: Settings caption titles outside cards, segmented controls live-preview, import separated + warning caption
+- Ticket 38: Transaction modal borderless amount hero, type-colored segments, gradient Save
+- Ticket 39: Recurring grouped rule cards w/ queue, quiet sheet, frequency chips
+- Ticket 40: Accounts grouped surfaces, quiet sheets
+- Ticket 41: Onboarding full-bleed dusk sky
+ALL tickets 21-33 remain DONE through commit c02972a; final on-device sweep for t29/t31 pending this wave's completion.
+
+## Phase 4 progress (OVERSEER session dusk-overseer-glm53 drove tickets 21-33; main session spawned the deepseek children on its behalf — overseer is depth-limited and cannot start_session)
 
 - **Ticket 21 DONE** (25fb4eb tokens v2 + contrast test, 51a7ae2 Button shadows.button + tripwire, db617ae floating TabDock; dock verified on device in dark, /tmp/shots/91-dock-dark.png). Two-axis code-review since d6da507: 0 hard violations; findings fixed by overseer in **fb69baa** — dock shadow token-sourced as `shadows.dock` (boxShadow string, cross-platform; dead `shadows.card` + legacy tab tint config removed; static label styles → StyleSheet; Shadow type extracted; contrast test now asserts against `surface` not `tabBarBackground`). Gates green at fb69baa (tsc, eslint 0, jest 13 suites/69 tests). REMAINING for 21: one LIGHT-theme dock screenshot — folded into the post-t22 on-device UI check (t22 captures Home light+dark which shows the dock).
 - **Ticket 22 DONE** (487d6d3): Dusk hero (sky gradient, greeting + i18n en/ru, 900ms count-up balance, netInMonth selector + tests, BudgetRing, grouped rows). Note: count-up re-runs when the balance changes (not strictly once-on-mount — deliberate, no loop); minor shared-file creep (Screen background prop, ThemedStatusBar, formatAmount/timeOfDayBucket + tests) accepted as hero supports.
