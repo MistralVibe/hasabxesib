@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
@@ -20,8 +20,19 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { tabularNums } from '@/components/ui/tabular';
 import { CHIP_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 type Mode = 'list' | 'editor' | 'transfer';
+
+/** Validation messages, each rendered next to the field it belongs to. */
+type FormErrors = {
+  name?: string;
+  opening?: string;
+  accounts?: string;
+  amount?: string;
+  /** Errors reported by the store that have no single offending field. */
+  general?: string;
+};
 
 const ACCOUNT_TYPES = ['cash', 'card', 'bank'] as const;
 const ACCOUNT_ICONS: Record<string, string> = { cash: 'cash', card: 'card', bank: 'business' };
@@ -54,28 +65,40 @@ export default function AccountsScreen() {
   const [amount, setAmount] = useState('');
   const [tNote, setTNote] = useState('');
   const [tDate, setTDate] = useState(startOfDayISO(new Date()));
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const keyboardInset = useKeyboardInset(scrollRef);
+
+  /** Drop stale messages as soon as the user edits anything. */
+  const clearErrors = () => setErrors((prev) => (Object.keys(prev).length === 0 ? prev : {}));
 
   const resetEditor = () => {
-    setEditing(null); setName(''); setType('cash'); setColor(ACCOUNT_COLORS[0]); setOpening(''); setError('');
+    setEditing(null); setName(''); setType('cash'); setColor(ACCOUNT_COLORS[0]); setOpening(''); setErrors({});
   };
 
   const openAdd = () => { resetEditor(); setMode('editor'); };
   const openEdit = (a: Account) => {
     setEditing(a); setName(a.name); setType(a.type); setColor(a.color);
     setOpening(a.openingBalance ? minorToInputString(a.openingBalance, useSettingsStore.getState().settings.currency) : '');
-    setMode('editor'); setError('');
+    setMode('editor'); setErrors({});
   };
 
   const saveAccount = () => {
-    setError('');
-    if (!name.trim()) { setError(t('errors.required')); return; }
+    const trimmed = name.trim();
     const openingMinor = opening.trim() ? toMinor(opening, currency) : 0;
-    if (opening.trim() && openingMinor === null) { setError(t('errors.invalidAmount')); return; }
+    if (!trimmed || (opening.trim() && openingMinor === null)) {
+      setErrors({
+        name: trimmed ? undefined : t('errors.required'),
+        opening: opening.trim() && openingMinor === null ? t('errors.invalidAmount') : undefined,
+      });
+      return;
+    }
+    setErrors({});
     if (editing) {
-      updateAccount(editing.id, { name: name.trim(), type, color, openingBalance: openingMinor ?? 0 });
+      updateAccount(editing.id, { name: trimmed, type, color, openingBalance: openingMinor ?? 0 });
     } else {
-      addAccount({ name: name.trim(), type, icon: ACCOUNT_ICONS[type], color, openingBalance: openingMinor ?? 0, isArchived: false });
+      addAccount({ name: trimmed, type, icon: ACCOUNT_ICONS[type], color, openingBalance: openingMinor ?? 0, isArchived: false });
     }
     resetEditor();
     setMode('list');
@@ -107,20 +130,29 @@ export default function AccountsScreen() {
   };
 
   const saveTransfer = () => {
-    setError('');
-    if (!fromId || !toId) { setError(t('errors.noAccounts')); return; }
-    if (fromId === toId) { setError(t('accounts.sameAccount')); return; }
     const minor = toMinor(amount, currency);
-    if (minor === null || minor <= 0) { setError(t('errors.invalidAmount')); return; }
+    let accountsError: string | undefined;
+    if (!fromId || !toId) accountsError = t('errors.noAccounts');
+    else if (fromId === toId) accountsError = t('accounts.sameAccount');
+    setErrors({
+      accounts: accountsError,
+      amount: minor === null || minor <= 0 ? t('errors.invalidAmount') : undefined,
+    });
+    if (!fromId || !toId || fromId === toId) return;
+    if (minor === null || minor <= 0) return;
     const result = addTransfer({ fromAccountId: fromId, toAccountId: toId, amount: minor, note: tNote, date: tDate });
-    if (!result.ok) { setError(t(`errors.${result.error}` as never)); return; }
-    setMode('list'); setAmount(''); setTNote(''); setError('');
+    if (!result.ok) { setErrors({ general: t(`errors.${result.error}` as never) }); return; }
+    setMode('list'); setAmount(''); setTNote(''); setErrors({});
     Alert.alert(t('accounts.transferSaved'));
   };
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.background }]} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.md, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ padding: theme.spacing.md, paddingBottom: theme.spacing.md + keyboardInset, gap: 12 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.headerRow}>
           <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }}>{t('accounts.title')}</Text>
           <Pressable
@@ -178,7 +210,7 @@ export default function AccountsScreen() {
               <Button
                 title={t('accounts.transfer')}
                 variant="secondary"
-                onPress={() => { setMode('transfer'); setError(''); }}
+                onPress={() => { setMode('transfer'); setErrors({}); }}
                 style={styles.flex}
                 disabled={accounts.length < 2}
               />
@@ -190,10 +222,13 @@ export default function AccountsScreen() {
               {editing ? t('accounts.edit') : t('accounts.add')}
             </Text>
             <TextInput
-              value={name} onChangeText={setName}
+              value={name} onChangeText={(v) => { setName(v); clearErrors(); }}
               placeholder={t('accounts.namePlaceholder')} placeholderTextColor={c.textSecondary}
-              style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
+              style={[styles.input, { color: c.text, borderColor: errors.name ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
             />
+            {errors.name ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.name}</Text>
+            ) : null}
             <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('accounts.type')}</Text>
             <View style={styles.chips}>
               {ACCOUNT_TYPES.map((opt) => (
@@ -242,12 +277,17 @@ export default function AccountsScreen() {
               ))}
             </View>
             <TextInput
-              value={opening} onChangeText={setOpening}
+              value={opening} onChangeText={(v) => { setOpening(v); clearErrors(); }}
               placeholder={`${t('accounts.initialBalance')} (${currency})`} placeholderTextColor={c.textSecondary}
               keyboardType="decimal-pad"
-              style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
+              style={[styles.input, { color: c.text, borderColor: errors.opening ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
             />
-            {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
+            {errors.opening ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.opening}</Text>
+            ) : null}
+            {errors.general ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.general}</Text>
+            ) : null}
             <View style={styles.buttonRow}>
               <Button title={t('common.cancel')} variant="ghost" onPress={() => { resetEditor(); setMode('list'); }} style={styles.flex} />
               <Button title={t('common.save')} onPress={saveAccount} style={styles.flex} />
@@ -264,7 +304,7 @@ export default function AccountsScreen() {
               {accounts.map((a) => (
                 <Pressable
                   key={a.id}
-                  onPress={() => setFromId(a.id)}
+                  onPress={() => { setFromId(a.id); clearErrors(); }}
                   hitSlop={CHIP_HIT_SLOP}
                   accessibilityRole="button"
                   accessibilityLabel={a.name}
@@ -289,7 +329,7 @@ export default function AccountsScreen() {
               {accounts.filter((a) => a.id !== fromId).map((a) => (
                 <Pressable
                   key={a.id}
-                  onPress={() => setToId(a.id)}
+                  onPress={() => { setToId(a.id); clearErrors(); }}
                   hitSlop={CHIP_HIT_SLOP}
                   accessibilityRole="button"
                   accessibilityLabel={a.name}
@@ -309,22 +349,30 @@ export default function AccountsScreen() {
                 </Pressable>
               ))}
             </View>
+            {errors.accounts ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.accounts}</Text>
+            ) : null}
             <TextInput
-              value={amount} onChangeText={setAmount}
+              value={amount} onChangeText={(v) => { setAmount(v); clearErrors(); }}
               placeholder={`${t('common.amount')} (${currency})`} placeholderTextColor={c.textSecondary}
               keyboardType="decimal-pad"
-              style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
+              style={[styles.input, { color: c.text, borderColor: errors.amount ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
             />
+            {errors.amount ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.amount}</Text>
+            ) : null}
             {amount && toMinor(amount, currency) !== null ? (
               <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
             ) : null}
             <DateField label={t('common.date')} value={tDate} onChange={setTDate} />
             <TextInput
-              value={tNote} onChangeText={setTNote}
+              value={tNote} onChangeText={(v) => { setTNote(v); clearErrors(); }}
               placeholder={t('transactions.notePlaceholder')} placeholderTextColor={c.textSecondary}
               style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
             />
-            {error ? <Text style={{ color: c.danger }}>{error}</Text> : null}
+            {errors.general ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.general}</Text>
+            ) : null}
             <View style={styles.buttonRow}>
               <Button title={t('common.cancel')} variant="ghost" onPress={() => setMode('list')} style={styles.flex} />
               <Button title={t('common.save')} onPress={saveTransfer} style={styles.flex} />

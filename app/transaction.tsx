@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
@@ -20,6 +20,16 @@ import { DateField } from '@/components/ui/DateField';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { tabularNums } from '@/components/ui/tabular';
 import { CHIP_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+
+/** Validation messages, each rendered next to the field it belongs to. */
+type FieldErrors = {
+  amount?: string;
+  category?: string;
+  account?: string;
+  /** Errors reported by the store that have no single offending field. */
+  general?: string;
+};
 
 export default function TransactionModal() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -47,22 +57,33 @@ export default function TransactionModal() {
   const [accountId, setAccountId] = useState<string | undefined>(existing?.accountId ?? accounts[0]?.id);
   const [note, setNote] = useState(existing?.note ?? '');
   const [date, setDate] = useState(existing?.date ?? startOfDayISO(new Date()));
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const keyboardInset = useKeyboardInset(scrollRef);
 
   const c = theme.colors;
   const visibleCategories = useMemo(() => categories.filter((cat) => cat.type === type), [categories, type]);
   const amount = parseAmountInput(amountInput);
 
+  /** Drop stale messages as soon as the user edits anything. */
+  const clearErrors = () => setErrors((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+
   const save = () => {
-    setError('');
-    if (!accountId) { setError(t('errors.noAccounts')); return; }
-    if (!categoryId) { setError(t('transactions.selectCategory')); return; }
+    if (!accountId || !categoryId) {
+      setErrors({
+        account: accountId ? undefined : t(accounts.length === 0 ? 'errors.noAccounts' : 'transactions.selectAccount'),
+        category: categoryId ? undefined : t('transactions.selectCategory'),
+      });
+      return;
+    }
     const currency = useSettingsStore.getState().settings.currency;
     const minorUnits = toMinor(amountInput, currency);
-    if (minorUnits === null || minorUnits <= 0) { setError(t('errors.invalidAmount')); return; }
+    if (minorUnits === null || minorUnits <= 0) { setErrors({ amount: t('errors.invalidAmount') }); return; }
+    setErrors({});
     const input = { accountId, categoryId, type, amount: minorUnits, note, date };
     const result = existing ? updateTransaction(existing.id, input) : addTransaction(input);
-    if (!result.ok) { setError(t(`errors.${result.error}` as never)); return; }
+    if (!result.ok) { setErrors({ general: t(`errors.${result.error}` as never) }); return; }
     router.back();
   };
 
@@ -83,7 +104,11 @@ export default function TransactionModal() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.background }]} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.md, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ padding: theme.spacing.md, paddingBottom: theme.spacing.md + keyboardInset, gap: 12 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }}>
           {existing ? t('transactions.edit') : t('transactions.add')}
         </Text>
@@ -94,19 +119,22 @@ export default function TransactionModal() {
             { value: 'income', label: t('common.income') },
           ]}
           value={type}
-          onChange={(v) => { setType(v); setCategoryId(undefined); }}
+          onChange={(v) => { setType(v); setCategoryId(undefined); clearErrors(); }}
           getColor={(v) => (v === 'income' ? c.income : c.expense)}
         />
 
         <TextInput
           value={amountInput}
-          onChangeText={setAmountInput}
+          onChangeText={(v) => { setAmountInput(v); clearErrors(); }}
           placeholder={t('transactions.amountPlaceholder')}
           placeholderTextColor={c.textSecondary}
           keyboardType="decimal-pad"
           autoFocus={!existing}
-          style={[styles.bigInput, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', fontSize: theme.type.title }]}
+          style={[styles.bigInput, { color: c.text, borderColor: errors.amount ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', fontSize: theme.type.title }]}
         />
+        {errors.amount ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.amount}</Text>
+        ) : null}
         {amount !== null ? (
           <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
             ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
@@ -118,7 +146,7 @@ export default function TransactionModal() {
           {visibleCategories.map((cat) => (
             <Pressable
               key={cat.id}
-              onPress={() => setCategoryId(cat.id)}
+              onPress={() => { setCategoryId(cat.id); clearErrors(); }}
               hitSlop={CHIP_HIT_SLOP}
               accessibilityRole="button"
               accessibilityLabel={cat.nameKey ? categoryLabel(cat) : cat.name}
@@ -141,13 +169,16 @@ export default function TransactionModal() {
             </Pressable>
           ))}
         </View>
+        {errors.category ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.category}</Text>
+        ) : null}
 
         <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('common.account')}</Text>
         <View style={styles.chips}>
           {accounts.map((a) => (
             <Pressable
               key={a.id}
-              onPress={() => setAccountId(a.id)}
+              onPress={() => { setAccountId(a.id); clearErrors(); }}
               hitSlop={CHIP_HIT_SLOP}
               accessibilityRole="button"
               accessibilityLabel={a.name}
@@ -167,17 +198,22 @@ export default function TransactionModal() {
             </Pressable>
           ))}
         </View>
+        {errors.account ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.account}</Text>
+        ) : null}
 
         <TextInput
           value={note}
-          onChangeText={setNote}
+          onChangeText={(v) => { setNote(v); clearErrors(); }}
           placeholder={t('transactions.notePlaceholder')}
           placeholderTextColor={c.textSecondary}
           style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.surface }]}
         />
         <DateField label={t('common.date')} value={date} onChange={setDate} />
 
-        {error ? <Text style={{ color: c.danger, fontSize: theme.type.body }}>{error}</Text> : null}
+        {errors.general ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
+        ) : null}
 
         <Button title={t('common.save')} onPress={save} />
         {existing ? <Button title={t('common.delete')} variant="danger" onPress={confirmDelete} /> : null}
