@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { BudgetRing } from '@/components/ui/BudgetRing';
+import { tabularNums } from '@/components/ui/tabular';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TranslationPath, useI18n } from '@/i18n';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
@@ -347,22 +348,22 @@ const styles = StyleSheet.create({
   currencyChip: { borderWidth: 1, borderRadius: 9999, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 3 },
   currencyChipText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
   heroCaption: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2, marginTop: 22 },
-  heroBalance: { fontSize: 52, fontWeight: '800', letterSpacing: -2, lineHeight: 58, marginTop: 4, fontVariant: ['tabular-nums'] },
+  heroBalance: { fontSize: 52, fontWeight: '800', letterSpacing: -2, lineHeight: 58, marginTop: 4, ...tabularNums },
   delta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 12, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9999, borderCurve: 'continuous' },
-  deltaText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  deltaText: { fontSize: 12, fontWeight: '700', ...tabularNums },
   heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 22 },
-  heroSpent: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 5, fontVariant: ['tabular-nums'] },
-  heroOf: { fontSize: 13, marginTop: 3, fontVariant: ['tabular-nums'] },
+  heroSpent: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 5, ...tabularNums },
+  heroOf: { fontSize: 13, marginTop: 3, ...tabularNums },
 
   // — quiet content below the sky —
   body: { paddingHorizontal: 16 },
   budgetCard: { marginTop: 18, paddingHorizontal: 20, paddingVertical: 18, borderRadius: 24, borderCurve: 'continuous' },
   cardCaption: { fontSize: 12, fontWeight: '600' },
-  cardBig: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 3, fontVariant: ['tabular-nums'] },
+  cardBig: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 3, ...tabularNums },
   barTrack: { height: 8, marginTop: 14, borderRadius: 9999, borderCurve: 'continuous', overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 9999, borderCurve: 'continuous' },
   barMeta: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 7 },
-  barMetaText: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  barMetaText: { fontSize: 12, ...tabularNums },
 
   groupHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 },
   groupTitle: { fontSize: 15, fontWeight: '700' },
@@ -373,7 +374,7 @@ const styles = StyleSheet.create({
   rowPressed: { opacity: 0.85 },
   rowTitle: { fontSize: 15, fontWeight: '600' },
   rowSub: { fontSize: 12, marginTop: 1 },
-  rowAmount: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  rowAmount: { fontSize: 15, fontWeight: '700', ...tabularNums },
 
   fab: {
     position: 'absolute', right: 20, bottom: 24, width: 56, height: 56,

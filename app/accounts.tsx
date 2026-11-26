@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { DateField } from '@/components/ui/DateField';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { tabularNums } from '@/components/ui/tabular';
 
 type Mode = 'list' | 'editor' | 'transfer';
 
@@ -130,7 +131,7 @@ export default function AccountsScreen() {
           <>
             <Card>
               <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('accounts.totalBalance')}</Text>
-              <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }}>{money(totalBalance())}</Text>
+              <Text style={[{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}>{money(totalBalance())}</Text>
             </Card>
             {accounts.length === 0 ? (
               <EmptyState icon="cash-outline" title={t('accounts.emptyTitle')} body={t('accounts.emptyBody')} />
@@ -151,7 +152,7 @@ export default function AccountsScreen() {
                           {t(`accounts.type${a.type[0].toUpperCase()}${a.type.slice(1)}` as never)}
                         </Text>
                       </View>
-                      <Text style={{ color: c.text, fontWeight: '800', fontSize: theme.type.body }}>{money(balanceOf(a.id))}</Text>
+                      <Text style={[{ color: c.text, fontWeight: '800', fontSize: theme.type.body }, tabularNums]}>{money(balanceOf(a.id))}</Text>
                     </Card>
                   </Pressable>
                 );
@@ -251,7 +252,7 @@ export default function AccountsScreen() {
               style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
             />
             {amount && toMinor(amount, currency) !== null ? (
-              <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
+              <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
             ) : null}
             <DateField label={t('common.date')} value={tDate} onChange={setTDate} />
             <TextInput

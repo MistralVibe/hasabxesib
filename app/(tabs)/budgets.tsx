@@ -17,6 +17,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { allBudgetsProgress, monthBudgetSummary, spentForCategory } from '@/domain/budgets';
 import { budgetStatusColor, budgetStatusLabel } from '@/components/ui/budgetStatus';
+import { tabularNums } from '@/components/ui/tabular';
 import { startOfDayISO, monthKeyOf } from '@/domain/dates';
 import { toMinor, minorToInputString } from '@/domain/money';
 import { Category } from '@/domain/types';
@@ -89,7 +90,7 @@ export default function BudgetsScreen() {
         <Card style={styles.summary}>
           <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('budgets.totalBudget')}</Text>
           <View style={styles.summaryRow}>
-            <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }}>
+            <Text style={[{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}>
               {money(summary.totalSpent)} / {money(summary.totalBudget)}
             </Text>
             <Text style={{ color: budgetStatusColor(summary.status, { ok: c.income, warning: c.warning, danger: c.danger }), fontWeight: '700', fontSize: theme.type.caption }}>
@@ -125,7 +126,7 @@ export default function BudgetsScreen() {
                       </Text>
                     </View>
                     <ProgressBar ratio={p.ratio} color={budgetStatusColor(p.status, { ok: c.accent, warning: c.warning, danger: c.danger })} />
-                    <Text style={{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 4 }}>
+                    <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 4 }, tabularNums]}>
                       {t('budgets.spentOf', { spent: money(p.spent), limit: money(p.cap) })}
                       {p.status === 'exceeded' ? ` · ${t('budgets.overBy', { amount: money(p.spent - p.cap) })}` : p.status === 'warning' ? '' : ` · ${t('budgets.remaining', { amount: money(p.cap - p.spent) })}`}
                     </Text>
@@ -148,7 +149,7 @@ export default function BudgetsScreen() {
                   <Text style={{ color: c.text, fontWeight: '600', fontSize: theme.type.body }}>
                     {category.nameKey ? categoryLabel(category) : category.name}
                   </Text>
-                  <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>
+                  <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
                     {money(spent)} · {t('home.noBudget')}
                   </Text>
                 </View>

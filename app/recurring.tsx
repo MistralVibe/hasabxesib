@@ -12,6 +12,7 @@ import { DateField } from '@/components/ui/DateField';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionTitle } from '@/components/ui/SectionTitle';
+import { tabularNums } from '@/components/ui/tabular';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -139,7 +140,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
         style={[styles.bigInput, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', fontSize: theme.type.title }]}
       />
       {amount !== null ? (
-        <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>
+        <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
           ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
         </Text>
       ) : null}
@@ -297,6 +298,7 @@ export default function RecurringScreen() {
                           color: rule.type === 'income' ? c.income : c.expense,
                           fontSize: theme.type.body,
                           fontWeight: '700',
+                          ...tabularNums,
                         }}
                       >
                         {signed(rule.type === 'income' ? rule.amount : -rule.amount)}

@@ -7,6 +7,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { tabularNums } from '@/components/ui/tabular';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
@@ -154,7 +155,7 @@ export default function TransactionsScreen() {
                   </Text>
                   <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{acc?.name ?? ''}</Text>
                 </View>
-                <Text style={{ color: tx.type === 'income' ? c.income : c.expense, fontWeight: '700', fontSize: theme.type.body }}>
+                <Text style={[{ color: tx.type === 'income' ? c.income : c.expense, fontWeight: '700', fontSize: theme.type.body }, tabularNums]}>
                   {signed(tx.type === 'income' ? tx.amount : -tx.amount)}
                 </Text>
               </Card>

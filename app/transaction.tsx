@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { DateField } from '@/components/ui/DateField';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { tabularNums } from '@/components/ui/tabular';
 
 export default function TransactionModal() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -106,7 +107,7 @@ export default function TransactionModal() {
           style={[styles.bigInput, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', fontSize: theme.type.title }]}
         />
         {amount !== null ? (
-          <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>
+          <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
             ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
           </Text>
         ) : null}

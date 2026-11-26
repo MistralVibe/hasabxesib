@@ -7,6 +7,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Button } from '@/components/ui/Button';
+import { tabularNums } from '@/components/ui/tabular';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n, Language } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -161,7 +162,7 @@ export default function SettingsScreen() {
           { value: 'en', label: 'English' },
           { value: 'ru', label: 'Русский' },
         ], language, (v) => setLanguage(v as Language))}
-        <Text style={{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 8 }}>
+        <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption, marginTop: 8 }, tabularNums]}>
           {t('settings.currencyDisplay')}: {currency} ({money(0)})
         </Text>
       </Card>

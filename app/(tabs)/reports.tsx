@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { tabularNums } from '@/components/ui/tabular';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -125,7 +126,7 @@ function Donut({
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          style={{ color: theme.colors.text, fontSize: theme.type.heading, fontWeight: '800' }}
+          style={[{ color: theme.colors.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}
         >
           {centerLabel}
         </Text>
@@ -394,7 +395,7 @@ export default function ReportsScreen() {
                   {t('reports.ofTotal', { percent: Math.round(row.share * 100) })}
                 </Text>
               </View>
-              <Text style={{ color: c.text, fontSize: theme.type.body, fontWeight: '700' }}>{money(row.amount)}</Text>
+              <Text style={[{ color: c.text, fontSize: theme.type.body, fontWeight: '700' }, tabularNums]}>{money(row.amount)}</Text>
             </View>
           ))}
         </Card>
@@ -479,7 +480,7 @@ export default function ReportsScreen() {
                     {category ? categoryLabel(category) : ''} · {tx.date}
                   </Text>
                 </View>
-                <Text style={{ color: c.expense, fontSize: theme.type.body, fontWeight: '700' }}>
+                <Text style={[{ color: c.expense, fontSize: theme.type.body, fontWeight: '700' }, tabularNums]}>
                   {signed(-tx.amount)}
                 </Text>
               </View>
@@ -520,7 +521,7 @@ const styles = StyleSheet.create({
   axisLabel: { flex: 1, textAlign: 'center', fontSize: 9 },
   trendRow: { flexDirection: 'row', alignItems: 'flex-start' },
   trendAxis: { width: 58, justifyContent: 'space-between', alignItems: 'flex-end', paddingRight: 6, paddingVertical: 8 },
-  trendAxisLabel: { fontSize: 9, fontWeight: '600' },
+  trendAxisLabel: { fontSize: 9, fontWeight: '600', ...tabularNums },
   lineSegment: { position: 'absolute' },
   lineDot: { position: 'absolute', width: 6, height: 6, borderRadius: 3, borderCurve: 'continuous', borderWidth: 1 },
 });
