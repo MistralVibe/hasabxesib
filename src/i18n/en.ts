@@ -136,6 +136,8 @@ export const en = {
     sumOf: 'of {limit}',
     pickCategory: 'Pick a category',
     tapHint: 'Tap a budget to edit its cap · long-press to delete',
+    summaryCaption: '{count} budgets · {available} available',
+    remainingThisMonth: '{amount} left this month',
   },
   recurring: {
     title: 'Recurring',

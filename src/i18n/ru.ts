@@ -138,6 +138,8 @@ export const ru: Dictionary = {
     sumOf: 'из {limit}',
     pickCategory: 'Выберите категорию',
     tapHint: 'Нажмите на бюджет, чтобы изменить лимит · долгое нажатие — удалить',
+    summaryCaption: 'Бюджетов: {count} · доступно {available}',
+    remainingThisMonth: 'Осталось {amount} в этом месяце',
   },
   recurring: {
     title: 'Повторы',
