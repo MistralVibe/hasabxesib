@@ -1,22 +1,22 @@
 import React, { useRef, useState } from 'react';
 import {
-  Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Alert, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from '@/stores/useDataStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useFormatters } from '@/hooks/useFormatters';
-import { toMinor, minorToInputString } from '@/domain/money';
+import { toMinor, minorToInputString, formatAmount } from '@/domain/money';
 import { startOfDayISO } from '@/domain/dates';
 import { Account } from '@/domain/types';
 import { Button } from '@/components/ui/Button';
 import { DateField } from '@/components/ui/DateField';
-import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { tabularNums } from '@/components/ui/tabular';
 import { CHIP_HIT_SLOP, DOT_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
@@ -36,14 +36,88 @@ type FormErrors = {
 
 const ACCOUNT_TYPES = ['cash', 'card', 'bank'] as const;
 const ACCOUNT_ICONS: Record<string, string> = { cash: 'cash', card: 'card', bank: 'business' };
-const ACCOUNT_COLORS = ['#4ADE80', '#818CF8', '#F59E0B', '#EC4899', '#14B8A6'];
+const ACCOUNT_COLORS = ['#4ADE80', '#818CF8', '#F59E0B', '#EC4879', '#14B8A6'];
+
+/** Primary action pill — accent→accent2 gradient (prototype .pill.grad). */
+function GradientPill({
+  title, onPress, disabled = false, style,
+}: { title: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.flex,
+        { opacity: disabled ? 0.5 : pressed ? PRESSED_OPACITY : 1 },
+        style,
+      ]}
+    >
+      <LinearGradient
+        colors={[c.accent, c.accent2]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.pill, { boxShadow: `0px 8px 22px ${c.accent}61` }]}
+      >
+        <Text style={[styles.pillText, { color: '#FFFFFF' }]}>{title}</Text>
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+/** Quiet secondary pill — surface + hairline (prototype .pill.surf). */
+function SurfacePill({
+  title, onPress, disabled = false, style,
+}: { title: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.pill,
+        {
+          backgroundColor: c.surface,
+          borderColor: c.border,
+          borderWidth: StyleSheet.hairlineWidth,
+          opacity: disabled ? 0.5 : pressed ? PRESSED_OPACITY : 1,
+        },
+        style,
+      ]}
+    >
+      <Text style={[styles.pillText, { color: c.text }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** Tertiary pill — borderless, muted text (prototype .pill.ghost). */
+function GhostPill({
+  title, onPress, style,
+}: { title: string; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.pill, { opacity: pressed ? PRESSED_OPACITY : 1 }, style]}
+    >
+      <Text style={[styles.pillText, { color: c.textSecondary }]}>{title}</Text>
+    </Pressable>
+  );
+}
 
 export default function AccountsScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
-  const { money } = useFormatters();
+  const { money, currency, locale } = useFormatters();
   const router = useRouter();
-  const currency = useSettingsStore((s) => s.settings.currency);
   const { accounts, transactions, transfers, balanceOf, totalBalance, addAccount, updateAccount, removeAccount, reassignAndDeleteAccount, addTransfer } = useDataStore(
     useShallow((s) => ({
       accounts: s.accounts, transactions: s.transactions, transfers: s.transfers,
@@ -146,113 +220,163 @@ export default function AccountsScreen() {
     Alert.alert(t('accounts.transferSavedTitle'), t('accounts.transferSaved'));
   };
 
+  const renderAccountChip = (a: Account, selected: boolean, onSelect: () => void) => (
+    <Pressable
+      key={a.id}
+      onPress={onSelect}
+      hitSlop={CHIP_HIT_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={a.name}
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        styles.chip,
+        {
+          borderColor: selected ? c.accent : c.border,
+          backgroundColor: selected ? c.accentSoft : c.surfaceElevated,
+          opacity: pressed ? PRESSED_OPACITY : 1,
+        },
+      ]}
+    >
+      <View style={[styles.chipDot, { backgroundColor: a.color }]} />
+      <Text style={{ color: selected ? c.accent : c.text, fontSize: 14, fontWeight: selected ? '700' : '600' }}>{a.name}</Text>
+    </Pressable>
+  );
+
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.background }]} edges={['top', 'bottom']}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={{ padding: theme.spacing.md, paddingBottom: theme.spacing.md + keyboardInset, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 26 + keyboardInset }}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerRow}>
-          <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }}>{t('accounts.title')}</Text>
+          <Text style={[styles.headerTitle, { color: c.text }]}>{t('accounts.title')}</Text>
           <Pressable
             onPress={() => router.back()}
             hitSlop={ICON_HIT_SLOP}
             accessibilityRole="button"
             accessibilityLabel={t('common.close')}
-            style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+            style={({ pressed }) => [styles.closeBtn, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
-            <Ionicons name="close" size={24} color={c.text} />
+            <Ionicons name="close" size={22} color={c.text} />
           </Pressable>
         </View>
 
         {mode === 'list' ? (
           <>
-            <Card>
-              <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('accounts.totalBalance')}</Text>
-              <Text style={[{ color: c.text, fontSize: theme.type.heading, fontWeight: '800' }, tabularNums]}>{money(totalBalance())}</Text>
-            </Card>
+            <View style={[styles.totalCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <Text style={[styles.cardCaption, { color: c.textSecondary }]}>{t('accounts.totalBalance')}</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.totalBig, { color: c.text }]}
+              >
+                <Text style={[styles.totalCur, { color: c.textSecondary }]}>{currency} </Text>
+                {formatAmount(totalBalance(), currency, locale)}
+              </Text>
+            </View>
             {accounts.length === 0 ? (
               <EmptyState icon="cash-outline" title={t('accounts.emptyTitle')} body={t('accounts.emptyBody')} />
             ) : (
-              accounts.map((a) => {
-                const hasActivity =
-                  transactions.some((tx) => tx.accountId === a.id) ||
-                  transfers.some((tr) => tr.fromAccountId === a.id || tr.toAccountId === a.id);
-                return (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => openEdit(a)}
-                    onLongPress={() => hasActivity && confirmDelete(a)}
-                    hitSlop={ROW_HIT_SLOP}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${a.name}, ${money(balanceOf(a.id))}`}
-                    style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
-                  >
-                    <Card style={styles.accountRow}>
-                      <View style={[styles.badge, { backgroundColor: `${a.color}22`, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}>
+              <View style={[styles.group, { backgroundColor: c.surface, borderColor: c.border }]}>
+                {accounts.map((a, index) => {
+                  const hasActivity =
+                    transactions.some((tx) => tx.accountId === a.id) ||
+                    transfers.some((tr) => tr.fromAccountId === a.id || tr.toAccountId === a.id);
+                  const isLast = index === accounts.length - 1;
+                  return (
+                    <Pressable
+                      key={a.id}
+                      onPress={() => openEdit(a)}
+                      onLongPress={() => hasActivity && confirmDelete(a)}
+                      hitSlop={ROW_HIT_SLOP}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${a.name}, ${money(balanceOf(a.id))}`}
+                      style={({ pressed }) => [
+                        styles.row,
+                        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+                        pressed && { opacity: PRESSED_OPACITY },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.badge,
+                          {
+                            backgroundColor: `${a.color}24`,
+                            borderRadius: theme.radii.full,
+                            borderCurve: 'continuous',
+                          },
+                        ]}
+                      >
                         <Ionicons name={a.icon as never} size={20} color={a.color} />
                       </View>
                       <View style={styles.flex}>
-                        <Text style={{ color: c.text, fontWeight: '700', fontSize: theme.type.body }}>{a.name}</Text>
-                        <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>
+                        <Text numberOfLines={1} style={[styles.rowName, { color: c.text }]}>{a.name}</Text>
+                        <Text style={[styles.rowType, { color: c.textSecondary }]}>
                           {t(`accounts.type${a.type[0].toUpperCase()}${a.type.slice(1)}` as never)}
                         </Text>
                       </View>
-                      <Text style={[{ color: c.text, fontWeight: '800', fontSize: theme.type.body }, tabularNums]}>{money(balanceOf(a.id))}</Text>
-                    </Card>
-                  </Pressable>
-                );
-              })
+                      <Text style={[styles.rowAmount, { color: c.text }]}>
+                        {formatAmount(balanceOf(a.id), currency, locale)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             )}
             <View style={styles.buttonRow}>
-              <Button title={t('accounts.add')} onPress={openAdd} style={styles.flex} />
-              <Button
+              <GradientPill title={t('accounts.add')} onPress={openAdd} />
+              <SurfacePill
                 title={t('accounts.transfer')}
-                variant="secondary"
                 onPress={() => { setMode('transfer'); setErrors({}); }}
-                style={styles.flex}
                 disabled={accounts.length < 2}
               />
             </View>
           </>
         ) : mode === 'editor' ? (
-          <Card style={styles.editor}>
-            <Text style={{ color: c.text, fontWeight: '800', fontSize: theme.type.heading, marginBottom: 8 }}>
+          <View style={[styles.formCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Text style={[styles.formTitle, { color: c.text }]}>
               {editing ? t('accounts.edit') : t('accounts.add')}
             </Text>
             <TextInput
               value={name} onChangeText={(v) => { setName(v); clearErrors(); }}
               placeholder={t('accounts.namePlaceholder')} placeholderTextColor={c.textSecondary}
-              style={[styles.input, { color: c.text, borderColor: errors.name ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
+              style={[styles.field, {
+                color: c.text,
+                borderColor: errors.name ? c.danger : c.border,
+                backgroundColor: c.surfaceElevated,
+              }]}
             />
             {errors.name ? (
               <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.name}</Text>
             ) : null}
-            <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('accounts.type')}</Text>
+            <Text style={[styles.flabel, { color: c.textSecondary }]}>{t('accounts.type')}</Text>
             <View style={styles.chips}>
-              {ACCOUNT_TYPES.map((opt) => (
-                <Pressable
-                  key={opt}
-                  onPress={() => setType(opt)}
-                  hitSlop={CHIP_HIT_SLOP}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`accounts.type${opt[0].toUpperCase()}${opt.slice(1)}` as never)}
-                  accessibilityState={{ selected: type === opt }}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    {
-                      borderColor: type === opt ? c.accent : c.border,
-                      backgroundColor: type === opt ? c.accentSoft : c.surface,
-                      borderRadius: theme.radii.full,
-                      borderCurve: 'continuous',
-                      opacity: pressed ? PRESSED_OPACITY : 1,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: c.text, fontSize: theme.type.caption }}>{t(`accounts.type${opt[0].toUpperCase()}${opt.slice(1)}` as never)}</Text>
-                </Pressable>
-              ))}
+              {ACCOUNT_TYPES.map((opt) => {
+                const selected = type === opt;
+                return (
+                  <Pressable
+                    key={opt}
+                    onPress={() => setType(opt)}
+                    hitSlop={CHIP_HIT_SLOP}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`accounts.type${opt[0].toUpperCase()}${opt.slice(1)}` as never)}
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      {
+                        borderColor: selected ? c.accent : c.border,
+                        backgroundColor: selected ? c.accentSoft : c.surfaceElevated,
+                        opacity: pressed ? PRESSED_OPACITY : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: selected ? c.accent : c.text, fontSize: 14, fontWeight: selected ? '700' : '600' }}>
+                      {t(`accounts.type${opt[0].toUpperCase()}${opt.slice(1)}` as never)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             <View style={styles.chips}>
               {ACCOUNT_COLORS.map((col, index) => (
@@ -268,8 +392,6 @@ export default function AccountsScreen() {
                     {
                       backgroundColor: col,
                       borderColor: color === col ? c.text : 'transparent',
-                      borderRadius: theme.radii.full,
-                      borderCurve: 'continuous',
                       opacity: pressed ? PRESSED_OPACITY : 1,
                     },
                   ]}
@@ -280,7 +402,11 @@ export default function AccountsScreen() {
               value={opening} onChangeText={(v) => { setOpening(v); clearErrors(); }}
               placeholder={`${t('accounts.initialBalance')} (${currency})`} placeholderTextColor={c.textSecondary}
               keyboardType="decimal-pad"
-              style={[styles.input, { color: c.text, borderColor: errors.opening ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
+              style={[styles.field, {
+                color: c.text,
+                borderColor: errors.opening ? c.danger : c.border,
+                backgroundColor: c.surfaceElevated,
+              }]}
             />
             {errors.opening ? (
               <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.opening}</Text>
@@ -289,65 +415,23 @@ export default function AccountsScreen() {
               <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
             ) : null}
             <View style={styles.buttonRow}>
-              <Button title={t('common.cancel')} variant="ghost" onPress={() => { resetEditor(); setMode('list'); }} style={styles.flex} />
-              <Button title={t('common.save')} onPress={saveAccount} style={styles.flex} />
+              <GhostPill title={t('common.cancel')} onPress={() => { resetEditor(); setMode('list'); }} />
+              <GradientPill title={t('common.save')} onPress={saveAccount} />
             </View>
             {editing ? (
               <Button title={t('common.delete')} variant="danger" onPress={() => confirmDelete(editing)} />
             ) : null}
-          </Card>
+          </View>
         ) : (
-          <Card style={styles.editor}>
-            <Text style={{ color: c.text, fontWeight: '800', fontSize: theme.type.heading, marginBottom: 8 }}>{t('accounts.transferTitle')}</Text>
-            <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('accounts.from')}</Text>
+          <View style={[styles.formCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Text style={[styles.formTitle, { color: c.text }]}>{t('accounts.transferTitle')}</Text>
+            <Text style={[styles.flabel, { color: c.textSecondary }]}>{t('accounts.from')}</Text>
             <View style={styles.chips}>
-              {accounts.map((a) => (
-                <Pressable
-                  key={a.id}
-                  onPress={() => { setFromId(a.id); clearErrors(); }}
-                  hitSlop={CHIP_HIT_SLOP}
-                  accessibilityRole="button"
-                  accessibilityLabel={a.name}
-                  accessibilityState={{ selected: fromId === a.id }}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    {
-                      borderColor: fromId === a.id ? c.accent : c.border,
-                      backgroundColor: fromId === a.id ? c.accentSoft : c.surface,
-                      borderRadius: theme.radii.full,
-                      borderCurve: 'continuous',
-                      opacity: pressed ? PRESSED_OPACITY : 1,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: c.text, fontSize: theme.type.caption }}>{a.name}</Text>
-                </Pressable>
-              ))}
+              {accounts.map((a) => renderAccountChip(a, fromId === a.id, () => { setFromId(a.id); clearErrors(); }))}
             </View>
-            <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{t('accounts.to')}</Text>
+            <Text style={[styles.flabel, { color: c.textSecondary }]}>{t('accounts.to')}</Text>
             <View style={styles.chips}>
-              {accounts.filter((a) => a.id !== fromId).map((a) => (
-                <Pressable
-                  key={a.id}
-                  onPress={() => { setToId(a.id); clearErrors(); }}
-                  hitSlop={CHIP_HIT_SLOP}
-                  accessibilityRole="button"
-                  accessibilityLabel={a.name}
-                  accessibilityState={{ selected: toId === a.id }}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    {
-                      borderColor: toId === a.id ? c.accent : c.border,
-                      backgroundColor: toId === a.id ? c.accentSoft : c.surface,
-                      borderRadius: theme.radii.full,
-                      borderCurve: 'continuous',
-                      opacity: pressed ? PRESSED_OPACITY : 1,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: c.text, fontSize: theme.type.caption }}>{a.name}</Text>
-                </Pressable>
-              ))}
+              {accounts.filter((a) => a.id !== fromId).map((a) => renderAccountChip(a, toId === a.id, () => { setToId(a.id); clearErrors(); }))}
             </View>
             {errors.accounts ? (
               <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.accounts}</Text>
@@ -356,28 +440,32 @@ export default function AccountsScreen() {
               value={amount} onChangeText={(v) => { setAmount(v); clearErrors(); }}
               placeholder={`${t('common.amount')} (${currency})`} placeholderTextColor={c.textSecondary}
               keyboardType="decimal-pad"
-              style={[styles.input, { color: c.text, borderColor: errors.amount ? c.danger : c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
+              style={[styles.amountInput, { color: c.text }]}
             />
+            <Text style={[styles.amountCur, { color: c.textSecondary }]}>{currency}</Text>
             {errors.amount ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.amount}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption, textAlign: 'center' }}>{errors.amount}</Text>
             ) : null}
             {amount && toMinor(amount, currency) !== null ? (
-              <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
+              <Text style={[styles.hint, { color: c.textSecondary }]}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
             ) : null}
             <DateField label={t('common.date')} value={tDate} onChange={setTDate} />
-            <TextInput
-              value={tNote} onChangeText={(v) => { setTNote(v); clearErrors(); }}
-              placeholder={t('transactions.notePlaceholder')} placeholderTextColor={c.textSecondary}
-              style={[styles.input, { color: c.text, borderColor: c.border, borderRadius: theme.radii.md, borderCurve: 'continuous', backgroundColor: c.background }]}
-            />
+            <View style={[styles.fieldWrap, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
+              <Ionicons name="document-text-outline" size={19} color={c.textSecondary} />
+              <TextInput
+                value={tNote} onChangeText={(v) => { setTNote(v); clearErrors(); }}
+                placeholder={t('transactions.notePlaceholder')} placeholderTextColor={c.textSecondary}
+                style={[styles.fieldInput, { color: c.text }]}
+              />
+            </View>
             {errors.general ? (
               <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
             ) : null}
             <View style={styles.buttonRow}>
-              <Button title={t('common.cancel')} variant="ghost" onPress={() => setMode('list')} style={styles.flex} />
-              <Button title={t('common.save')} onPress={saveTransfer} style={styles.flex} />
+              <GhostPill title={t('common.cancel')} onPress={() => setMode('list')} />
+              <GradientPill title={t('common.save')} onPress={saveTransfer} />
             </View>
-          </Card>
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -386,15 +474,111 @@ export default function AccountsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8, paddingVertical: 10 },
-  badge: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
-  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  editor: { gap: 10 },
-  input: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 10 },
-  label: { fontWeight: '600', marginTop: 4 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+
+  // — total balance card (prototype .totalcard) —
+  totalCard: {
+    marginTop: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  cardCaption: { fontSize: 13, fontWeight: '600' },
+  totalBig: { fontSize: 36, fontWeight: '800', letterSpacing: -1.5, marginTop: 3, ...tabularNums },
+  totalCur: { fontSize: 13, fontWeight: '700', letterSpacing: 0.4 },
+
+  // — one grouped surface, hairline rows (prototype .acclist/.acc) —
+  group: {
+    marginTop: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  badge: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  rowName: { fontSize: 16, fontWeight: '700' },
+  rowType: { fontSize: 13, fontWeight: '600', marginTop: 1 },
+  rowAmount: { fontSize: 16, fontWeight: '800', ...tabularNums },
+
+  // — action pills (prototype .btnrow/.pill) —
+  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  pill: {
+    flex: 1,
+    height: 48,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  pillText: { fontSize: 15, fontWeight: '700' },
+
+  // — quiet form surface (prototype .formcard) —
+  formCard: {
+    marginTop: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    padding: 18,
+    gap: 10,
+  },
+  formTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3, marginBottom: 2 },
+  flabel: { fontSize: 13, fontWeight: '600' },
+
+  // — fields (prototype .field) —
+  field: {
+    height: 50,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  fieldWrap: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  fieldInput: { flex: 1, fontSize: 15, fontWeight: '600' },
+
+  // — chips (prototype .chip: 44pt, dot, selected = accent) —
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderWidth: StyleSheet.hairlineWidth },
-  colorDot: { width: 28, height: 28, borderWidth: 2 },
+  chip: {
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  chipDot: { width: 8, height: 8, borderRadius: 9999, borderCurve: 'continuous' },
+  colorDot: { width: 28, height: 28, borderRadius: 9999, borderCurve: 'continuous', borderWidth: 2 },
+
+  // — borderless amount hero (prototype .amount) —
+  amountInput: {
+    fontSize: 46,
+    fontWeight: '800',
+    letterSpacing: -2,
+    lineHeight: 52,
+    textAlign: 'center',
+    paddingVertical: 10,
+    marginTop: 10,
+    ...tabularNums,
+  },
+  amountCur: { fontSize: 12, fontWeight: '700', letterSpacing: 1, textAlign: 'center' },
+  hint: { fontSize: 13, textAlign: 'center', ...tabularNums },
 });
