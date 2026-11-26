@@ -15,6 +15,7 @@ import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangePercent, spendingTrend } from '@/domain/reports';
+import { pieArcs } from '@/domain/pie';
 import { addMonths, monthKeyOf, startOfDayISO } from '@/domain/dates';
 import { formatAmount } from '@/domain/money';
 import { Transaction } from '@/domain/types';
@@ -34,8 +35,6 @@ const PIE_SIZE = 168;
 const PIE_RADIUS = PIE_SIZE / 2;
 /** Inset of the centre hole that carries the total + comparison chip. */
 const PIE_HOLE_INSET = 32;
-/** Half a degree of overlap per arc so AA never opens a seam between slices. */
-const PIE_SEAM_DEG = 0.5;
 const DONUT_MAX_SLICES = 5;
 const TREND_HEIGHT = 124;
 const BAR_CHART_HEIGHT = 150;
@@ -70,18 +69,12 @@ function CardTitle({ title, color }: { title: string; color: string }) {
   return <Text style={[styles.cardTitle, { color }]}>{title}</Text>;
 }
 
-interface PieArc {
-  key: string;
-  color: string;
-  start: number;
-  sweep: number;
-}
-
 /**
  * Spending pie drawn as solid contiguous arcs (the rotated-halves technique,
- * per ADR-0005: no chart/svg libs). A base disc in the first slice's colour
- * backs the seams, and a surface-coloured hole carries the centre total,
- * caption and comparison chip.
+ * per ADR-0005: no chart/svg libs). Arc geometry comes from the tested
+ * `pieArcs` helper. A base disc in the first slice's colour backs the seams,
+ * and a surface-coloured hole (hairline border so it stays defined against
+ * light slice colours) carries the centre total, caption and comparison chip.
  */
 function Donut({
   slices,
@@ -97,31 +90,7 @@ function Donut({
   accessibilityLabel: string;
 }) {
   const { theme } = useTheme();
-  const arcs = useMemo<PieArc[]>(() => {
-    const total = slices.reduce((sum, s) => sum + s.share, 0);
-    if (total <= 0) return [];
-    const result: PieArc[] = [];
-    let start = 0;
-    slices.forEach((slice, sliceIndex) => {
-      const isLast = sliceIndex === slices.length - 1;
-      // The last slice fills whatever remains so the pie closes exactly.
-      const sweep = isLast ? 360 - start : (slice.share / total) * 360;
-      let remaining = sweep;
-      while (remaining > 0.05) {
-        const part = Math.min(remaining, 180);
-        const closesPie = isLast && remaining - part <= 0.05;
-        result.push({
-          key: `${sliceIndex}-${result.length}`,
-          color: slice.color,
-          start,
-          sweep: part + (closesPie ? 0 : PIE_SEAM_DEG),
-        });
-        start += part;
-        remaining -= part;
-      }
-    });
-    return result;
-  }, [slices]);
+  const arcs = useMemo(() => pieArcs(slices), [slices]);
 
   const isDark = theme.scheme === 'dark';
   return (
@@ -154,7 +123,13 @@ function Donut({
           />
         </View>
       ))}
-      <View style={[styles.pieHole, { backgroundColor: theme.colors.surface }]} pointerEvents="none">
+      <View
+        style={[
+          styles.pieHole,
+          { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+        ]}
+        pointerEvents="none"
+      >
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
@@ -878,6 +853,8 @@ const styles = StyleSheet.create({
     bottom: PIE_HOLE_INSET,
     borderRadius: 9999,
     borderCurve: 'continuous',
+    // Hairline keeps the hole defined against light slice colours in both themes.
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
