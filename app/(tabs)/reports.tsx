@@ -14,7 +14,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
-import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingTrend } from '@/domain/reports';
+import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangePercent, spendingTrend } from '@/domain/reports';
 import { addMonths, monthKeyOf, startOfDayISO } from '@/domain/dates';
 import { formatAmount } from '@/domain/money';
 import { Transaction } from '@/domain/types';
@@ -22,16 +22,20 @@ import { Transaction } from '@/domain/types';
 const WINDOW_MONTHS = 12;
 const BAND_RADIUS = 36;
 /**
- * Dashed activity ring (prototype §donut): fat tangential dashes riding a thin
- * hairline track, one dash per tick. Ring and legend both stop at five
- * categories (no-pie-overuse); the ring normalises shares over the slices it
- * receives, so it always closes exactly.
+ * Solid spending pie (prototype §donut), drawn with the pure-RN rotated-halves
+ * technique per ADR-0005 (no chart/svg libs): each slice becomes one or two
+ * contiguous ≤180° arcs — a half-disc clip rotated to the arc's start angle,
+ * holding a half-disc of the slice colour rotated by the arc's sweep; the clip
+ * intersects it to exactly the sector. Slices and legend both stop at five
+ * categories; shares are normalised over the slices the pie receives and the
+ * last slice absorbs the remainder, so the pie always closes exactly.
  */
-const DONUT_SIZE = 168;
-const DONUT_RADIUS = 75;
-const DASH_WIDTH = 10;
-const DASH_HEIGHT = 7;
-const DONUT_TICKS = 32;
+const PIE_SIZE = 168;
+const PIE_RADIUS = PIE_SIZE / 2;
+/** Inset of the centre hole that carries the total + comparison chip. */
+const PIE_HOLE_INSET = 32;
+/** Half a degree of overlap per arc so AA never opens a seam between slices. */
+const PIE_SEAM_DEG = 0.5;
 const DONUT_MAX_SLICES = 5;
 const TREND_HEIGHT = 124;
 const BAR_CHART_HEIGHT = 150;
@@ -66,97 +70,119 @@ function CardTitle({ title, color }: { title: string; color: string }) {
   return <Text style={[styles.cardTitle, { color }]}>{title}</Text>;
 }
 
+interface PieArc {
+  key: string;
+  color: string;
+  start: number;
+  sweep: number;
+}
+
 /**
- * Donut drawn as a ring of fat rounded dashes (the tick-donut technique, per
- * ADR-0005: no chart/svg libs). Each dash maps to one slice by cumulative
- * share and is rotated to sit tangentially on the ring.
+ * Spending pie drawn as solid contiguous arcs (the rotated-halves technique,
+ * per ADR-0005: no chart/svg libs). A base disc in the first slice's colour
+ * backs the seams, and a surface-coloured hole carries the centre total,
+ * caption and comparison chip.
  */
 function Donut({
   slices,
   centerLabel,
   centerCaption,
+  centerChip,
   accessibilityLabel,
-  trackColor,
 }: {
   slices: { color: string; share: number }[];
   centerLabel: string;
   centerCaption: string;
+  centerChip: { text: string; color: string; background: string } | null;
   accessibilityLabel: string;
-  trackColor: string;
 }) {
   const { theme } = useTheme();
-  const dashes = useMemo(() => {
-    if (slices.length === 0) return [];
-    const total = slices.reduce((sum, s) => sum + s.share, 0) || 1;
-    // Turn shares into whole dash counts, handing the rounding remainder to the
-    // largest slice so the ring always closes exactly.
-    const counts = slices.map((s) => Math.round((s.share / total) * DONUT_TICKS));
-    const drift = DONUT_TICKS - counts.reduce((sum, n) => sum + n, 0);
-    if (drift !== 0) {
-      const largest = counts.indexOf(Math.max(...counts));
-      counts[largest] += drift;
-    }
-    const result: { color: string; left: number; top: number; rotate: number }[] = [];
-    const center = DONUT_SIZE / 2;
-    let index = 0;
+  const arcs = useMemo<PieArc[]>(() => {
+    const total = slices.reduce((sum, s) => sum + s.share, 0);
+    if (total <= 0) return [];
+    const result: PieArc[] = [];
+    let start = 0;
     slices.forEach((slice, sliceIndex) => {
-      for (let i = 0; i < Math.max(counts[sliceIndex], 0); i++) {
-        const angle = (index / DONUT_TICKS) * Math.PI * 2 - Math.PI / 2;
+      const isLast = sliceIndex === slices.length - 1;
+      // The last slice fills whatever remains so the pie closes exactly.
+      const sweep = isLast ? 360 - start : (slice.share / total) * 360;
+      let remaining = sweep;
+      while (remaining > 0.05) {
+        const part = Math.min(remaining, 180);
+        const closesPie = isLast && remaining - part <= 0.05;
         result.push({
+          key: `${sliceIndex}-${result.length}`,
           color: slice.color,
-          left: center + DONUT_RADIUS * Math.cos(angle) - DASH_WIDTH / 2,
-          top: center + DONUT_RADIUS * Math.sin(angle) - DASH_HEIGHT / 2,
-          rotate: ((angle + Math.PI / 2) * 180) / Math.PI,
+          start,
+          sweep: part + (closesPie ? 0 : PIE_SEAM_DEG),
         });
-        index += 1;
+        start += part;
+        remaining -= part;
       }
     });
     return result;
   }, [slices]);
 
+  const isDark = theme.scheme === 'dark';
   return (
     <View
-      // The ring is pure Views, so TalkBack needs the summary to describe it.
+      // The pie is pure Views, so TalkBack needs the summary to describe it.
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.donut, { width: DONUT_SIZE, height: DONUT_SIZE }]}
+      style={styles.pie}
     >
-      <View
-        pointerEvents="none"
-        style={[styles.donutTrack, { borderColor: trackColor }]}
-      />
-      {dashes.map((dash, i) => (
+      {arcs.length > 0 ? (
         <View
-          key={i}
+          pointerEvents="none"
           style={[
-            styles.donutDash,
+            styles.pieBase,
             {
-              backgroundColor: dash.color,
-              left: dash.left,
-              top: dash.top,
-              transform: [{ rotate: `${dash.rotate}deg` }],
+              backgroundColor: slices[0].color,
+              boxShadow: isDark ? '0px 6px 18px rgba(129,140,248,0.25)' : undefined,
             },
           ]}
         />
+      ) : null}
+      {arcs.map((arc) => (
+        <View key={arc.key} style={[styles.pieClip, { transform: [{ rotate: `${arc.start}deg` }] }]}>
+          <View
+            style={[
+              styles.pieHalf,
+              { backgroundColor: arc.color, transform: [{ rotate: `${arc.sweep}deg` }] },
+            ]}
+          />
+        </View>
       ))}
-      <View style={styles.donutCenter} pointerEvents="none">
+      <View style={[styles.pieHole, { backgroundColor: theme.colors.surface }]} pointerEvents="none">
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          style={[styles.donutCenterLabel, { color: theme.colors.text }, tabularNums]}
+          style={[styles.pieCenterLabel, { color: theme.colors.text }, tabularNums]}
         >
           {centerLabel}
         </Text>
-        <Text numberOfLines={1} style={[styles.donutCenterCaption, { color: theme.colors.textSecondary }]}>
+        <Text numberOfLines={1} style={[styles.pieCenterCaption, { color: theme.colors.textSecondary }]}>
           {centerCaption}
         </Text>
+        {centerChip ? (
+          <View style={[styles.pieChip, { backgroundColor: centerChip.background }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              style={[styles.pieChipText, { color: centerChip.color }, tabularNums]}
+            >
+              {centerChip.text}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );
 }
 
-/** Income vs expense bars for the report window; the selected month is dominant. */
+/** Income vs expense bars for the report window; the current calendar month is dominant. */
 function IncomeExpenseChart({
   series,
   labels,
@@ -170,6 +196,7 @@ function IncomeExpenseChart({
   textColor,
   format,
   accessibilityLabel,
+  nowIndex,
 }: {
   series: { income: number; expense: number }[];
   labels: string[];
@@ -183,11 +210,12 @@ function IncomeExpenseChart({
   textColor: string;
   format: (value: number) => string;
   accessibilityLabel: string;
+  /** Index of the current calendar month within `series`; -1 when it is outside the window. */
+  nowIndex: number;
 }) {
   const max = Math.max(1, ...series.flatMap((m) => [m.income, m.expense]));
   const plotHeight = height - BAR_LABEL_HEADROOM;
   const barHeight = (value: number) => (value > 0 ? Math.max(2, (value / max) * plotHeight) : 0);
-  const nowIndex = series.length - 1;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
       <View style={[styles.barChart, { height }]}>
@@ -376,6 +404,10 @@ export default function ReportsScreen() {
   const trend = useMemo(() => spendingTrend(transactions, monthKey, WINDOW_MONTHS), [transactions, monthKey]);
   const trendValues = useMemo(() => trend.map((p) => p.total), [trend]);
   const biggest = useMemo(() => biggestTransactions(transactions, monthKey, 5), [transactions, monthKey]);
+  const changePercent = useMemo(
+    () => spendingChangePercent(transactions, monthKey),
+    [transactions, monthKey],
+  );
 
   const hasMonthData = byCategory.length > 0;
   const hasWindowData = monthly.some((m) => m.income > 0 || m.expense > 0);
@@ -407,6 +439,34 @@ export default function ReportsScreen() {
   const cardShadow = isDark ? '0px 14px 34px rgba(0,0,0,0.24)' : '0px 14px 34px rgba(31,41,85,0.08)';
   const monthShadow = isDark ? '0px 14px 34px rgba(0,0,0,0.28)' : '0px 14px 34px rgba(31,41,85,0.1)';
   const chartFormat = (value: number) => formatAmount(value, currency, locale);
+
+  // Dominant bar = the current calendar month (the prototype's fixed "now"
+  // slot), even when the user navigates the window to an older month.
+  const currentMonthIndex = monthly.findIndex((m) => m.month === thisMonth);
+
+  // Prototype .vschip: the selected month's spending vs the previous month.
+  // Hidden when the previous month has no spending to compare against.
+  const prevMonthKey = monthKeyOf(addMonths(`${monthKey}-01`, -1));
+  let centerChip: { text: string; color: string; background: string } | null = null;
+  if (changePercent !== null) {
+    const rounded = Math.round(Math.abs(changePercent));
+    const vsText = t('reports.vsPrevMonth', { percent: rounded, month: shortMonth(prevMonthKey, locale) });
+    if (rounded === 0) {
+      centerChip = { text: vsText, color: c.textSecondary, background: surface2 };
+    } else if (changePercent > 0) {
+      centerChip = {
+        text: `▲ ${vsText}`,
+        color: c.expense,
+        background: isDark ? 'rgba(251,113,133,0.16)' : 'rgba(190,18,60,0.1)',
+      };
+    } else {
+      centerChip = {
+        text: `▼ ${vsText}`,
+        color: c.income,
+        background: isDark ? 'rgba(52,211,153,0.16)' : 'rgba(4,120,87,0.1)',
+      };
+    }
+  }
 
   const canGoNext = monthKey < thisMonth;
   const monthText = t('dates.monthYear', { month: monthLabel(monthKey, locale), year: monthKey.slice(0, 4) });
@@ -526,7 +586,7 @@ export default function ReportsScreen() {
           </View>
         </View>
 
-        {/* — spending by category: dashed activity ring — */}
+        {/* — spending by category: solid pie — */}
         <Card style={[styles.card, { boxShadow: cardShadow }]}>
           <CardTitle title={t('reports.byCategory')} color={c.text} />
           {hasMonthData ? (
@@ -535,8 +595,8 @@ export default function ReportsScreen() {
                 slices={donutSlices}
                 centerLabel={money(monthExpense)}
                 centerCaption={t('reports.expenseLabel')}
+                centerChip={centerChip}
                 accessibilityLabel={donutSummary}
-                trackColor={hairline}
               />
             </View>
           ) : (
@@ -605,6 +665,7 @@ export default function ReportsScreen() {
             textColor={c.text}
             format={chartFormat}
             accessibilityLabel={incomeExpenseSummary}
+            nowIndex={currentMonthIndex}
           />
         </Card>
 
@@ -762,37 +823,75 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.1 },
   cardCaption: { fontSize: 13, marginTop: 3 },
 
-  // — dashed activity-ring donut —
+  // — solid pie (rotated halves) —
   donutWrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 10 },
-  donut: { alignItems: 'center', justifyContent: 'center' },
-  donutTrack: {
-    position: 'absolute',
-    left: 9,
-    top: 9,
-    width: DONUT_SIZE - 18,
-    height: DONUT_SIZE - 18,
-    borderWidth: 7,
-    borderRadius: 9999,
+  pie: {
+    width: PIE_SIZE,
+    height: PIE_SIZE,
+    borderRadius: PIE_RADIUS,
     borderCurve: 'continuous',
-  },
-  donutDash: {
-    position: 'absolute',
-    width: DASH_WIDTH,
-    height: DASH_HEIGHT,
-    borderRadius: 9999,
-    borderCurve: 'continuous',
-  },
-  donutCenter: {
-    position: 'absolute',
-    left: 24,
-    right: 24,
-    top: 24,
-    bottom: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  donutCenterLabel: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  donutCenterCaption: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  // Backs the slice seams and carries the prototype's drop shadow (dark only).
+  pieBase: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: PIE_SIZE,
+    height: PIE_SIZE,
+    borderRadius: PIE_RADIUS,
+    borderCurve: 'continuous',
+  },
+  // Half-disc clip for one ≤180° arc, pivoting on its straight edge's midpoint
+  // (transformOrigin '0% 50%'), which is the pie's centre.
+  pieClip: {
+    position: 'absolute',
+    left: PIE_RADIUS,
+    top: 0,
+    width: PIE_RADIUS,
+    height: PIE_SIZE,
+    overflow: 'hidden',
+    borderTopRightRadius: PIE_RADIUS,
+    borderBottomRightRadius: PIE_RADIUS,
+    borderCurve: 'continuous',
+    transformOrigin: '0% 50%',
+  },
+  // Half-disc of the slice colour; rotating it by the arc's sweep under the
+  // clip paints exactly the [start, start + sweep] sector.
+  pieHalf: {
+    position: 'absolute',
+    left: -PIE_RADIUS,
+    top: 0,
+    width: PIE_RADIUS,
+    height: PIE_SIZE,
+    borderTopLeftRadius: PIE_RADIUS,
+    borderBottomLeftRadius: PIE_RADIUS,
+    borderCurve: 'continuous',
+    transformOrigin: '100% 50%',
+  },
+  pieHole: {
+    position: 'absolute',
+    left: PIE_HOLE_INSET,
+    right: PIE_HOLE_INSET,
+    top: PIE_HOLE_INSET,
+    bottom: PIE_HOLE_INSET,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pieCenterLabel: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  pieCenterCaption: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  pieChip: {
+    marginTop: 9,
+    maxWidth: '100%',
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  pieChipText: { fontSize: 11, fontWeight: '700' },
 
   // — top categories progress rows —
   catRow: { marginTop: 13 },

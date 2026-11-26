@@ -56,6 +56,17 @@ export function spendingTrend(transactions: Transaction[], endMonthKey: string, 
   return monthlyIncomeExpense(transactions, endMonthKey, monthsBack).map((m) => ({ month: m.month, total: m.expense }));
 }
 
+/**
+ * Percent change of a month's total spending vs the previous month.
+ * Null when the previous month has no spending to compare against.
+ */
+export function spendingChangePercent(transactions: Transaction[], monthKey: string): number | null {
+  const [previous, current] = monthlyIncomeExpense(transactions, monthKey, 2);
+  if (previous.expense <= 0) return null;
+  const delta = current.expense - previous.expense;
+  return (delta / previous.expense) * 100;
+}
+
 /** Biggest expense transactions of a month. */
 export function biggestTransactions(transactions: Transaction[], monthKey: string, limit = 5): Transaction[] {
   return transactions

@@ -1,4 +1,4 @@
-import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingTrend } from '../reports';
+import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangePercent, spendingTrend } from '../reports';
 import { Category, Transaction } from '../types';
 
 const categories: Category[] = [
@@ -44,6 +44,28 @@ describe('monthlyIncomeExpense / spendingTrend', () => {
     expect(months[10]).toEqual({ month: '2026-10', income: 0, expense: 2000 });
     const trend = spendingTrend(txs, '2026-11', 12);
     expect(trend[11]).toEqual({ month: '2026-11', total: 4000 });
+  });
+});
+
+describe('spendingChangePercent', () => {
+  it('returns the percent change vs the previous month, negative when spending dropped', () => {
+    const txs = [
+      tx(3000, 'c-food', '2026-09-15'),
+      tx(2000, 'c-food', '2026-10-15'),
+      tx(3000, 'c-food', '2026-11-15'),
+    ];
+    expect(spendingChangePercent(txs, '2026-11')).toBe(50);
+    expect(spendingChangePercent(txs, '2026-10')).toBeCloseTo(-33.333333, 4);
+  });
+
+  it('is null when the previous month has no spending (no baseline)', () => {
+    expect(spendingChangePercent([tx(3000, 'c-food', '2026-11-15')], '2026-11')).toBeNull();
+    expect(spendingChangePercent([], '2026-11')).toBeNull();
+  });
+
+  it('is -100 when the selected month has no spending but the previous one did', () => {
+    const txs = [tx(2000, 'c-food', '2026-10-15')];
+    expect(spendingChangePercent(txs, '2026-11')).toBe(-100);
   });
 });
 
