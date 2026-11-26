@@ -333,7 +333,12 @@ export default function RecurringScreen() {
         ) : (
           <>
             {recurringRules.length === 0 ? (
-              <EmptyState icon="repeat-outline" title={t('recurring.emptyTitle')} body={t('recurring.emptyBody')} />
+              <EmptyState
+                icon="repeat-outline"
+                title={t('recurring.emptyTitle')}
+                body={t('recurring.emptyBody')}
+                action={{ label: t('recurring.add'), onPress: () => openForm() }}
+              />
             ) : (
               <>
                 <SectionTitle title={t('recurring.rules')} action={t('recurring.add')} onAction={() => openForm()} />

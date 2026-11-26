@@ -235,7 +235,12 @@ export default function HomeScreen() {
           </Card>
 
           {transactions.length === 0 ? (
-            <EmptyState icon="receipt-outline" title={t('home.emptyTitle')} body={t('home.emptyBody')} />
+            <EmptyState
+              icon="receipt-outline"
+              title={t('home.emptyTitle')}
+              body={t('home.emptyBody')}
+              action={{ label: t('home.addTransaction'), onPress: () => router.push({ pathname: '/transaction', params: {} }) }}
+            />
           ) : (
             <>
               <GroupHeader

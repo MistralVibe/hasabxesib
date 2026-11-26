@@ -63,6 +63,13 @@ export default function BudgetsScreen() {
     setCapInput(currentCap ? minorToInputString(currentCap, useSettingsStore.getState().settings.currency) : '');
   };
 
+  // Empty-state CTA: the editor needs a category, so start with the first
+  // expense category — the chips above let the user pick another.
+  const openAddBudget = () => {
+    const cat = expenseCategories[0];
+    if (cat) openEdit(cat);
+  };
+
   const saveBudget = () => {
     if (!editing) return;
     const minor = toMinor(capInput, currency);
@@ -155,7 +162,12 @@ export default function BudgetsScreen() {
 
         <SectionTitle title={t('budgets.yourBudgets')} />
         {budgets.length === 0 && unbudgeted.length === 0 ? (
-          <EmptyState icon="pie-chart-outline" title={t('budgets.emptyTitle')} body={t('budgets.emptyBody')} />
+          <EmptyState
+            icon="pie-chart-outline"
+            title={t('budgets.emptyTitle')}
+            body={t('budgets.emptyBody')}
+            action={{ label: t('budgets.add'), onPress: openAddBudget }}
+          />
         ) : (
           <FlashList
             data={progress}

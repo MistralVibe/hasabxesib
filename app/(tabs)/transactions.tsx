@@ -117,6 +117,8 @@ export default function TransactionsScreen() {
     setMonthFilter('all');
   }, []);
 
+  const openAdd = () => router.push({ pathname: '/transaction', params: {} });
+
   const chip = (key: string, label: string, active: boolean, onPress: () => void) => (
     <Pressable
       key={key}
@@ -267,6 +269,7 @@ export default function TransactionsScreen() {
               icon={hasFilters ? 'search-outline' : 'receipt-outline'}
               title={hasFilters ? t('transactions.noResultsTitle') : t('transactions.emptyTitle')}
               body={hasFilters ? t('transactions.noResultsBody') : t('transactions.emptyBody')}
+              action={hasFilters ? undefined : { label: t('transactions.add'), onPress: openAdd }}
             />
             {hasFilters ? (
               <Button title={t('common.reset')} variant="secondary" onPress={resetFilters} style={styles.resetAction} />
