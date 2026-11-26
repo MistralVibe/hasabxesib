@@ -7,7 +7,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { tabularNums } from '@/components/ui/tabular';
-import { ICON_HIT_SLOP } from '@/components/ui/press';
+import { ICON_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -335,7 +335,7 @@ export default function ReportsScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('reports.prevMonth')}
           hitSlop={ICON_HIT_SLOP}
-          style={({ pressed }) => [styles.monthButton, { opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.monthButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
         >
           <Ionicons name="chevron-back" size={20} color={c.text} />
         </Pressable>
@@ -347,7 +347,7 @@ export default function ReportsScreen() {
           accessibilityLabel={t('reports.nextMonth')}
           accessibilityState={{ disabled: !canGoNext }}
           hitSlop={ICON_HIT_SLOP}
-          style={({ pressed }) => [styles.monthButton, { opacity: !canGoNext ? 0.3 : pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.monthButton, { opacity: !canGoNext ? 0.3 : pressed ? PRESSED_OPACITY : 1 }]}
         >
           <Ionicons name="chevron-forward" size={20} color={c.text} />
         </Pressable>

@@ -10,8 +10,8 @@ export const CHIP_HIT_SLOP = { top: 10, bottom: 10, left: 3, right: 3 };
 /** Icon-only controls (24-36px glyphs) that sit on their own. */
 export const ICON_HIT_SLOP = { top: 10, bottom: 10, left: 10, right: 10 };
 
-/** Text-only buttons (section action, "See all", skip links). */
-export const TEXT_HIT_SLOP = { top: 12, bottom: 12, left: 8, right: 8 };
+/** Text-only buttons (section action, "See all", skip links) — caption-size text (~16px) needs 14+14 to clear 44pt. */
+export const TEXT_HIT_SLOP = { top: 14, bottom: 14, left: 8, right: 8 };
 
 /** Full-width rows whose own padding does not reach 44pt vertically. */
 export const ROW_HIT_SLOP = { top: 12, bottom: 12 };
