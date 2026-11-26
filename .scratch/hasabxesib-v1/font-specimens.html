@@ -1,0 +1,437 @@
+<!doctype html>
+<!--
+  FONT SPECIMEN — throwaway review page. Not production code. Not part of the app.
+
+  Question: "Which type direction should Dusk A v2 ship with?"
+  4 directions, each applied to the SAME three specimen cards (built from one
+  shared template, so the content is literally identical): Home hero,
+  Transactions, Settings. Scroll to compare like-for-like.
+
+  Web mockup only — fonts load from Google Fonts CDN. The final RN build will
+  use the @expo-google-fonts equivalents (availability verified on npm, see
+  the pros/cons cards). Amounts everywhere use font-variant-numeric:
+  tabular-nums (= RN fontVariant: ['tabular-nums']).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HasabXesib — Font specimens (Dusk A v2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Sora:wght@600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ---------- review-page chrome (NOT part of the design) ---------- */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #060910; color: #E6E9F5;
+    font-family: 'Inter', -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 30px 14px 80px;
+  }
+  .page { width: 100%; max-width: 480px; }
+  h1 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+  .sub { font-size: 13px; color: #8B93B8; margin-top: 6px; line-height: 1.5; }
+  .sub b { color: #C9CFF2; font-weight: 600; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* pros/cons cards */
+  .verdicts { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .vcard {
+    background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 16px; padding: 13px 15px;
+  }
+  .vcard .vh { display: flex; align-items: baseline; gap: 8px; }
+  .vcard .n { font-size: 11px; font-weight: 800; color: #818CF8; letter-spacing: 1px; }
+  .vcard .t { font-size: 14px; font-weight: 700; }
+  .vcard .p { font-size: 11.5px; color: #8B93B8; margin-left: auto; }
+  .vcard .vline { font-size: 12.5px; color: #B9BFDf; line-height: 1.55; margin-top: 7px; }
+  .vcard .vline em { font-style: normal; color: #34D399; font-weight: 700; }
+  .vcard .vline em.neg { color: #FB7185; }
+  .vcard .vline em.mut { color: #8B93B8; font-weight: 600; }
+
+  /* sticky jump nav */
+  .nav {
+    position: sticky; top: 0; z-index: 50; margin: 18px -14px 0; padding: 10px 14px;
+    background: rgba(6,9,16,.88); display: flex; gap: 8px; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a {
+    flex: none; font-size: 12px; font-weight: 600; color: #B9BFDF; text-decoration: none;
+    border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 7px 13px;
+  }
+  .nav a:hover { color: #fff; border-color: #818CF8; }
+
+  /* ---------- direction sections ---------- */
+  .dir { margin-top: 26px; }
+  .dir-head { padding: 0 4px 12px; }
+  .dir-head .row { display: flex; align-items: baseline; gap: 10px; }
+  .dir-head .n { font-size: 12px; font-weight: 800; color: #818CF8; letter-spacing: 1px; }
+  .dir-head h2 { font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
+  .dir-head .p { font-size: 12px; color: #8B93B8; margin-left: auto; }
+  .specimen { display: flex; align-items: baseline; gap: 14px; margin-top: 10px; }
+  .specimen .aa {
+    font-family: var(--display); font-weight: 700; font-size: 34px; letter-spacing: -1px;
+    color: #E6E9F5;
+  }
+  .specimen .digits {
+    font-family: var(--display); font-weight: 700; font-size: 16px; color: #8B93B8;
+    font-variant-numeric: tabular-nums; letter-spacing: .5px;
+  }
+
+  .stage {
+    background: #0A0E17; border: 1px solid rgba(255,255,255,.07); border-radius: 36px;
+    overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  }
+  .cardlabel {
+    display: flex; align-items: center; gap: 10px; padding: 14px 22px 0;
+    font-size: 9.5px; font-weight: 700; letter-spacing: 1.6px; color: rgba(139,147,184,.75);
+  }
+  .cardlabel::before, .cardlabel::after { content: ""; flex: 1; border-top: 1px solid rgba(255,255,255,.05); }
+
+  /* ---------- the four directions ---------- */
+  .dir1 { --display: 'Inter', sans-serif;      --body: 'Inter', sans-serif;      --dw: 800; }
+  .dir2 { --display: 'Space Grotesk', sans-serif; --body: 'Inter', sans-serif;  --dw: 700; }
+  .dir3 { --display: 'Manrope', sans-serif;    --body: 'Inter', sans-serif;      --dw: 800; }
+  .dir4 { --display: 'Sora', sans-serif;       --body: 'Inter', sans-serif;      --dw: 800; }
+
+  /* ---------- Dusk A v2 app tokens (inside every stage) ---------- */
+  .app {
+    --bg: #0A0E17; --surface: #121828; --surface2: #1B2140; --text: #EEF0FF; --text2: #8B93B8;
+    --accent: #818CF8; --accent2: #7C3AED; --income: #34D399; --expense: #FB7185;
+    --hair: rgba(255,255,255,.07); --accentSoft: rgba(129,140,248,.14);
+    background: var(--bg); color: var(--text);
+    font-family: var(--body); font-size: 16px; line-height: 1.45;
+    padding-bottom: 22px;
+  }
+
+  /* ===== card A — Home hero ===== */
+  .sky {
+    position: relative; overflow: hidden; padding: 18px 22px 26px;
+    background: linear-gradient(165deg, #181343 0%, #2B2770 48%, #4A2B8F 100%);
+    border-radius: 0 0 36px 36px; color: #F1F0FF;
+  }
+  .aurora { position: absolute; border-radius: 999px; pointer-events: none; }
+  .a1 { width: 320px; height: 320px; top: -150px; right: -90px;
+    background: radial-gradient(circle, rgba(129,140,248,.4) 0%, transparent 62%); }
+  .a2 { width: 280px; height: 280px; bottom: -150px; left: -80px;
+    background: radial-gradient(circle, rgba(192,132,252,.32) 0%, transparent 62%); }
+  .rel { position: relative; }
+  .hero-top { display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 600; opacity: .8; }
+  .cur-chip { border: 1px solid currentColor; opacity: .9; border-radius: 999px;
+    padding: 3px 10px; font-size: 11px; font-weight: 700; letter-spacing: .4px; }
+  .hero-cap { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; opacity: .65; margin-top: 20px; }
+  .hero-balance { font-family: var(--display); font-size: 52px; font-weight: var(--dw);
+    letter-spacing: -2px; margin-top: 6px; line-height: 1;
+    font-variant-numeric: tabular-nums; text-shadow: 0 4px 30px rgba(129,140,248,.35); }
+  .hero-balance .cur { font-size: 16px; font-weight: 600; opacity: .6; margin-right: 8px;
+    vertical-align: 22px; letter-spacing: 0; }
+  .delta { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 6px 12px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    background: rgba(52,211,153,.16); color: #34D399;
+    font-variant-numeric: tabular-nums; }
+  .hero-row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 24px; }
+  .hero-cap2 { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; opacity: .65; }
+  .hero-spent { font-family: var(--display); font-size: 22px; font-weight: var(--dw); margin-top: 5px;
+    letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .hero-of { font-size: 13px; opacity: .65; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .ringwrap { position: relative; width: 96px; height: 96px; flex: none;
+    filter: drop-shadow(0 6px 18px rgba(129,140,248,.35)); }
+  .ringlabel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; font-size: 9.5px; opacity: .7; font-weight: 600; }
+  .ringlabel b { font-family: var(--display); font-size: 19px; opacity: 1; font-weight: var(--dw); }
+  .brow-hero { margin: 18px 18px 0; border-radius: 24px; padding: 16px 18px;
+    background: var(--surface); border: 1px solid var(--hair);
+    box-shadow: 0 14px 34px rgba(0,0,0,.28); display: flex; align-items: center;
+    justify-content: space-between; }
+  .brow-hero .cap { font-size: 12px; color: var(--text2); font-weight: 600; }
+  .brow-hero .big { font-family: var(--display); font-size: 22px; font-weight: var(--dw); margin-top: 3px;
+    letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .brow-hero .big em { font-style: normal; color: var(--accent); }
+  .btrack { height: 8px; border-radius: 999px; background: var(--hair); overflow: hidden; margin-top: 12px; }
+  .btrack i { display: block; height: 100%; width: 36%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .bmeta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2);
+    margin-top: 7px; font-variant-numeric: tabular-nums; }
+
+  /* ===== card B — Transactions ===== */
+  .band { position: relative; overflow: hidden; margin: 18px 18px 0; padding: 16px 20px 20px;
+    background: linear-gradient(165deg, #181343 0%, #2B2770 48%, #4A2B8F 100%);
+    border-radius: 28px; color: #F1F0FF;
+    display: flex; align-items: center; justify-content: space-between; }
+  .band h2 { font-family: var(--display); font-size: 26px; font-weight: var(--dw); letter-spacing: -1px; }
+  .band .mchip { border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 5px 12px;
+    font-size: 12px; font-weight: 700; background: rgba(255,255,255,.08); }
+  .search { margin: 14px 18px 0; display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--hair); border-radius: 999px;
+    padding: 12px 16px; color: var(--text2); font-size: 14px; }
+  .search svg { flex: none; }
+  .datehead { margin: 18px 18px 0; font-size: 12px; font-weight: 700; letter-spacing: 1.1px;
+    text-transform: uppercase; color: var(--text2); }
+  .txlist { margin: 8px 18px 0; background: var(--surface); border-radius: 22px;
+    border: 1px solid var(--hair); overflow: hidden; }
+  .tx { display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    border-bottom: 1px solid var(--hair); }
+  .tx:last-child { border-bottom: none; }
+  .cat-dot { width: 36px; height: 36px; border-radius: 999px; flex: none;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+  .grow { flex: 1; min-width: 0; }
+  .tx .tt { font-size: 15px; font-weight: 600; }
+  .tx .ts { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .amt { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ===== card C — Settings ===== */
+  section { margin: 18px 18px 0; }
+  .sect { font-size: 12px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase;
+    color: var(--text2); margin-bottom: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--hair); border-radius: 24px;
+    padding: 14px 18px; box-shadow: 0 14px 34px rgba(0,0,0,.28); }
+  .cap { font-size: 13px; color: var(--text2); font-weight: 600; }
+  .seg { display: flex; margin-top: 8px; background: var(--surface2); border: 1px solid var(--hair);
+    border-radius: 999px; padding: 4px; }
+  .seg div { flex: 1; text-align: center; font-size: 14px; font-weight: 600; color: var(--text2);
+    padding: 9px 0; border-radius: 999px; }
+  .seg .on { background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; font-weight: 700; }
+  .currline { font-size: 13px; color: var(--text2); margin-top: 14px; }
+  .currline b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .srow { display: flex; align-items: center; gap: 14px; padding: 4px 0; }
+  .srow + .srow { border-top: 1px solid var(--hair); margin-top: 12px; padding-top: 12px; }
+  .srow .t { font-size: 16px; font-weight: 600; }
+  .srow .s { font-size: 13px; color: var(--text2); margin-top: 2px; line-height: 1.35; }
+  .sw { flex: none; width: 52px; height: 32px; border-radius: 999px; background: var(--surface2);
+    border: 1px solid var(--hair); position: relative; cursor: pointer; transition: background .18s; }
+  .sw i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 999px;
+    background: var(--text2); transition: transform .18s, background .18s; }
+  .sw.on { background: var(--accent); border-color: transparent; }
+  .sw.on i { transform: translateX(20px); background: #fff; }
+
+  @media (max-width: 480px) {
+    body { padding: 18px 0 60px; }
+    .page { padding: 0 12px; }
+    .nav { margin: 16px 0 0; padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>HasabXesib — font specimens · Dusk A v2</h1>
+  <div class="sub">
+    4 type directions, each applied to the <b>same three cards</b> (Home hero → Transactions →
+    Settings, one shared template — identical content, only the type changes). All amounts use
+    <span class="num">tabular-nums</span>. Web mockup: fonts via Google Fonts CDN; the RN build
+    would use the <b>@expo-google-fonts</b> packages named below (all verified on npm). Scroll, or jump:
+  </div>
+
+  <!-- ============ pros / cons per direction ============ -->
+  <div class="verdicts">
+    <div class="vcard">
+      <div class="vh"><span class="n">01</span><span class="t">Inter everywhere</span><span class="p">neutral baseline</span></div>
+      <div class="vline">
+        <em>+</em> Personality: deliberately invisible — the dusk sky owns the emotion; the safe “Stripe/Linear” look.
+        <em>+</em> Legibility: the reference screen sans; 10px captions stay crisp.
+        <em>+</em> Numbers: full tabular figures, the tightest digit rhythm of the four.
+        <em class="neg">−</em> Every fintech ships it; zero memorable voice.
+        <em class="mut">◦ Expo: @expo-google-fonts/inter ✓</em>
+      </div>
+    </div>
+    <div class="vcard">
+      <div class="vh"><span class="n">02</span><span class="t">Space Grotesk display + Inter body</span><span class="p">technical edge</span></div>
+      <div class="vline">
+        <em>+</em> Personality: technical, web3-tinged; the distinctive ‘a’/‘g’ give the hero a voice — a skill-database pairing for dark fintech.
+        <em>+</em> Numbers: digits are tabular by design — the count-up balance never reflows.
+        <em>+</em> Legibility: display role only (hero, band titles); Inter keeps the 12–16px UI text.
+        <em class="neg">−</em> Max weight 700 → the hero balance renders slightly lighter; quirky letterforms polarize.
+        <em class="mut">◦ Expo: @expo-google-fonts/space-grotesk ✓</em>
+      </div>
+    </div>
+    <div class="vcard">
+      <div class="vh"><span class="n">03</span><span class="t">Manrope display + Inter body</span><span class="p">soft geometric</span></div>
+      <div class="vline">
+        <em>+</em> Personality: warm, rounded geometry — the friendliest, most “consumer neobank”.
+        <em>+</em> Numbers: proportional figures for text, tabular figures available (works via tabular-nums here; verify fontVariant on device in RN).
+        <em>+</em> Legibility: very good; display-only use sidesteps its small-size width.
+        <em class="neg">−</em> Roundness softens the dusk mood; reads more “wellness” than “money”.
+        <em class="mut">◦ Expo: @expo-google-fonts/manrope ✓</em>
+      </div>
+    </div>
+    <div class="vcard">
+      <div class="vh"><span class="n">04</span><span class="t">Sora display + Inter body</span><span class="p">digital fintech</span></div>
+      <div class="vline">
+        <em>+</em> Personality: the most “digital money” — commissioned for a fintech (Soramitsu); crisp screen-native cues.
+        <em>+</em> Numbers: tabular figures supported.
+        <em>+</em> Legibility: designed for screens; airy at small sizes.
+        <em class="neg">−</em> Widest letterforms of the four — the 52px hero balance is at its limit (may want ~46px).
+        <em class="mut">◦ Expo: @expo-google-fonts/sora ✓</em>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <a href="#d1">01 Inter</a>
+    <a href="#d2">02 Space Grotesk</a>
+    <a href="#d3">03 Manrope</a>
+    <a href="#d4">04 Sora</a>
+  </nav>
+
+  <!-- ============ the four stages (cards injected by JS, one shared template) ============ -->
+  <section class="dir dir1" id="d1">
+    <div class="dir-head">
+      <div class="row"><span class="n">01</span><h2>Inter everywhere</h2><span class="p">display + body: Inter</span></div>
+      <div class="specimen"><span class="aa">Aa</span><span class="digits">0123456789 −4.50 +1,250.00</span></div>
+    </div>
+    <div class="stage"><div class="app"></div></div>
+  </section>
+
+  <section class="dir dir2" id="d2">
+    <div class="dir-head">
+      <div class="row"><span class="n">02</span><h2>Space Grotesk + Inter</h2><span class="p">display: Space Grotesk · body: Inter</span></div>
+      <div class="specimen"><span class="aa">Aa</span><span class="digits">0123456789 −4.50 +1,250.00</span></div>
+    </div>
+    <div class="stage"><div class="app"></div></div>
+  </section>
+
+  <section class="dir dir3" id="d3">
+    <div class="dir-head">
+      <div class="row"><span class="n">03</span><h2>Manrope + Inter</h2><span class="p">display: Manrope · body: Inter</span></div>
+      <div class="specimen"><span class="aa">Aa</span><span class="digits">0123456789 −4.50 +1,250.00</span></div>
+    </div>
+    <div class="stage"><div class="app"></div></div>
+  </section>
+
+  <section class="dir dir4" id="d4">
+    <div class="dir-head">
+      <div class="row"><span class="n">04</span><h2>Sora + Inter</h2><span class="p">display: Sora · body: Inter</span></div>
+      <div class="specimen"><span class="aa">Aa</span><span class="digits">0123456789 −4.50 +1,250.00</span></div>
+    </div>
+    <div class="stage"><div class="app"></div></div>
+  </section>
+</div>
+
+<script>
+  /* One shared template = the SAME three specimen cards in every direction.
+     Shared dataset: TMT, Nov 2026, balance 2,955.00 (matches the prototype set). */
+  const chev = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.5"><path d="M9 6l6 6-6 6"/></svg>';
+  const CARDS = `
+    <!-- A · Home hero -->
+    <div class="sky">
+      <div class="aurora a1"></div><div class="aurora a2"></div>
+      <div class="hero-top rel"><span>Good evening · 26 November</span><span class="cur-chip">TMT</span></div>
+      <div class="hero-cap rel">TOTAL BALANCE</div>
+      <div class="hero-balance rel"><span class="cur">TMT</span>2,955.00</div>
+      <div class="delta rel">▲ +2,587.50 this month</div>
+      <div class="hero-row rel">
+        <div>
+          <div class="hero-cap2">SPENT THIS MONTH</div>
+          <div class="hero-spent">TMT 412.50</div>
+          <div class="hero-of">of 1,200.00 budget</div>
+        </div>
+        <div class="ringwrap">
+          <svg width="96" height="96" viewBox="0 0 104 104">
+            <circle cx="52" cy="52" r="44" fill="none" stroke="currentColor" stroke-width="10" opacity=".16"/>
+            <circle cx="52" cy="52" r="44" fill="none" stroke="url(#ringG)" stroke-width="10" stroke-linecap="round"
+                    stroke-dasharray="276.5" stroke-dashoffset="182.5" transform="rotate(-90 52 52)"/>
+            <defs><linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#818CF8"/><stop offset="1" stop-color="#7C3AED"/>
+            </linearGradient></defs>
+          </svg>
+          <div class="ringlabel"><b>34%</b>of budget</div>
+        </div>
+      </div>
+    </div>
+    <div class="brow-hero">
+      <div class="grow">
+        <div class="cap">Budget · Food &amp; dining</div>
+        <div class="big"><em>TMT 640.00</em> left</div>
+        <div class="btrack"><i></i></div>
+        <div class="bmeta"><span>360.00 of 1,000.00</span><span>36% used</span></div>
+      </div>
+    </div>
+    <div class="cardlabel">A · HOME HERO</div>
+
+    <!-- B · Transactions -->
+    <div class="band">
+      <div class="aurora a1"></div>
+      <h2>Transactions</h2>
+      <span class="mchip rel">November ▾</span>
+    </div>
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      Search transactions…
+    </div>
+    <div class="datehead">Today</div>
+    <div class="txlist">
+      <div class="tx">
+        <div class="cat-dot" style="background:#05966922; color:#10B981">＋</div>
+        <div class="grow"><div class="tt">Salary</div><div class="ts">Card · today</div></div>
+        <div class="amt" style="color:var(--income)">+3,000.00</div>
+      </div>
+      <div class="tx">
+        <div class="cat-dot" style="background:#F59E0B22; color:#F59E0B">◍</div>
+        <div class="grow"><div class="tt">Food &amp; dining</div><div class="ts">Cash · today</div></div>
+        <div class="amt" style="color:var(--expense)">−85.00</div>
+      </div>
+    </div>
+    <div class="datehead">25 November</div>
+    <div class="txlist">
+      <div class="tx">
+        <div class="cat-dot" style="background:#8B5CF622; color:#A78BFA">◈</div>
+        <div class="grow"><div class="tt">Subscriptions · Netflix</div><div class="ts">Card · 25 Nov</div></div>
+        <div class="amt" style="color:var(--expense)">−30.00</div>
+      </div>
+      <div class="tx">
+        <div class="cat-dot" style="background:#0EA5E922; color:#38BDF8">↗</div>
+        <div class="grow"><div class="tt">Transport</div><div class="ts">Cash · 25 Nov</div></div>
+        <div class="amt" style="color:var(--expense)">−12.50</div>
+      </div>
+    </div>
+    <div class="cardlabel">B · TRANSACTIONS</div>
+
+    <!-- C · Settings -->
+    <section>
+      <div class="sect">Appearance</div>
+      <div class="card">
+        <div class="cap">Theme</div>
+        <div class="seg"><div>System</div><div>Light</div><div class="on">Dark</div></div>
+        <div class="currline">Currency display: <b>TMT (0.00)</b></div>
+      </div>
+    </section>
+    <section>
+      <div class="sect">Security</div>
+      <div class="card">
+        <div class="srow">
+          <div class="grow"><div class="t">App lock</div><div class="s">Require Face ID, fingerprint or PIN to open the app.</div></div>
+          <div class="sw on"><i></i></div>
+        </div>
+        <div class="srow">
+          <div class="grow"><div class="t">Daily reminder</div><div class="s">Take a minute to record daily expenses.</div></div>
+          <div class="sw"><i></i></div>
+        </div>
+      </div>
+    </section>
+    <section style="margin-bottom:4px">
+      <div class="sect">Manage</div>
+      <div class="card" style="padding:6px 18px">
+        <div class="srow" style="padding:13px 0">
+          <div class="grow"><div class="t">Accounts &amp; transfers</div></div>${chev}
+        </div>
+        <div class="srow" style="padding:13px 0">
+          <div class="grow"><div class="t">Recurring payments</div></div>${chev}
+        </div>
+      </div>
+    </section>
+    <div class="cardlabel">C · SETTINGS</div>
+  `;
+  document.querySelectorAll('.stage .app').forEach((el, i) => {
+    el.innerHTML = CARDS.replaceAll('ringG', 'ringG' + i);
+  });
+  /* switches toggle, just for feel */
+  document.addEventListener('click', (e) => {
+    const sw = e.target.closest('.sw');
+    if (sw) sw.classList.toggle('on');
+  });
+</script>
+</body>
+</html>
