@@ -73,8 +73,8 @@ function CardTitle({ title, color }: { title: string; color: string }) {
  * Spending pie drawn as solid contiguous arcs (the rotated-halves technique,
  * per ADR-0005: no chart/svg libs). Arc geometry comes from the tested
  * `pieArcs` helper. A base disc in the first slice's colour backs the seams,
- * and a surface-coloured hole (hairline border so it stays defined against
- * light slice colours) carries the centre total, caption and comparison chip.
+ * and a surface-coloured hole carries the centre total, caption and
+ * comparison chip.
  */
 function Donut({
   slices,
@@ -123,13 +123,7 @@ function Donut({
           />
         </View>
       ))}
-      <View
-        style={[
-          styles.pieHole,
-          { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-        ]}
-        pointerEvents="none"
-      >
+      <View style={[styles.pieHole, { backgroundColor: theme.colors.surface }]} pointerEvents="none">
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
@@ -853,8 +847,6 @@ const styles = StyleSheet.create({
     bottom: PIE_HOLE_INSET,
     borderRadius: 9999,
     borderCurve: 'continuous',
-    // Hairline keeps the hole defined against light slice colours in both themes.
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
