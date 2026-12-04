@@ -1,6 +1,6 @@
 # HasabXesib v1 — session handoff (READ THIS FIRST in a new session)
 
-Repo root: /Users/serdaratamuradov/shaxsi/projects/vibe/hasabxesib — everything is at the repo root (the `.agents/skills/` folder is Matt Pocock's skill pack prepared FOR this project, not the project). Branch `main`, never push. Latest commit: `d78f89f` (UI/UX overhaul). Review fixed point: `2c223f7`.
+Repo root: /Users/serdaratamuradov/shaxsi/projects/vibe/hasabxesib — everything is at the repo root (the `.agents/skills/` folder is Matt Pocock's skill pack prepared FOR this project, not the project). Branch `main`, never push. Parity audit taken at `54b3c98` (see the "Parity audit" section below). Review fixed point: `2c223f7`.
 
 ## What HasabXesib is
 Cross-platform (iOS+Android, Expo Go-compatible) personal budget tracker. Local-first SQLite, en+ru, TMT/USD/… any ISO currency. Tabs: Home/Transactions/Budgets/Reports/Settings + FAB. Accounts+transfers, transactions (predefined+custom categories, custom never translated), monthly per-category budgets w/ 80%/100% local notifications, recurring rules w/ auto-post + skip queue, reports (donut/bars/trend), search+filters, theme (system/light/dark), app lock, daily reminder, CSV/JSON export+import, onboarding (currency picker + quick budgets).
@@ -62,11 +62,26 @@ Overseer fix batch from user feedback + p5 review (a76a740): iOS-style inset `To
 
 Hygiene note: t34's transactions.count/countOne keys were added in t41's commit (cross-ticket i18n ownership violation — keys exist in both dicts, works, but t34 is broken in isolation). Tech debt candidates (judgement smells, deferred): shared SkyBand component + onSky palette (duplicated across 4 screens, onSkyMuted diverges 0.72 vs 0.66); monthLabel helpers triplicated (→ src/domain/dates.ts); FieldError machinery duplicated in the 3 forms; Home BudgetRing still uses the tick technique.
 
-FONT DIRECTION (user request): mockup page `.scratch/hasabxesib-v1/font-specimens.html` (9431486) — 4 type directions × Home/Transactions/Settings specimen cards; served at http://127.0.0.1:4317/font-specimens.html; **USER PICK PENDING** — implementation will add @expo-google-fonts deps (AGENTS install ritual + expo export smoke test required; expo-font is Expo Go-safe, JS-only).
+FONT DIRECTION — VERDICT PICKED: direction 02, Space Grotesk for display roles + Inter for body/UI text (243c94a). All full-screen prototypes were re-set in it at e5b7c81; the decision is written in `uiux-plan.md` ("Type direction — VERDICT"). **THE APP IS NOT UPDATED YET**: it sets no font family anywhere. Implementation adds `@expo-google-fonts/space-grotesk` + `@expo-google-fonts/inter` (AGENTS install ritual + expo export smoke test required; expo-font is Expo Go-safe, JS-only) plus a display/body type-token split. Mockup page kept at `.scratch/hasabxesib-v1/font-specimens.html`.
 
 Device evidence (RZCY91BGC2P, LAN URL, 0 logcat errors in every shot): /tmp/shots/p5-01b-home.png, p5-02-transactions.png, p5-03/07-budgets*.png (band + straddle verified), p5-04/05/08-reports*.png (solid pie verified), p5-06-settings.png, sweep-01..08 (phase 4). REMAINING device items: t32 onboarding walkthrough needs pm clear (SYNTHETIC test data only — export JSON first as good practice; ask user before wiping); t29 keyboard-open proof (Note/Save reachable with keyboard up) not explicitly re-verified after the t38 restyle.
 
 Gates at HEAD (post 0a860dc): tsc clean, eslint 0 problems, jest green (75 tests), CI=1 expo export --platform android exit 0 (web export not re-run this phase).
+
+## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: `/to-tickets`
+
+After Phase 5 the prototypes moved on (type direction 02, e5b7c81) and the Reports pie was reworked in the app (2e744d3, 55f9490, 54b3c98). A fresh audit compared every screen with its latest prototype on layout, type and spacing: `.scratch/hasabxesib-v1/parity-audit.md` (index, totals, cross-screen themes, decisions) plus one row-by-row report per screen in `.scratch/hasabxesib-v1/parity/*.md`. Totals: 422 elements checked, 247 match, 175 differ (21 high, 77 medium, 77 low visibility).
+
+Main findings:
+1. Fonts are absent everywhere (24 rows). Needs the two @expo-google-fonts packages and a display/body type-token split.
+2. Transaction, recurring and accounts open as full-height modals that swap the list out for the form; the prototypes show a bottom sheet with the form stacked below the list.
+3. Shared controls differ from the prototypes: SegmentedControl, DateField, Toggle, the tab dock, the floating action button, the CategoryIcon chip badge.
+4. Screen-level gaps: Budgets (section order, summary-card overlap), Reports (ring geometry, trend card), Onboarding (currency grouping), Home (currency prefix, spent column), Transactions (extra Filters row), Settings (data-button icons).
+5. Spacing and radius values are mostly untokenized (only `spacing.md` is used; 18 is a literal in 40+ places).
+
+Colors were out of scope, but four dark-theme tokens, the floating button fill and the dock shadow differ from the prototypes.
+
+FOUR DECISIONS AWAIT THE USER (listed in parity-audit.md): display weight 700 or 800; bottom sheet or full-height modal; keep or remove app-only elements; colors in this wave or separately. After the decisions: run `/to-tickets` on `parity-audit.md`, then `/implement` per ticket in a fresh session, with device screenshots as proof. The audit changed no app code, and the gates were not re-run.
 
 ## Phase 4 progress (OVERSEER session dusk-overseer-glm53 drove tickets 21-33; main session spawned the deepseek children on its behalf — overseer is depth-limited and cannot start_session)
 

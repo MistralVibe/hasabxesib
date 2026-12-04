@@ -1,0 +1,30 @@
+## Budgets (tab)
+**Verdict:** The screen is close to the prototype at the element level: the dusk band (title, month chip, subline), the summary card (caption, big figure with "of" qualifier, percent badge, 9px bar, meta row with currency), the grouped budget rows (dot, name, status, 7px bar, meta, hint), the category chips and the five-item dock all carry matching insets (18), paddings, radii (24 / pill), type sizes, weights, letter-spacing and tabular numerals on every money figure. The biggest gaps are structural: the two content sections are swapped (the app puts the "New budget" chips before the budget list), the summary card overlaps the band by 32 instead of sitting 18px below it, and the app adds elements the prototype never shows (a cap-input editor card with Cancel/Save/Delete, and an "All" list for unbudgeted spending). The three display roles the prototype routes to Space Grotesk (title, big figure, percent badge) and the Inter body role all render in the system font, and the band is tighter at its bottom corners (28 vs 36) and bleeds under the status bar.
+
+**Checked:** 41 elements; 20 match; 21 differ.
+
+| # | Element | Prototype | App | Axis | Visibility | Fix direction |
+|---|---|---|---|---|---|---|
+| 1 | Order of the two content sections | "Budgets" list + hint, then "New budget" chips @ prototype-budgets.html:229-277 | "New budget" chips, then "Your budgets" list + hint @ app/(tabs)/budgets.tsx:229-266 | layout | high | List first, chips last |
+| 2 | Summary card position against the sky band | In flow, 18px below the band (margin-top 18; band padding-bottom 24) @ prototype-budgets.html:79, :56 | Overlaps the band by 32 (marginTop -32; band padding-bottom 46) @ app/(tabs)/budgets.tsx:492, :464 | layout | high | Card 18px below band; no overlap |
+| 3 | Budget editor card (cap input, Cancel/Save/Delete) | Not present; the edit state is the selected chip only @ prototype-budgets.html:200, :273 | Card radius 24, padding 16, gap 8, margin-top 24; input radius 14 @ app/(tabs)/budgets.tsx:567, :426; src/components/ui/Card.tsx:27 | layout | high | Confirm intended; prototype shows none |
+| 4 | Screen title "Budgets" — font family | Space Grotesk (display role) @ prototype-budgets.html:184-185 | System font; fontFamily not set @ app/(tabs)/budgets.tsx:478 | type | medium | Apply Space Grotesk to display roles |
+| 5 | Summary big figure and "of 2,250.00" — font family | Space Grotesk (display role) @ prototype-budgets.html:187-192 | System font; fontFamily not set @ app/(tabs)/budgets.tsx:503-504 | type | medium | Apply Space Grotesk to display roles |
+| 6 | Percent badge "30%" — font family | Space Grotesk (display role) @ prototype-budgets.html:193-195 | System font; fontFamily not set @ app/(tabs)/budgets.tsx:511 | type | medium | Apply Space Grotesk to display roles |
+| 7 | Body/UI text (subline, caption, meta rows, section titles, row name/status/meta, chip text, hint) — font family | Inter @ prototype-budgets.html:179-181 | System font; fontFamily not set (e.g. skyCount) @ app/(tabs)/budgets.tsx:488 | type | medium | Load Inter for body/UI text |
+| 8 | "All" list of unbudgeted categories with spending | Not present; unbudgeted categories appear only as chips @ prototype-budgets.html:271-276 | Section header + grouped rows (spent amount, "No budget") when unbudgeted spending > 0 @ app/(tabs)/budgets.tsx:370-411 | layout | medium | Confirm intended; prototype shows none |
+| 9 | Sky band bottom padding | 24 @ prototype-budgets.html:56 | 46 with budgets (24 without) @ app/(tabs)/budgets.tsx:464, :471 | spacing | medium | Set 24 |
+| 10 | Sky band bottom corner radius | 36 @ prototype-budgets.html:58 | 28 @ app/(tabs)/budgets.tsx:28, :465-466 | spacing | medium | Set 36 |
+| 11 | Status-bar strip surface | Page background; the band starts below the 44px strip @ prototype-budgets.html:203, :55-58 | Sky gradient first stop fills the top safe area @ app/(tabs)/budgets.tsx:143; src/components/ui/Screen.tsx:23 | layout | medium | Keep page background above the band |
+| 12 | Dock corner radius | 26 @ prototype-budgets.html:136 | 22 (theme.radii.lg) @ app/(tabs)/_layout.tsx:38; src/theme/tokens.ts:116 | spacing | low | Set 26 |
+| 13 | Dock item corner radius (active pill) | 18 @ prototype-budgets.html:142 | 14 (theme.radii.md) @ app/(tabs)/_layout.tsx:57; src/theme/tokens.ts:116 | spacing | low | Set 18 |
+| 14 | Dock inactive label weight | 400 (not set) @ prototype-budgets.html:141 | 600 @ app/(tabs)/_layout.tsx:66 | type | low | Use 400 when inactive |
+| 15 | Border width: summary card, budget group, row dividers, dock | 1px @ prototype-budgets.html:80, :105, :108, :137 | StyleSheet.hairlineWidth @ app/(tabs)/budgets.tsx:496, :550, :301; app/(tabs)/_layout.tsx:100 | spacing | low | Use 1dp borders |
+| 16 | Row status label wrapping | white-space: nowrap @ prototype-budgets.html:113 | Not set; no numberOfLines on the status Text @ app/(tabs)/budgets.tsx:314-327 | layout | low | Add numberOfLines={1} |
+| 17 | Title line-height | Not set (normal) @ prototype-budgets.html:72 | 32 @ app/(tabs)/budgets.tsx:478 | type | low | Drop lineHeight 32 |
+Plus 4 smaller differences: head-row gap 12 vs none (app/(tabs)/budgets.tsx:477 vs prototype-budgets.html:71); sum-row and sum-meta gap 10 vs none (budgets.tsx:502, :514 vs :85, :96); dock outer margin 14 on all sides vs padding-top 6 and bottom = safe-area inset (app/(tabs)/_layout.tsx:33, :96 vs :136); tabular numerals also set on the month label (budgets.tsx:264), no visible effect.
+
+**Outside the three axes**
+- Dock shadow in dark theme uses the light value (0 6px 18px rgba(15,23,42,.10) @ src/theme/tokens.ts:137) vs 0 12px 32px rgba(0,0,0,.4) @ prototype-budgets.html:138 — the dock reads flat.
+- Aurora washes are two radial circles (300/240px, top-right and bottom-left @ prototype-budgets.html:65-68) vs two rotated linear gradients (240/200px tall, -12°/9° @ app/(tabs)/budgets.tsx:474-476).
+- List section title reads "Your budgets" (app/(tabs)/budgets.tsx:263, src/i18n/en.ts:116) vs "Budgets" @ prototype-budgets.html:230.

@@ -1,0 +1,26 @@
+## Onboarding (steps 1 and 2)
+**Verdict:** The app is structurally very close to the prototype: both steps share the same surface order, the same sky band, search field, list cards, header band, progress pills, budget rows, and button pair, and nearly every numeric size (heights, radii, padding, font sizes, letter-spacing) matches value for value. The biggest gap is on step 1, where the prototype splits the currency list into two labelled groups ("Popular" and "All currencies") while the app renders one flat list with no section heads, and the search field has lost its magnifier icon. On typography, the app uses the system font everywhere, so the three display roles the prototype routes to Space Grotesk (welcome headline, step 2 title, cap amounts) and the body role it routes to Inter are all unstyled, and both headings are weight 800 where the prototype's type direction overrides them to 700. Remaining differences are small: footer bottom padding, the gap between search and list, a 2px smaller category badge, hairline-versus-1px borders, and the decorative aurora geometry.
+
+**Checked:** 36 elements; 22 match; 14 differ.
+
+| # | Element | Prototype | App | Axis | Visibility | Fix direction |
+|---|---|---|---|---|---|---|
+| 1 | Currency list grouping and section heads (step 1) | Two cards with heads "Popular" and "All currencies", each `margin: 20px 2px 10px`, 13px/700 @ prototype-onboarding.html:204, :220, :80, :81 | One flat FlashList in a single card; no section heads @ app/onboarding.tsx:145-146 | layout | high | Split into Popular / All currencies with heads |
+| 2 | Welcome headline font family (step 1) | Space Grotesk @ prototype-onboarding.html:173 (role `.sky h2` :170) | fontFamily not set (system) @ app/onboarding.tsx:289 | type | high | Apply Space Grotesk to skyTitle |
+| 3 | Step 2 title font family | Space Grotesk @ prototype-onboarding.html:173 (role `.band h2` :171) | fontFamily not set (system) @ app/onboarding.tsx:358 | type | high | Apply Space Grotesk to bandTitle |
+| 4 | Search magnifier icon (step 1) | 17×17 svg before input, `gap: 10px` @ prototype-onboarding.html:200, :71 | Not present; bare TextInput @ app/onboarding.tsx:135-141 | layout | medium | Add leading search icon with 10 gap |
+| 5 | Footer bottom padding (both steps) | `padding: 12px 18px 26px` → 26 bottom @ prototype-onboarding.html:94 | `paddingBottom: 12` plus device `insets.bottom` on parent @ app/onboarding.tsx:334, :335, :104 | spacing | medium | Use fixed 26 bottom, not inset |
+| 6 | Gap from search field to first currency row (step 1) | 20 + head (~16) + 10 ≈ 46px @ prototype-onboarding.html:70, :80 | `marginTop: 14` @ app/onboarding.tsx:302 | spacing | medium | Restore 20 / 10 spacing around heads |
+| 7 | Body and UI text font family (kicker, sky body, search input, currency code and name, CTA and ghost labels, band caption, step label, budget name, note) | Inter @ prototype-onboarding.html:167 | fontFamily not set (system) @ app/onboarding.tsx:288-387 (no fontFamily anywhere) | type | medium | Apply Inter to all body/UI roles |
+| 8 | Cap amount font family (step 2) | Space Grotesk @ prototype-onboarding.html:173 (role `.cap-input` :172) | fontFamily not set (system) @ app/onboarding.tsx:375 | type | medium | Apply Space Grotesk to capInput |
+| 9 | Welcome headline weight | 700 (type-direction override of 800) @ prototype-onboarding.html:174 | `fontWeight: '800'` @ app/onboarding.tsx:289 | type | medium | Drop skyTitle weight to 700 |
+| 10 | Step 2 title weight | 700 (type-direction override of 800) @ prototype-onboarding.html:174 | `fontWeight: '800'` @ app/onboarding.tsx:358 | type | medium | Drop bandTitle weight to 700 |
+| 11 | Category badge and glyph size (step 2) | `.cat-dot` 38×38; svg 19×19 @ prototype-onboarding.html:129, :263 | Badge 36×36 @ src/components/ui/CategoryIcon.tsx:16; icon default size 20 @ CategoryIcon.tsx:6 | layout | low | Badge 38, icon 19 |
+| 12 | Border width on search field, list cards, row separators, band bottom, cap input | `1px` @ prototype-onboarding.html:71, :82, :83, :115, :125, :126, :132 | `StyleSheet.hairlineWidth` @ app/onboarding.tsx:294, :302, :330, :352, :375 | spacing | low | Use 1 instead of hairlineWidth |
+| 13 | Cap amount letter-spacing | `.2px` @ prototype-onboarding.html:132 | letterSpacing not set @ app/onboarding.tsx:375 | type | low | Add 0.2 letterSpacing to capInput |
+| 14 | Aurora glow geometry (step 1 sky) | Two circles: a1 320×320 top −150 right −90; a2 280×280 bottom −160 left −80 @ prototype-onboarding.html:60, :62 | Two full-width strips: left −70 right −70, h300 top −70 rot −12°; h250 bottom −60 rot 9° @ app/onboarding.tsx:285-287 | layout | low | Corner-anchored blobs instead of strips |
+
+**Outside the three axes**
+- Step 1 kicker reads "HASABXESIB" in the prototype (prototype-onboarding.html:193) but "STEP 1 OF 2" in the app (app/onboarding.tsx:127).
+- Step 2 secondary button reads "Skip" in the prototype (prototype-onboarding.html:297) but "Back" in the app, and it returns to step 1 (app/onboarding.tsx:248-256).
+- Prototype shows TMT pre-selected and cap amounts pre-filled (1,000.00 / 150.00 / 100.00); the app defaults to USD with empty caps showing a 0.00 placeholder (app/onboarding.tsx:60, :224-227).
