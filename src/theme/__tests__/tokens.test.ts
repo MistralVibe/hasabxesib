@@ -114,6 +114,11 @@ describe('type roles: display (Space Grotesk)', () => {
     expect(display.ringLabel).toMatchObject({ fontSize: 20 });
   });
 
+  it('sizes the Accounts total-balance unit prefix 13 with 0.4 tracking (a letter unit: no tabular figures)', () => {
+    expect(display.balanceUnit).toMatchObject({ fontSize: 13, fontWeight: '700', letterSpacing: 0.4 });
+    expect(display.balanceUnit.fontVariant).toBeUndefined();
+  });
+
   it('keeps tabular numerals on every money figure', () => {
     const money = [
       'hero',
@@ -190,10 +195,14 @@ describe('type roles: body (Inter)', () => {
     expect(body.rowMeta).toMatchObject({ fontSize: 12.5, fontWeight: '600', fontVariant: ['tabular-nums'] });
   });
 
-
   it('sizes the amount currency caption (Recurring: 11 / 700 / 1.2)', () => {
     expect(body.amountCurrency).toMatchObject({ fontSize: 11, fontWeight: '700', letterSpacing: 1.2 });
   });
+
+  it('sizes the amount currency caption (Accounts: 12 / 700 / 1, one step above Recurring\'s 11)', () => {
+    expect(body.amountCurrencyLg).toMatchObject({ fontSize: 12, fontWeight: '700', letterSpacing: 1 });
+  });
+
   it('keeps tabular numerals on the generic tokens that carry figures (counts, helpers, bar meta)', () => {
     for (const role of ['label', 'small', 'captionBudget'] as const) {
       expect([role, body[role].fontVariant]).toEqual([role, ['tabular-nums']]);

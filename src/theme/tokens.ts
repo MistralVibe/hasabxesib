@@ -195,6 +195,8 @@ const displayTokens = {
   amountInputSm: display(44, { letterSpacing: -1.5, lineHeight: 44, fontVariant: TABULAR }),
   /** Accounts total balance. */
   balance: display(36, { letterSpacing: -1.5, fontVariant: TABULAR }),
+  /** Accounts: the "TMT" unit in front of the total balance figure (the prototype's span keeps the figure's family and weight). */
+  balanceUnit: display(13, { letterSpacing: 0.4 }),
   /** Sky-band screen titles and the Recurring header; 32 is the Transactions prototype's 1.05 (the other band prototypes leave the natural leading). */
   screenTitle: display(30, { letterSpacing: -1, lineHeight: 32 }),
   /** Onboarding welcome headline (1.15 leading). */
@@ -291,6 +293,8 @@ const bodyTokens = {
   currencyChip: body('700', 11, { letterSpacing: 0.4 }),
   /** Currency code under the Recurring centered amount (`.amount .cur`). */
   amountCurrency: body('700', 11, { letterSpacing: 1.2 }),
+  /** Currency code under the Accounts centered amount (`.amount .cur`); Recurring's `amountCurrency` is one step smaller. */
+  amountCurrencyLg: body('700', 12, { letterSpacing: 1 }),
   /** Home "+X this month". */
   deltaChip: body('700', 12.5, { fontVariant: TABULAR }),
   /** Reports legend percent. */
