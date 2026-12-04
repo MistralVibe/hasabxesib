@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { BudgetRing } from '@/components/ui/BudgetRing';
-import { tabularNums } from '@/components/ui/tabular';
 import { PRESSED_OPACITY, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TranslationPath, useI18n } from '@/i18n';
@@ -24,10 +23,14 @@ import { upcomingOccurrences } from '@/domain/recurring';
 import { parseISODate, monthKeyOf, startOfDayISO, timeOfDayBucket, TimeOfDay } from '@/domain/dates';
 import { Transaction } from '@/domain/types';
 
-const HERO_RADIUS = 36;
 const RING_SIZE = 104;
 const RING_THICKNESS = 10;
+/** The stroke sits 3 inside its box: 98 wide in 104 (prototype r 44, stroke 10). */
+const RING_INSET = 3;
+/** Category badge diameter (prototype `.cat-dot`). */
+const CATEGORY_BADGE = 38;
 const COUNT_UP_MS = 900;
+const FAB_SIZE = 58;
 /**
  * Space between the floating button's bottom edge and the dock card (prototype:
  * bottom 104 − 14 dock margin − 69 dock). The dock sits in flow under the screen
@@ -35,6 +38,14 @@ const COUNT_UP_MS = 900;
  * is this clearance less that margin.
  */
 const FAB_DOCK_CLEARANCE = 21;
+/**
+ * The currency code before the balance is raised so its baseline sits 22 above
+ * the figure's (prototype `vertical-align: 22px`). Side by side in a row that is
+ * a top margin: the figure's baseline is about 44 below its line top (Space
+ * Grotesk 52 on a 52 line) and Inter 16's about 15.5 below its own, so
+ * 44 − 22 − 15.5. Check on the phone pass; Android's font padding may shift it.
+ */
+const HERO_CURRENCY_RAISE = 6.5;
 
 const GREETING_KEYS: Record<TimeOfDay, TranslationPath> = {
   night: 'home.greetingNight',
@@ -58,9 +69,10 @@ function dateLabel(iso: string, locale: string, style: 'long' | 'short'): string
 
 /** Group header for the Home lists — quieter than a page title. */
 function GroupHeader({ title, action, onAction, color, accent }: { title: string; action: string; onAction: () => void; color: string; accent: string }) {
+  const { theme } = useTheme();
   return (
     <View style={styles.groupHeader}>
-      <Text style={[styles.groupTitle, { color }]}>{title}</Text>
+      <Text style={[theme.type.body.sectionTitle, { color }]}>{title}</Text>
       <Pressable
         onPress={onAction}
         hitSlop={TEXT_HIT_SLOP}
@@ -68,7 +80,7 @@ function GroupHeader({ title, action, onAction, color, accent }: { title: string
         accessibilityLabel={action}
         style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
       >
-        <Text style={[styles.groupAction, { color: accent }]}>{action}</Text>
+        <Text style={[theme.type.body.label, { color: accent }]}>{action}</Text>
       </Pressable>
     </View>
   );
@@ -118,6 +130,7 @@ export default function HomeScreen() {
   const animatedBalance = useCountUp(balance, COUNT_UP_MS);
 
   const c = theme.colors;
+  const { spacing, radii } = theme;
   const isDark = theme.scheme === 'dark';
   // Sky colors are fixed by the gradient, so the hero owns its own palette.
   const onSky = isDark ? '#F1F0FF' : '#171935';
@@ -134,14 +147,25 @@ export default function HomeScreen() {
   const deltaBackground = net > 0 ? `${c.income}2E` : net < 0 ? `${c.expense}2E` : 'transparent';
   const deltaIcon = net > 0 ? 'caret-up' : net < 0 ? 'caret-down' : 'remove';
 
+  // The button floats over the scroll area's bottom-right corner (7 above the
+  // screen's bottom edge, 58 tall). The prototype leaves 24 under its last
+  // section; 24 alone would put the last row's amount under the button, so the
+  // content clears the button's extent as well.
+  const fabBottom = FAB_DOCK_CLEARANCE - spacing.dock;
+  const scrollBottomPadding = spacing.lg + FAB_SIZE + fabBottom;
+  // List surfaces: the prototype's 22 radius and 1px edge.
+  const listSurface: ViewStyle = { backgroundColor: c.surface, borderColor: c.border, borderRadius: radii.lg, borderCurve: 'continuous', borderWidth: 1 };
+
   return (
-    <Screen scroll={false} style={styles.screen} background={c.skyGradient[0]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+    // The status-bar strip sits on the page background; the sky starts below it
+    // with a square top, as in the prototype.
+    <Screen scroll={false} style={styles.screen} background={c.background}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: scrollBottomPadding }]}>
         <LinearGradient
           colors={theme.colors.skyGradient}
           start={{ x: 0.1, y: 0 }}
           end={{ x: 0.9, y: 1 }}
-          style={styles.sky}
+          style={[styles.sky, { borderBottomLeftRadius: radii.band, borderBottomRightRadius: radii.band }]}
         >
           <LinearGradient
             pointerEvents="none"
@@ -159,40 +183,47 @@ export default function HomeScreen() {
           />
 
           <View style={styles.heroTop}>
-            <Text numberOfLines={1} style={[styles.greeting, { color: onSky }]}>
+            <Text numberOfLines={1} style={[theme.type.body.label, styles.greeting, { color: onSky }]}>
               {t(GREETING_KEYS[greetingBucket])} · {dateLabel(today, locale, 'long')}
             </Text>
-            <View style={[styles.currencyChip, { borderColor: onSkyMuted }]}>
-              <Text style={[styles.currencyChipText, { color: onSky }]}>{currency}</Text>
+            <View style={[styles.currencyChip, { borderColor: onSkyMuted, borderRadius: radii.full, borderCurve: 'continuous' }]}>
+              <Text style={[theme.type.body.currencyChip, { color: onSky }]}>{currency}</Text>
             </View>
           </View>
 
-          <Text style={[styles.heroCaption, { color: onSkyMuted }]}>{t('home.totalBalance').toUpperCase()}</Text>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
+          <Text style={[theme.type.body.captionKicker, styles.heroCaption, { color: onSkyMuted }]}>{t('home.totalBalance').toUpperCase()}</Text>
+          <View
+            accessible
             accessibilityLabel={`${t('home.totalBalance')} ${money(balance)}`}
-            style={[styles.heroBalance, { color: onSky }]}
+            style={styles.balanceRow}
           >
-            {formatAmount(animatedBalance, currency, locale)}
-          </Text>
+            {/* Inter 16 / 600 is the prototype's .cur; the display family has no 600, and rowTitleLg is the Inter role with those values. */}
+            <Text style={[theme.type.body.rowTitleLg, styles.heroCurrency, { color: onSkyMuted, marginRight: spacing.sm }]}>{currency}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[theme.type.display.hero, styles.heroBalance, { color: onSky }]}
+            >
+              {formatAmount(animatedBalance, currency, locale)}
+            </Text>
+          </View>
 
-          <View style={[styles.delta, { backgroundColor: deltaBackground }]}>
+          <View style={[styles.delta, { backgroundColor: deltaBackground, borderRadius: radii.full, borderCurve: 'continuous' }]}>
             <Ionicons name={deltaIcon} size={11} color={deltaColor} />
-            <Text style={[styles.deltaText, { color: deltaColor }]}>
+            <Text style={[theme.type.body.deltaChip, { color: deltaColor }]}>
               {t('home.thisMonth', { amount: signed(net) })}
             </Text>
           </View>
 
           <View style={styles.heroRow}>
             <View style={styles.flex}>
-              <Text numberOfLines={1} style={[styles.heroCaption, { color: onSkyMuted }]}>
+              <Text numberOfLines={1} style={[theme.type.body.captionKicker, { color: onSkyMuted }]}>
                 {t('home.monthSpent').toUpperCase()}
               </Text>
-              <Text numberOfLines={1} style={[styles.heroSpent, { color: onSky }]}>
+              <Text numberOfLines={1} style={[theme.type.display.figureXs, styles.heroSpent, { color: onSky }]}>
                 {money(summary.totalSpent)}
               </Text>
-              <Text numberOfLines={1} style={[styles.heroOf, { color: onSkyMuted }]}>
+              <Text numberOfLines={1} style={[theme.type.body.small, styles.heroOf, { color: onSkyMuted }]}>
                 {summary.totalBudget > 0 ? t('home.ofBudget', { amount: money(summary.totalBudget) }) : t('home.noBudget')}
               </Text>
             </View>
@@ -200,6 +231,7 @@ export default function HomeScreen() {
               ratio={ringRatio}
               size={RING_SIZE}
               thickness={RING_THICKNESS}
+              inset={RING_INSET}
               from={c.accent}
               to={c.accent2}
               trackColor={onSkyTrack}
@@ -211,32 +243,32 @@ export default function HomeScreen() {
           </View>
         </LinearGradient>
 
-        <View style={styles.body}>
-          <Card style={styles.budgetCard}>
-            <Text style={[styles.cardCaption, { color: c.textSecondary }]}>{t('budgets.totalBudget')}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.cardBig, { color: budgetStateColor }]}>
+        <View style={{ paddingHorizontal: spacing.inset }}>
+          <Card style={[styles.budgetCard, { marginTop: spacing.inset, borderWidth: 1, borderRadius: radii.card, borderCurve: 'continuous' }]}>
+            <Text style={[theme.type.body.captionBudget, { color: c.textSecondary }]}>{t('budgets.totalBudget')}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.type.display.figureSm, styles.cardBig, { color: budgetStateColor }]}>
               {summary.totalBudget > 0
                 ? remaining >= 0
                   ? t('budgets.remaining', { amount: money(remaining) })
                   : t('budgets.overBy', { amount: money(-remaining) })
                 : t('home.noBudget')}
             </Text>
-            <View style={[styles.barTrack, { backgroundColor: c.border }]}>
+            <View style={[styles.barTrack, { backgroundColor: c.border, borderRadius: radii.full, borderCurve: 'continuous' }]}>
               <LinearGradient
                 colors={[c.accent, c.accent2]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={[styles.barFill, { width: `${ringRatio * 100}%` }]}
+                style={[styles.barFill, { width: `${ringRatio * 100}%`, borderRadius: radii.full, borderCurve: 'continuous' }]}
               />
             </View>
             <View style={styles.barMeta}>
-              <Text style={[styles.barMetaText, { color: c.textSecondary }]}>
+              <Text style={[theme.type.body.captionBudget, { color: c.textSecondary }]}>
                 {summary.totalBudget > 0
                   ? t('budgets.spentOf', { spent: money(summary.totalSpent), limit: money(summary.totalBudget) })
                   : `${t('budgets.totalSpent')}: ${money(summary.totalSpent)}`}
               </Text>
               {summary.totalBudget > 0 ? (
-                <Text style={[styles.barMetaText, { color: c.textSecondary }]}>{t('budgets.percentUsed', { percent: percentUsed })}</Text>
+                <Text style={[theme.type.body.captionBudget, { color: c.textSecondary }]}>{t('budgets.percentUsed', { percent: percentUsed })}</Text>
               ) : null}
             </View>
           </Card>
@@ -257,7 +289,7 @@ export default function HomeScreen() {
                 color={c.text}
                 accent={c.accent}
               />
-              <View style={[styles.group, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <View style={[styles.group, listSurface]}>
                 {recent.map((item: Transaction, index) => {
                   const cat = categoryById(item.categoryId);
                   const acc = accountById(item.accountId);
@@ -270,20 +302,20 @@ export default function HomeScreen() {
                       accessibilityLabel={cat?.nameKey ? categoryLabel(cat) : cat?.name ?? ''}
                       style={({ pressed }) => [
                         styles.row,
-                        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+                        !isLast && { borderBottomWidth: 1, borderBottomColor: c.border },
                         pressed && styles.rowPressed,
                       ]}
                     >
-                      {cat ? <CategoryIcon icon={cat.icon} color={cat.color} /> : null}
+                      {cat ? <CategoryIcon icon={cat.icon} color={cat.color} badgeSize={CATEGORY_BADGE} /> : null}
                       <View style={styles.flex}>
-                        <Text numberOfLines={1} style={[styles.rowTitle, { color: c.text }]}>
+                        <Text numberOfLines={1} style={[theme.type.body.rowTitle, { color: c.text }]}>
                           {cat?.nameKey ? categoryLabel(cat) : cat?.name ?? ''}
                         </Text>
-                        <Text numberOfLines={1} style={[styles.rowSub, { color: c.textSecondary }]}>
+                        <Text numberOfLines={1} style={[theme.type.body.rowSubtitle, { color: c.textSecondary }]}>
                           {acc?.name ?? ''} · {dateLabel(item.date, locale, 'short')}
                         </Text>
                       </View>
-                      <Text style={[styles.rowAmount, { color: item.type === 'income' ? c.income : c.expense }]}>
+                      <Text style={[theme.type.body.rowAmount, { color: item.type === 'income' ? c.income : c.expense }]}>
                         {signed(item.type === 'income' ? item.amount : -item.amount)}
                       </Text>
                     </Pressable>
@@ -306,23 +338,23 @@ export default function HomeScreen() {
                   style={({ pressed }) => [
                     styles.group,
                     styles.singleRowGroup,
-                    { backgroundColor: c.surface, borderColor: c.border },
+                    listSurface,
                     pressed && styles.rowPressed,
                   ]}
                 >
-                  {nextRecurring.category ? <CategoryIcon icon={nextRecurring.category.icon} color={nextRecurring.category.color} /> : null}
+                  {nextRecurring.category ? <CategoryIcon icon={nextRecurring.category.icon} color={nextRecurring.category.color} badgeSize={CATEGORY_BADGE} /> : null}
                   <View style={styles.flex}>
-                    <Text numberOfLines={1} style={[styles.rowTitle, { color: c.text }]}>
+                    <Text numberOfLines={1} style={[theme.type.body.rowTitle, { color: c.text }]}>
                       {nextRecurring.rule.note || t('recurring.title')}
                     </Text>
-                    <Text style={[styles.rowSub, { color: c.textSecondary }]}>{t('recurring.dueOn', { date: dateLabel(nextRecurring.next, locale, 'long') })}</Text>
+                    <Text style={[theme.type.body.rowSubtitle, { color: c.textSecondary }]}>{t('recurring.dueOn', { date: dateLabel(nextRecurring.next, locale, 'long') })}</Text>
                   </View>
-                  <Text style={[styles.rowAmount, { color: nextRecurring.rule.type === 'income' ? c.income : c.expense }]}>
+                  <Text style={[theme.type.body.rowAmount, { color: nextRecurring.rule.type === 'income' ? c.income : c.expense }]}>
                     {signed(nextRecurring.rule.type === 'income' ? nextRecurring.rule.amount : -nextRecurring.rule.amount)}
                   </Text>
                 </Pressable>
               ) : (
-                <Text style={[styles.rowSub, { color: c.textSecondary }]}>{t('home.noUpcoming')}</Text>
+                <Text style={[theme.type.body.rowSubtitle, { color: c.textSecondary }]}>{t('home.noUpcoming')}</Text>
               )}
             </>
           )}
@@ -335,10 +367,10 @@ export default function HomeScreen() {
           styles.fab,
           theme.shadows.fab,
           {
-            right: theme.spacing.inset,
-            bottom: FAB_DOCK_CLEARANCE - theme.spacing.dock,
+            right: spacing.inset,
+            bottom: fabBottom,
             backgroundColor: c.accent,
-            borderRadius: theme.radii.full,
+            borderRadius: radii.full,
             borderCurve: 'continuous',
             opacity: pressed ? PRESSED_OPACITY : 1,
           },
@@ -352,18 +384,17 @@ export default function HomeScreen() {
   );
 }
 
+// Static values only; radii, tokenized spacing and colors come from the theme inline.
 const styles = StyleSheet.create({
   screen: { padding: 0 },
-  scrollContent: { flexGrow: 1, paddingBottom: 96 },
+  scrollContent: { flexGrow: 1 },
   flex: { flex: 1 },
 
   // — dusk sky hero —
   sky: {
     paddingHorizontal: 22,
-    paddingTop: 14,
+    paddingTop: 16,
     paddingBottom: 26,
-    borderBottomLeftRadius: HERO_RADIUS,
-    borderBottomRightRadius: HERO_RADIUS,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
@@ -374,41 +405,34 @@ const styles = StyleSheet.create({
   auroraA: { height: 300, top: -70, transform: [{ rotate: '-12deg' }] },
   auroraB: { height: 250, bottom: -60, transform: [{ rotate: '9deg' }] },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  greeting: { flex: 1, fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
-  currencyChip: { borderWidth: 1, borderRadius: 9999, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 3 },
-  currencyChipText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
-  heroCaption: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2, marginTop: 22 },
-  heroBalance: { fontSize: 52, fontWeight: '800', letterSpacing: -2, lineHeight: 58, marginTop: 4, ...tabularNums },
-  delta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 12, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9999, borderCurve: 'continuous' },
-  deltaText: { fontSize: 12, fontWeight: '700', ...tabularNums },
-  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 22 },
-  heroSpent: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 5, ...tabularNums },
-  heroOf: { fontSize: 13, marginTop: 3, ...tabularNums },
+  greeting: { flex: 1 },
+  currencyChip: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 3 },
+  heroCaption: { marginTop: 22 },
+  balanceRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 6 },
+  heroCurrency: { flexShrink: 0, marginTop: HERO_CURRENCY_RAISE },
+  heroBalance: { flexShrink: 1 },
+  delta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 12, paddingHorizontal: 12, paddingVertical: 6 },
+  // The spent column is bottom-aligned to the ring (prototype align-items: flex-end).
+  heroRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 26 },
+  heroSpent: { marginTop: 5 },
+  heroOf: { marginTop: 3 },
 
   // — quiet content below the sky —
-  body: { paddingHorizontal: 16 },
-  budgetCard: { marginTop: 18, paddingHorizontal: 20, paddingVertical: 18, borderRadius: 24, borderCurve: 'continuous' },
-  cardCaption: { fontSize: 12, fontWeight: '600' },
-  cardBig: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 3, ...tabularNums },
-  barTrack: { height: 8, marginTop: 14, borderRadius: 9999, borderCurve: 'continuous', overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: 9999, borderCurve: 'continuous' },
+  budgetCard: { paddingHorizontal: 20, paddingVertical: 18 },
+  cardBig: { marginTop: 3 },
+  barTrack: { height: 8, marginTop: 14, overflow: 'hidden' },
+  barFill: { height: '100%' },
   barMeta: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 7 },
-  barMetaText: { fontSize: 12, ...tabularNums },
 
   groupHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 },
-  groupTitle: { fontSize: 15, fontWeight: '700' },
-  groupAction: { fontSize: 13, fontWeight: '600' },
-  group: { borderRadius: 22, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  group: { overflow: 'hidden' },
   singleRowGroup: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   rowPressed: { opacity: 0.85 },
-  rowTitle: { fontSize: 15, fontWeight: '600' },
-  rowSub: { fontSize: 12, marginTop: 1 },
-  rowAmount: { fontSize: 15, fontWeight: '700', ...tabularNums },
 
   // 58px, 18 from the right edge; the bottom offset keeps it FAB_DOCK_CLEARANCE above the dock card.
   fab: {
-    position: 'absolute', width: 58, height: 58,
+    position: 'absolute', width: FAB_SIZE, height: FAB_SIZE,
     alignItems: 'center', justifyContent: 'center',
     boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.3)',
   },
