@@ -174,7 +174,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
               <Text
                 style={{
                   color: on ? tint : c.textSecondary,
-                  fontSize: theme.type.caption,
+                  fontSize: theme.type.legacy.caption,
                   fontWeight: on ? '700' : '600',
                 }}
               >
@@ -209,10 +209,10 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
         </Text>
       </View>
       {errors.amount ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.amount}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.amount}</Text>
       ) : null}
       {amount !== null ? (
-        <Text style={[{ color: c.textSecondary, fontSize: theme.type.caption }, tabularNums]}>
+        <Text style={[{ color: c.textSecondary, fontSize: theme.type.legacy.caption }, tabularNums]}>
           ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
         </Text>
       ) : null}
@@ -239,14 +239,14 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
             ]}
           >
             <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
-            <Text style={{ color: c.text, fontSize: theme.type.caption, fontWeight: '600', marginLeft: 6 }}>
+            <Text style={{ color: c.text, fontSize: theme.type.legacy.caption, fontWeight: '600', marginLeft: 6 }}>
               {cat.nameKey ? t(cat.nameKey as never) : cat.name}
             </Text>
           </Pressable>
         ))}
       </View>
       {errors.category ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.category}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.category}</Text>
       ) : null}
 
       <Text style={[styles.label, { color: c.textSecondary }]}>{t('common.account')}</Text>
@@ -273,7 +273,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
             <Text
               style={{
                 color: accountId === a.id ? c.accent : c.text,
-                fontSize: theme.type.caption,
+                fontSize: theme.type.legacy.caption,
                 fontWeight: accountId === a.id ? '700' : '600',
               }}
             >
@@ -283,7 +283,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
         ))}
       </View>
       {errors.account ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.account}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.account}</Text>
       ) : null}
 
       <Text style={[styles.label, { color: c.textSecondary }]}>{t('recurring.frequency')}</Text>
@@ -310,7 +310,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
             <Text
               style={{
                 color: frequency === f ? c.accent : c.text,
-                fontSize: theme.type.caption,
+                fontSize: theme.type.legacy.caption,
                 fontWeight: frequency === f ? '700' : '600',
               }}
             >
@@ -323,7 +323,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
       <DateField label={t('recurring.startDate')} value={startDate} onChange={(v) => { setStartDate(v); clearErrors(); }} />
 
       {errors.date ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.date}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.date}</Text>
       ) : null}
 
       <TextInput
@@ -413,7 +413,7 @@ export default function RecurringScreen() {
     <View ref={containerRef} style={styles.flex}>
       <Screen style={{ paddingBottom: theme.spacing.md + keyboardInset }}>
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: c.text, fontSize: theme.type.title }]}>{t('recurring.title')}</Text>
+          <Text style={[styles.headerTitle, { color: c.text, fontSize: theme.type.legacy.title }]}>{t('recurring.title')}</Text>
           <Pressable
             onPress={() => (formMode.open ? closeForm() : openForm())}
             accessibilityRole="button"
@@ -473,10 +473,10 @@ export default function RecurringScreen() {
                       >
                         {category ? <CategoryIcon icon={category.icon} color={category.color} /> : null}
                         <View style={styles.flex}>
-                          <Text style={{ color: c.text, fontSize: theme.type.body, fontWeight: '600' }}>
+                          <Text style={{ color: c.text, fontSize: theme.type.legacy.body, fontWeight: '600' }}>
                             {rule.note || (category?.nameKey ? t(category.nameKey as never) : category?.name ?? t('recurring.title'))}
                           </Text>
-                          <Text style={{ color: c.textSecondary, fontSize: theme.type.caption, fontWeight: '500' }}>
+                          <Text style={{ color: c.textSecondary, fontSize: theme.type.legacy.caption, fontWeight: '500' }}>
                             {t(FREQUENCY_LABEL_KEY[rule.frequency])}
                             {account ? ` · ${account.name}` : ''}
                             {' · '}
@@ -486,7 +486,7 @@ export default function RecurringScreen() {
                         <Text
                           style={{
                             color: rule.type === 'income' ? c.income : c.expense,
-                            fontSize: theme.type.body,
+                            fontSize: theme.type.legacy.body,
                             fontWeight: '700',
                             ...tabularNums,
                           }}
@@ -500,7 +500,7 @@ export default function RecurringScreen() {
                           {t('recurring.upcoming')}
                         </Text>
                         {queue.length === 0 ? (
-                          <Text style={{ color: c.textSecondary, fontSize: theme.type.caption }}>{t('recurring.emptyUpcoming')}</Text>
+                          <Text style={{ color: c.textSecondary, fontSize: theme.type.legacy.caption }}>{t('recurring.emptyUpcoming')}</Text>
                         ) : (
                           queue.map((date, i) => (
                             <View
@@ -510,7 +510,7 @@ export default function RecurringScreen() {
                                 i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
                               ]}
                             >
-                              <Text style={{ color: c.textSecondary, fontSize: theme.type.caption, fontWeight: '500', ...tabularNums }}>
+                              <Text style={{ color: c.textSecondary, fontSize: theme.type.legacy.caption, fontWeight: '500', ...tabularNums }}>
                                 {t('recurring.dueOn', { date })}
                               </Text>
                               <Pressable
@@ -520,7 +520,7 @@ export default function RecurringScreen() {
                                 hitSlop={TEXT_HIT_SLOP}
                                 style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
                               >
-                                <Text style={{ color: c.accent, fontSize: theme.type.caption, fontWeight: '700' }}>
+                                <Text style={{ color: c.accent, fontSize: theme.type.legacy.caption, fontWeight: '700' }}>
                                   {t('recurring.skip')}
                                 </Text>
                               </Pressable>

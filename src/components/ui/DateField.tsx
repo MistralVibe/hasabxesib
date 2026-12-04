@@ -70,7 +70,7 @@ export function DateField({
 
   return (
     <View>
-      {label ? <Text style={[styles.label, { color: c.textSecondary, fontSize: theme.type.caption }]}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, theme.type.body.label, { color: c.textSecondary }]}>{label}</Text> : null}
       <Pressable
         onPress={() => { setViewMonth(monthKeyOf(value)); setOpen(true); }}
         style={({ pressed }) => [
@@ -87,7 +87,7 @@ export function DateField({
         accessibilityLabel={label ?? t('common.date')}
       >
         <Ionicons name="calendar-outline" size={18} color={c.accent} />
-        <Text style={{ color: c.text, fontSize: theme.type.body, marginLeft: 10, flex: 1 }}>{display}</Text>
+        <Text style={[theme.type.body.fieldInput, styles.fieldText, { color: c.text }]}>{display}</Text>
         <Ionicons name="chevron-down" size={16} color={c.textSecondary} />
       </Pressable>
 
@@ -107,7 +107,7 @@ export function DateField({
               >
                 <Ionicons name="chevron-back" size={22} color={c.text} />
               </Pressable>
-              <Text style={{ color: c.text, fontSize: theme.type.heading, fontWeight: '700', textTransform: 'capitalize' }}>{monthLabel}</Text>
+              <Text style={[theme.type.display.sheetTitle, { color: c.text, textTransform: 'capitalize' }]}>{monthLabel}</Text>
               <Pressable
                 onPress={() => setViewMonth((k) => addMonths(`${k}-01`, 1).slice(0, 7))}
                 hitSlop={12}
@@ -121,7 +121,7 @@ export function DateField({
 
             <View style={styles.weekRow}>
               {weekdays.map((w) => (
-                <Text key={w} style={[styles.weekDay, { color: c.textSecondary, fontSize: theme.type.caption }]}>{w}</Text>
+                <Text key={w} style={[styles.weekDay, theme.type.body.label, { color: c.textSecondary }]}>{w}</Text>
               ))}
             </View>
             {weeks.map((row, ri) => (
@@ -147,11 +147,10 @@ export function DateField({
                       accessibilityState={{ selected: isSelected }}
                     >
                       <Text
-                        style={{
-                          color: isSelected ? c.accentText : c.text,
-                          fontSize: theme.type.body,
-                          fontWeight: isSelected || isToday ? '700' : '400',
-                        }}
+                        style={[
+                          isSelected || isToday ? theme.type.body.sectionTitle : theme.type.body.fieldInput,
+                          { color: isSelected ? c.accentText : c.text },
+                        ]}
                       >
                         {day}
                       </Text>
@@ -171,7 +170,7 @@ export function DateField({
                 accessibilityRole="button"
                 hitSlop={{ top: 4, bottom: 4 }}
               >
-                <Text style={{ color: c.accent, fontWeight: '700', fontSize: theme.type.body }}>{t('dates.today')}</Text>
+                <Text style={[theme.type.body.buttonLabel, { color: c.accent }]}>{t('dates.today')}</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -182,7 +181,7 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  label: { marginBottom: 6, marginLeft: 4, fontWeight: '600' },
+  label: { marginBottom: 6, marginLeft: 4 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -190,11 +189,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  fieldText: { marginLeft: 10, flex: 1 },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   sheet: { width: '100%', maxWidth: 380, padding: 20, borderWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   weekRow: { flexDirection: 'row' },
-  weekDay: { flex: 1, textAlign: 'center', marginBottom: 6, fontWeight: '600' },
+  weekDay: { flex: 1, textAlign: 'center', marginBottom: 6 },
   dayCell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 14 },
   todayBtn: { paddingHorizontal: 20, paddingVertical: 10 },

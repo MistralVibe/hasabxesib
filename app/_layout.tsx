@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { useAppFonts } from '@/theme/fonts';
 import { I18nProvider, useI18n } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDataStore } from '@/stores/useDataStore';
@@ -13,6 +15,10 @@ import { refreshBudgetAlerts } from '@/services/budgetAlerts';
 import { authenticate, isLockAvailable } from '@/services/lock';
 import { Button } from '@/components/ui/Button';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+
+// The native splash hides itself as soon as the first view mounts; hold it
+// until the fonts are registered so no text is ever drawn in the system font.
+void SplashScreen.preventAutoHideAsync();
 
 function StartupGate({ children }: { children: React.ReactNode }) {
   const { settings, loaded } = useSettingsStore(
@@ -107,7 +113,7 @@ function StartupGate({ children }: { children: React.ReactNode }) {
   if (!loaded || (settings.lockEnabled && !lockChecked)) {
     return (
       <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
-        <Text style={{ color: theme.colors.text, fontSize: theme.type.heading }}>HasabXesib</Text>
+        <Text style={[theme.type.display.sheetTitle, { color: theme.colors.text }]}>HasabXesib</Text>
       </View>
     );
   }
@@ -115,7 +121,7 @@ function StartupGate({ children }: { children: React.ReactNode }) {
   if (locked) {
     return (
       <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
-        <Text style={{ color: theme.colors.text, fontSize: theme.type.heading, marginBottom: 16 }}>
+        <Text style={[theme.type.display.sheetTitle, styles.lockTitle, { color: theme.colors.text }]}>
           {t('settings.appLock')}
         </Text>
         <Button
@@ -141,6 +147,16 @@ function ThemedStatusBar() {
 }
 
 export default function RootLayout() {
+  const fonts = useAppFonts();
+  // A failed load falls back to the system font instead of holding the splash.
+  const ready = fonts.loaded || fonts.error !== null;
+  useEffect(() => {
+    if (!ready) return;
+    if (fonts.error) console.warn('App fonts failed to load; falling back to the system font', fonts.error);
+    void SplashScreen.hideAsync();
+  }, [ready, fonts.error]);
+  if (!ready) return null;
+
   return (
     <View style={styles.root}>
       <SafeAreaProvider>
@@ -169,4 +185,5 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  lockTitle: { marginBottom: 16 },
 });

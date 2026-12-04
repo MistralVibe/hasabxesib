@@ -21,6 +21,7 @@ export function Button({
   const c = theme.colors;
   const bg = variant === 'primary' ? c.accent : variant === 'secondary' ? c.accentSoft : variant === 'danger' ? c.danger : 'transparent';
   const fg = variant === 'primary' ? c.accentText : variant === 'danger' ? '#FFFFFF' : c.accent;
+  const labelStyle = variant === 'secondary' || variant === 'ghost' ? theme.type.body.buttonGhost : theme.type.body.buttonLabel;
   return (
     <Pressable
       onPress={onPress}
@@ -39,7 +40,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
     >
-      <Text style={{ color: fg, fontSize: theme.type.body, fontWeight: '700' }}>{title}</Text>
+      <Text style={[labelStyle, { color: fg }]}>{title}</Text>
     </Pressable>
   );
 }

@@ -35,9 +35,9 @@ export function ErrorBoundary({ children }: Props) {
     <ErrorBoundaryInner
       fallback={(error, retry) => (
         <View style={[styles.root, { backgroundColor: c.background }]}>
-          <Text style={[styles.title, { color: c.text, fontSize: theme.type.heading }]}>{t('common.error')}</Text>
-          <Text style={[styles.body, { color: c.textSecondary, fontSize: theme.type.body }]}>{error.message}</Text>
-          <Text style={[styles.retry, { color: c.accent, fontSize: theme.type.body }]} onPress={retry}>
+          <Text style={[theme.type.display.sheetTitle, { color: c.text }]}>{t('common.error')}</Text>
+          <Text style={[theme.type.body.bodyLg, styles.body, { color: c.textSecondary }]}>{error.message}</Text>
+          <Text style={[theme.type.body.rowTitleLg, styles.retry, { color: c.accent }]} onPress={retry}>
             {t('common.retry')}
           </Text>
         </View>
@@ -50,7 +50,6 @@ export function ErrorBoundary({ children }: Props) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
-  title: { fontWeight: '700' },
   body: { textAlign: 'center' },
-  retry: { fontWeight: '600', marginTop: 12 },
+  retry: { marginTop: 12 },
 });

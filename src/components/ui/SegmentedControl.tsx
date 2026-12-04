@@ -47,11 +47,10 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected: active }}
           >
             <Text
-              style={{
-                color: active ? '#FFFFFF' : c.textSecondary,
-                fontWeight: '700',
-                fontSize: theme.type.body,
-              }}
+              style={[
+                active ? theme.type.body.segmentLabelSelected : theme.type.body.segmentLabel,
+                { color: active ? '#FFFFFF' : c.textSecondary },
+              ]}
             >
               {opt.label}
             </Text>

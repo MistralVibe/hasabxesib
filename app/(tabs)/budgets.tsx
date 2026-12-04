@@ -413,7 +413,7 @@ export default function BudgetsScreen() {
         {editing ? (
           <View style={styles.editorWrap} onLayout={(e) => scrollEditorIntoView(e.nativeEvent.layout.y)}>
             <Card style={styles.editor}>
-              <Text style={{ color: c.text, fontWeight: '700', fontSize: theme.type.body, marginBottom: 8 }}>
+              <Text style={{ color: c.text, fontWeight: '700', fontSize: theme.type.legacy.body, marginBottom: 8 }}>
                 {editing.nameKey ? categoryLabel(editing) : editing.name}
               </Text>
               <TextInput

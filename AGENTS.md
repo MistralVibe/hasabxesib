@@ -15,11 +15,33 @@ the rest is convention — follow it in every edit.
 - Exact pinned versions in package.json; `package-lock.json` is committed.
 - Install: `npm ci --prefer-offline --no-audit --no-fund --legacy-peer-deps --fetch-timeout=120000`
   in a retry loop; after failures run `npm cache verify`.
+- `npm install <pkg>@<exact> …` for additions (same flags). If it fails with
+  `ETARGET No matching version found for …`, a stale packument is cached
+  (seen with `yargs`): rerun with `--prefer-online`. Do NOT retry a failed
+  `npm install` blindly — a failed reify can leave `node_modules` gutted;
+  restore with `npm ci` first, then retry.
 - NEVER run bare `yarn` — it ignores the lockfile and clobbers node_modules on
   a flaky network.
 - No victory-native / react-native-svg / react-native-skia (ADR-0005: skia
   peer tarball corrupts on this network). Charts are hand-built Views.
 - After any dependency change, smoke-test with `CI=1 npx expo export --platform android`.
+
+## Typography
+- Fonts load in `src/theme/fonts.ts` (`useAppFonts`, called once in
+  `app/_layout.tsx`, which holds the splash screen until they resolve). Import
+  each weight on its own (`@expo-google-fonts/inter/700Bold`) so the bundle
+  carries only the files the app loads.
+- `fontFamily` is set ONLY through the type tokens in `src/theme/tokens.ts`
+  (`theme.type.display.*` = Space Grotesk 700, `theme.type.body.*` = Inter) —
+  the architecture test fails on a literal anywhere else. A new family goes in
+  the `FontFamily` union AND the `fontAssets` map (both compile-checked).
+- A role token is a complete `TextStyle` (family, size, weight, tracking,
+  line-height, tabular where the figure is money): spread it, then add colour:
+  `style={[theme.type.body.rowTitle, { color }]}``. Display roles are always
+  weight 700; body weights come from the matching Inter file, so never set a
+  `fontWeight` without its token.
+- `theme.type.legacy.*` (the ticket-21 size numbers) is frozen: no new usages;
+  screens still on it move to roles in their own tickets.
 
 ## i18n
 - `src/i18n/en.ts` is the source of truth (`as const` + exported `Dictionary`
@@ -56,6 +78,9 @@ the rest is convention — follow it in every edit.
 
 ## UI conventions
 - Every `borderRadius` sets `borderCurve: 'continuous'` next to it (iOS).
+- Spacing and radii come from `theme.spacing` / `theme.radii` — the prototype
+  values have tokens: `spacing.inset` (18), `radii.field` (18), `card` (24),
+  `dock` (26), `bandSm` (28), `band` (36).
 - Shadows: `boxShadow`, not `elevation`-only FAB shadows (Android).
 - Screens select from zustand stores with `useShallow`, never whole-store
   `useDataStore()` in render.

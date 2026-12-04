@@ -7,7 +7,7 @@ export function SectionTitle({ title, action, onAction, style }: { title: string
   const { theme } = useTheme();
   return (
     <View style={[styles.row, style]}>
-      <Text style={{ color: theme.colors.text, fontSize: theme.type.heading, fontWeight: '700' }}>{title}</Text>
+      <Text style={[theme.type.body.sectionTitle, { color: theme.colors.text }]}>{title}</Text>
       {action ? (
         <Pressable
           onPress={onAction}
@@ -16,7 +16,7 @@ export function SectionTitle({ title, action, onAction, style }: { title: string
           accessibilityLabel={action}
           style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
         >
-          <Text style={{ color: theme.colors.accent, fontSize: theme.type.body, fontWeight: '600' }}>{action}</Text>
+          <Text style={[theme.type.body.label, { color: theme.colors.accent }]}>{action}</Text>
         </Pressable>
       ) : null}
     </View>

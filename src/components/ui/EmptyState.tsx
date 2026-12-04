@@ -20,9 +20,9 @@ export function EmptyState({
   return (
     <View style={styles.root}>
       <Ionicons name={icon as never} size={44} color={theme.colors.textSecondary} />
-      <Text style={{ color: theme.colors.text, fontSize: theme.type.heading, fontWeight: '700', textAlign: 'center' }}>{title}</Text>
+      <Text style={[theme.type.body.sectionTitle, styles.centered, { color: theme.colors.text }]}>{title}</Text>
       {body ? (
-        <Text style={{ color: theme.colors.textSecondary, fontSize: theme.type.body, textAlign: 'center' }}>{body}</Text>
+        <Text style={[theme.type.body.emptyBody, styles.centered, { color: theme.colors.textSecondary }]}>{body}</Text>
       ) : null}
       {action ? (
         <Button title={action.label} variant="secondary" onPress={action.onPress} style={styles.action} />
@@ -33,5 +33,6 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   root: { alignItems: 'center', gap: 8, paddingVertical: 32 },
+  centered: { textAlign: 'center' },
   action: { marginTop: 8, minWidth: 180 },
 });

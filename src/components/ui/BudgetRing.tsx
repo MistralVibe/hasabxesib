@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTheme } from '@/theme/ThemeProvider';
 
 /** Tick width as a fraction of the arc a tick covers — just over 1 so the ring reads as a stroke. */
 const TICK_ARC_FILL = 1.02;
@@ -46,6 +47,7 @@ export function BudgetRing({
   labelColor: string;
   captionColor: string;
 }) {
+  const { theme } = useTheme();
   const filled = Math.round(Math.min(Math.max(ratio, 0), 1) * ticks);
   const tickWidth = Math.max(2, ((Math.PI * (size - thickness)) / ticks) * TICK_ARC_FILL);
 
@@ -82,10 +84,10 @@ export function BudgetRing({
         />
       ))}
       <View style={styles.center} pointerEvents="none">
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, { color: labelColor }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.type.display.ringLabel, { color: labelColor }]}>
           {label}
         </Text>
-        <Text numberOfLines={1} style={[styles.caption, { color: captionColor }]}>
+        <Text numberOfLines={1} style={[theme.type.body.ringCaption, styles.caption, { color: captionColor }]}>
           {caption}
         </Text>
       </View>
@@ -96,6 +98,5 @@ export function BudgetRing({
 const styles = StyleSheet.create({
   tick: { position: 'absolute', borderRadius: 9999, borderCurve: 'continuous' },
   center: { position: 'absolute', alignItems: 'center', paddingHorizontal: 12 },
-  label: { fontSize: 20, fontWeight: '800' },
-  caption: { fontSize: 10, fontWeight: '600', marginTop: 1 },
+  caption: { marginTop: 1 },
 });

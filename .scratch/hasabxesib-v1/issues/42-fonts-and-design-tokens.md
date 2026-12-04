@@ -4,11 +4,11 @@
 
 **Blocked by:** none (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** code complete (2026-12-04) — the two device items below are still open because no Android device was attached; they need one Expo Go launch with clean logs and one screenshot.
 
-- [ ] `@expo-google-fonts/inter` and `@expo-google-fonts/space-grotesk` are added at exact pinned versions with the install steps in AGENTS.md, and the Android export smoke test passes
-- [ ] Both fonts are loaded before the first screen draws; the app starts in Expo Go on Android with no error in the logs
-- [ ] Type tokens exist for the display and body roles with the sizes, weights, tracking and line-heights of the foundation report; every display role is weight 700; money figures keep tabular numerals
-- [ ] Tokens exist for the 18 inset and for the radii 18, 24, 26, 28 and 36; existing screens and tokens keep working
-- [ ] Shared text components render in Inter or Space Grotesk as their role requires; a device screenshot shows it
-- [ ] Existing behavior and tests are preserved; gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed
+- [x] `@expo-google-fonts/inter` and `@expo-google-fonts/space-grotesk` are added at exact pinned versions with the install steps in AGENTS.md, and the Android export smoke test passes (`0.4.2` / `0.4.1`; `expo-splash-screen` `58.0.15` was added as well, to hold the splash screen while the fonts register; the export carries exactly the six font files the app loads)
+- [ ] Both fonts are loaded before the first screen draws; the app starts in Expo Go on Android with no error in the logs (implemented in `app/_layout.tsx` + `src/theme/fonts.ts`: the splash is held until `useFonts` resolves; **not yet run on a device**)
+- [x] Type tokens exist for the display and body roles with the sizes, weights, tracking and line-heights of the foundation report; every display role is weight 700; money figures keep tabular numerals (`theme.type.display.*` / `theme.type.body.*` in `src/theme/tokens.ts`, locked by `src/theme/__tests__/tokens.test.ts`)
+- [x] Tokens exist for the 18 inset and for the radii 18, 24, 26, 28 and 36; existing screens and tokens keep working (`spacing.inset`, `radii.field` / `card` / `dock` / `bandSm` / `band`; the ticket-21 size scale moved to `theme.type.legacy.*` so `type.body` could become the role bag — a value-identical rename in the screens that still use it)
+- [ ] Shared text components render in Inter or Space Grotesk as their role requires; a device screenshot shows it (Button, SectionTitle, EmptyState, SegmentedControl, DateField, BudgetRing and the root loading/lock labels use the tokens; **screenshot still to take**)
+- [x] Existing behavior and tests are preserved; gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed (14 suites / 102 tests)

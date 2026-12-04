@@ -348,7 +348,7 @@ export default function AccountsScreen() {
               }]}
             />
             {errors.name ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.name}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.name}</Text>
             ) : null}
             <Text style={[styles.flabel, { color: c.textSecondary }]}>{t('accounts.type')}</Text>
             <View style={styles.chips}>
@@ -409,10 +409,10 @@ export default function AccountsScreen() {
               }]}
             />
             {errors.opening ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.opening}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.opening}</Text>
             ) : null}
             {errors.general ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.body }}>{errors.general}</Text>
             ) : null}
             <View style={styles.buttonRow}>
               <GhostPill title={t('common.cancel')} onPress={() => { resetEditor(); setMode('list'); }} />
@@ -434,7 +434,7 @@ export default function AccountsScreen() {
               {accounts.filter((a) => a.id !== fromId).map((a) => renderAccountChip(a, toId === a.id, () => { setToId(a.id); clearErrors(); }))}
             </View>
             {errors.accounts ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption }}>{errors.accounts}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.accounts}</Text>
             ) : null}
             <TextInput
               value={amount} onChangeText={(v) => { setAmount(v); clearErrors(); }}
@@ -450,7 +450,7 @@ export default function AccountsScreen() {
             />
             <Text style={[styles.amountCur, { color: c.textSecondary }]}>{currency}</Text>
             {errors.amount ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.caption, textAlign: 'center' }}>{errors.amount}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption, textAlign: 'center' }}>{errors.amount}</Text>
             ) : null}
             {amount && toMinor(amount, currency) !== null ? (
               <Text style={[styles.hint, { color: c.textSecondary }]}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
@@ -465,7 +465,7 @@ export default function AccountsScreen() {
               />
             </View>
             {errors.general ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.body }}>{errors.general}</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.body }}>{errors.general}</Text>
             ) : null}
             <View style={styles.buttonRow}>
               <GhostPill title={t('common.cancel')} onPress={() => setMode('list')} />

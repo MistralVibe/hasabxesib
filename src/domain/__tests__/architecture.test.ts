@@ -74,4 +74,19 @@ describe('architecture tripwires', () => {
     const fabOwners = sourceFiles.filter((file) => fs.readFileSync(file, 'utf8').includes('theme.shadows.fab'));
     expect(fabOwners.map((file) => path.relative(ROOT, file))).toEqual([path.join('app', '(tabs)', 'home.tsx')]);
   });
+
+  it('names font families only through the type tokens (a literal elsewhere silently falls back to the system font)', () => {
+    const themeDir = path.join(ROOT, 'src', 'theme') + path.sep;
+    const offenders: string[] = [];
+    for (const file of sourceFiles) {
+      if (file.startsWith(themeDir)) continue;
+      const lines = fs.readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, i) => {
+        if (/fontFamily\s*:/.test(line)) {
+          offenders.push(`${path.relative(ROOT, file)}:${i + 1}: ${line.trim()}`);
+        }
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
 });

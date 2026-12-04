@@ -9,7 +9,7 @@ export default function NotFoundScreen() {
   const { t } = useI18n();
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <Text style={{ color: theme.colors.text, fontSize: theme.type.heading }}>{t('notFound.title')}</Text>
+      <Text style={{ color: theme.colors.text, fontSize: theme.type.legacy.heading }}>{t('notFound.title')}</Text>
       <Link href="/" style={{ color: theme.colors.accent }}>
         {t('notFound.goHome')}
       </Link>
