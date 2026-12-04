@@ -71,3 +71,48 @@ why. Anything the user may want to reverse is marked **reversible**.
 
 Types and lint clean, 109 tests in 15 suites pass, and the Android export
 succeeds.
+
+### Wave 2 (eight implementers at the same time, one per screen)
+
+17. **Transaction screen (`bcca1d2`): Save and Cancel sit at the bottom of the
+    screen** when the form fits, as in the prototype, and scroll with the form
+    when it does not. The note field's icon is the icon set's three-line
+    icon, standing in for the lines the prototype draws.
+18. **Home (`6329481`): the small currency code in front of the balance uses
+    the body font (Inter, 16, weight 600).** The prototype inherits Space
+    Grotesk there, but only weight 700 of that font is loaded. The list also
+    keeps a larger bottom space (89) so the last row is not hidden by the
+    floating button.
+19. **Settings (`d02ac0d`): the tab bar sits in the page flow, not floating
+    over it,** so the gap between the About card and the tab bar is made with
+    a bottom padding of 24.
+20. **Budgets (`c2bdd65`): two text sizes of 12.5 from the Budgets prototype
+    were added as roles.** The audit's foundation table had 13 for them; the
+    prototype was followed.
+21. **Recurring (`fdba84a`): the converted-amount line (shown with "≈") stays.**
+    It is an element the prototype does not show, like the ones the user chose
+    to keep. Removing it later is a one-line change. Recurring also keeps its
+    own bordered Expense and Income segments instead of the shared control,
+    because the shared control is a different style and would have broken four
+    other measurements on that screen.
+22. **Transactions (`b99aad8`): all text on the screen moved to the type
+    roles,** not only the two rows the audit named, so no text is left in the
+    system font. The ring around the empty-state icon is drawn on this screen
+    only, because only this prototype shows it.
+23. **Accounts (`c53a66f`): the raised currency code is placed in front of the
+    total balance,** which is what the prototype shows. The ticket said the
+    transfer amount; the prototype was followed. Open for the user: the note
+    field is 50 high next to the 54-high date field, as the prototype draws
+    them; making them equal is a small change.
+24. **Reports (`99bca4f`): the trend chart labels use the bar chart's bare
+    figures** (for example "3,000.00") instead of full currency strings. Full
+    strings only fit the old, wider label column. **Reversible:** one format
+    call in the Reports screen. The trend chart's geometry (three gridlines,
+    the area fill, the end marker) moved into a new tested module,
+    `src/domain/trendChart.ts`, and one type role was added for the trend chip
+    figure. The solid pie stays, as the user decided.
+
+### Check after wave 2 (tickets 44-48 and 50-52 together, at `99bca4f`)
+
+Types and lint clean, 143 tests in 19 suites pass, and the Android export
+succeeds.
