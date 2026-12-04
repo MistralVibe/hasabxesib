@@ -4,9 +4,9 @@
 
 **Blocked by:** 42 (Fonts and design tokens).
 
-**Status:** ready-for-agent
+**Status:** code complete (2026-12-04), commit `a1d35d1`. Open items: the end-of-phase phone pass (screenshots of both steps, dark and light, next to the prototype) and the wave's Android export, which the orchestrator runs once after this wave. Accepted exceptions are listed in the commit message: row 5 keeps the device's bottom safe-area inset as a floor under the 26; row 14 approximates the radial glow with a circle-clipped diagonal gradient (React Native has no radial gradient, expo-blur is banned); the three items outside the three axes are kept (the "Step 1 of 2" kicker and "Back" on step 2 by user decision, the USD default and empty caps as static-page content).
 
-- [ ] Every row in the Onboarding report is resolved, or is listed in the commit message as an accepted exception with its reason (kept by user decision, an artifact of the static prototype page, or a pure color difference left to the color wave)
-- [ ] Step 1 shows the "Popular" and "All currencies" groups with headings in English and in Russian; every currency is still reachable and selectable
-- [ ] Existing behavior stays intact (currency search, budget caps, step indicator, Back on step 2); touch targets of at least 44, accessibility labels and tabular amounts are preserved; the expo-router rules in AGENTS.md are followed; no new native dependency (ADR-0005)
-- [ ] Device screenshots next to the prototype for both steps, in dark and light; gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed
+- [x] Every row in the Onboarding report is resolved, or is listed in the commit message as an accepted exception with its reason (kept by user decision, an artifact of the static prototype page, or a pure color difference left to the color wave)
+- [x] Step 1 shows the "Popular" and "All currencies" groups with headings in English and in Russian; every currency is still reachable and selectable
+- [x] Existing behavior stays intact (currency search, budget caps, step indicator, Back on step 2); touch targets of at least 44, accessibility labels and tabular amounts are preserved; the expo-router rules in AGENTS.md are followed; no new native dependency (ADR-0005)
+- [ ] DEFERRED to the end-of-phase phone pass: Device screenshots next to the prototype for both steps, in dark and light; gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed. Done so far: tsc clean, eslint 0, jest 15 suites / 108 tests, committed to main (`a1d35d1`), not pushed. The Android export runs with the wave.
