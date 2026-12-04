@@ -19,7 +19,6 @@ import { TransactionType } from '@/domain/types';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { DateField } from '@/components/ui/DateField';
-import { tabularNums } from '@/components/ui/tabular';
 import { CHIP_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
@@ -41,6 +40,22 @@ const SEGMENT_FILL_LIGHT: Record<TransactionType, string> = {
 
 /** Save glow — the modal's only gradient gets the prototype's grad1-based shadow. */
 const SAVE_SHADOW = '0px 12px 30px rgba(79, 70, 229, 0.42)';
+
+/**
+ * The scroll content grows to the full screen so the actions block can be
+ * pinned to the bottom (`marginTop: 'auto'`, the prototype's `.actions`)
+ * when the form is shorter than the screen; it still scrolls when it is not.
+ * The 26 is the prototype's bottom padding under the Cancel button.
+ */
+const SCROLL_BOTTOM_PADDING = 26;
+
+/**
+ * Bottom padding of the scroll content: the prototype's 26 plus whatever the
+ * keyboard covers, so a focused field is never hidden behind it.
+ */
+export function scrollBottomPadding(keyboardInset: number): number {
+  return SCROLL_BOTTOM_PADDING + Math.max(0, keyboardInset);
+}
 
 /** Validation messages, each rendered next to the field it belongs to. */
 type FieldErrors = {
@@ -129,12 +144,12 @@ export default function TransactionModal() {
     <SafeAreaView style={[styles.root, { backgroundColor: c.background }]} edges={['top', 'bottom']}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 26 + keyboardInset }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: scrollBottomPadding(keyboardInset) }]}
         keyboardShouldPersistTaps="handled"
       >
         {/* header */}
         <View style={styles.headRow}>
-          <Text style={[styles.title, { color: c.text }]}>
+          <Text style={[theme.type.display.sheetTitle, { color: c.text }]}>
             {existing ? t('transactions.edit') : t('transactions.add')}
           </Text>
           <Pressable
@@ -158,7 +173,7 @@ export default function TransactionModal() {
         </View>
 
         {/* type segmented control */}
-        <View style={{ marginTop: 18 }}>
+        <View style={{ marginTop: theme.spacing.inset }}>
           <SegmentedControl
             options={[
               { value: 'expense', label: t('common.expense'), icon: 'arrow-down' },
@@ -170,9 +185,9 @@ export default function TransactionModal() {
           />
         </View>
 
-        {/* amount hero — borderless, centered, large type */}
+        {/* amount hero — borderless, centered, large type; the line box is the prototype's 50px (line-height 1) */}
         <View style={styles.hero}>
-          <Text style={[styles.currencyCaption, { color: c.textSecondary }]}>{currency}</Text>
+          <Text style={[theme.type.body.captionKicker, styles.currencyCaption, { color: c.textSecondary }]}>{currency}</Text>
           <TextInput
             value={amountInput}
             onChangeText={(v) => { setAmountInput(v); clearErrors(); }}
@@ -183,24 +198,24 @@ export default function TransactionModal() {
             cursorColor={typeColor}
             selectionColor={typeColor}
             style={[
+              theme.type.display.amountInputLg,
               styles.heroInput,
               { color: c.text },
-              tabularNums,
               errors.amount
-                ? { borderWidth: 1, borderColor: c.danger, borderRadius: theme.radii.lg, borderCurve: 'continuous', paddingHorizontal: 18 }
+                ? { borderWidth: 1, borderColor: c.danger, borderRadius: theme.radii.lg, borderCurve: 'continuous', paddingHorizontal: theme.spacing.inset }
                 : null,
             ]}
           />
           {selectedAccount ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.avail, { color: c.textSecondary }, tabularNums]}>
+            <Text accessibilityLiveRegion="polite" style={[theme.type.body.label, styles.avail, { color: c.textSecondary }]}>
               {t('transactions.ofAvailable', { amount: money(balanceOf(selectedAccount.id)) })}
             </Text>
           ) : null}
           {errors.amount ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.heroError, { color: c.danger }]}>{errors.amount}</Text>
+            <Text accessibilityLiveRegion="polite" style={[theme.type.body.label, styles.heroError, { color: c.danger }]}>{errors.amount}</Text>
           ) : null}
           {amount !== null ? (
-            <Text style={[styles.heroHint, { color: c.textSecondary }, tabularNums]}>
+            <Text style={[theme.type.body.small, styles.heroHint, { color: c.textSecondary }]}>
               ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
             </Text>
           ) : null}
@@ -208,7 +223,7 @@ export default function TransactionModal() {
 
         {/* category chips */}
         <View style={styles.section}>
-          <Text style={[styles.caption, { color: c.textSecondary }]}>{t('common.category')}</Text>
+          <Text style={[theme.type.body.label, styles.caption, { color: c.textSecondary }]}>{t('common.category')}</Text>
           <View style={styles.chips}>
             {visibleCategories.map((cat) => (
               <Pressable
@@ -232,20 +247,20 @@ export default function TransactionModal() {
                 <View
                   style={[styles.dot, { backgroundColor: cat.color, borderRadius: 4.5, borderCurve: 'continuous' }]}
                 />
-                <Text style={[styles.chipText, { color: c.text }]}>
+                <Text style={[categoryId === cat.id ? theme.type.body.chipLabelSelected : theme.type.body.chipLabel, styles.chipText, { color: c.text }]}>
                   {cat.nameKey ? categoryLabel(cat) : cat.name}
                 </Text>
               </Pressable>
             ))}
           </View>
           {errors.category ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.fieldError, { color: c.danger }]}>{errors.category}</Text>
+            <Text accessibilityLiveRegion="polite" style={[theme.type.body.label, styles.fieldError, { color: c.danger }]}>{errors.category}</Text>
           ) : null}
         </View>
 
         {/* account chips */}
         <View style={styles.section}>
-          <Text style={[styles.caption, { color: c.textSecondary }]}>{t('common.account')}</Text>
+          <Text style={[theme.type.body.label, styles.caption, { color: c.textSecondary }]}>{t('common.account')}</Text>
           <View style={styles.chips}>
             {accounts.map((a) => (
               <Pressable
@@ -266,34 +281,38 @@ export default function TransactionModal() {
                   },
                 ]}
               >
-                <Text style={[styles.chipText, { color: c.text }]}>{a.name}</Text>
+                <Text style={[theme.type.body.chipLabel, styles.chipText, { color: c.text }]}>{a.name}</Text>
               </Pressable>
             ))}
           </View>
           {errors.account ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.fieldError, { color: c.danger }]}>{errors.account}</Text>
+            <Text accessibilityLiveRegion="polite" style={[theme.type.body.label, styles.fieldError, { color: c.danger }]}>{errors.account}</Text>
           ) : null}
         </View>
 
-        {/* note */}
-        <TextInput
-          value={note}
-          onChangeText={(v) => { setNote(v); clearErrors(); }}
-          placeholder={t('transactions.notePlaceholder')}
-          placeholderTextColor={c.textSecondary}
-          style={[styles.input, { color: c.text, backgroundColor: c.surface, borderColor: c.border, borderRadius: 18, borderCurve: 'continuous' }]}
-        />
+        {/* note — the prototype's `.field`: a leading icon, a 12 gap, then the text */}
+        <View style={[styles.fieldRow, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <Ionicons name="reorder-three-outline" size={18} color={c.textSecondary} />
+          <TextInput
+            value={note}
+            onChangeText={(v) => { setNote(v); clearErrors(); }}
+            placeholder={t('transactions.notePlaceholder')}
+            placeholderTextColor={c.textSecondary}
+            accessibilityLabel={t('transactions.notePlaceholder')}
+            style={[theme.type.body.fieldInput, styles.fieldInput, { color: c.text }]}
+          />
+        </View>
 
         {/* date */}
-        <View style={{ marginTop: 26 }}>
+        <View style={{ marginTop: theme.spacing.lg }}>
           <DateField value={date} onChange={setDate} />
         </View>
 
         {errors.general ? (
-          <Text accessibilityLiveRegion="polite" style={[styles.generalError, { color: c.danger }]}>{errors.general}</Text>
+          <Text accessibilityLiveRegion="polite" style={[theme.type.body.bodyLg, styles.generalError, { color: c.danger }]}>{errors.general}</Text>
         ) : null}
 
-        {/* actions — Save is the modal's only gradient */}
+        {/* actions — Save is the modal's only gradient; pinned to the bottom when the form fits (prototype `.actions`) */}
         <View style={styles.actions}>
           <Pressable
             onPress={save}
@@ -315,7 +334,7 @@ export default function TransactionModal() {
               end={{ x: 1, y: 1 }}
               style={[styles.saveGradient, { borderRadius: theme.radii.full, borderCurve: 'continuous' }]}
             >
-              <Text style={styles.saveText}>{t('common.save')}</Text>
+              <Text style={[theme.type.body.buttonXl, styles.saveText]}>{t('common.save')}</Text>
             </LinearGradient>
           </Pressable>
           {existing ? <Button title={t('common.delete')} variant="danger" onPress={confirmDelete} /> : null}
@@ -328,35 +347,47 @@ export default function TransactionModal() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scrollContent: { paddingHorizontal: 22, paddingTop: 8 },
+  // grows to fill the screen so `.actions` (marginTop: 'auto') can pin to the bottom
+  scrollContent: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 8 },
   headRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
-  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   hero: { marginTop: 26, alignItems: 'center' },
-  currencyCaption: { fontSize: 12, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase' },
+  currencyCaption: { textTransform: 'uppercase', letterSpacing: 1.4 },
   heroInput: {
     marginTop: 6,
-    fontSize: 50,
-    fontWeight: '800',
-    letterSpacing: -2,
     textAlign: 'center',
-    paddingVertical: 4,
     minWidth: 180,
+    // no vertical padding: the role's 50px line box is the prototype's box
+    paddingVertical: 0,
   },
-  avail: { marginTop: 10, fontSize: 13, fontWeight: '600' },
-  heroError: { marginTop: 8, fontSize: 13, fontWeight: '600', textAlign: 'center' },
-  heroHint: { marginTop: 6, fontSize: 13, textAlign: 'center' },
+  avail: { marginTop: 10 },
+  heroError: { marginTop: 8, textAlign: 'center' },
+  heroHint: { marginTop: 6, textAlign: 'center' },
   section: { marginTop: 26 },
-  caption: { fontSize: 13, fontWeight: '600', marginBottom: 10 },
+  caption: { marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1.5 },
   dot: { width: 9, height: 9 },
-  chipText: { fontSize: 14, fontWeight: '600', marginLeft: 7 },
-  fieldError: { marginTop: 8, fontSize: 13, fontWeight: '600' },
-  input: { marginTop: 26, minHeight: 54, paddingHorizontal: 16, paddingVertical: 14, fontSize: 15, borderWidth: StyleSheet.hairlineWidth },
-  generalError: { marginTop: 18, fontSize: 16 },
-  actions: { marginTop: 30, gap: 10 },
+  chipText: { marginLeft: 7 },
+  fieldError: { marginTop: 8 },
+  // the prototype's `.field` (note): 54 tall, 16 inset, radius 18, 1px edge, icon-to-text gap 12
+  fieldRow: {
+    marginTop: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 54,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderRadius: 18,
+    borderCurve: 'continuous',
+  },
+  fieldInput: { flex: 1, paddingVertical: 0 },
+  generalError: { marginTop: 18 },
+  // prototype `.actions`: margin-top auto + padding-top 30, 10 between buttons
+  actions: { marginTop: 'auto', paddingTop: 30, gap: 10 },
   saveBtn: { overflow: 'hidden' },
   saveGradient: { minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  saveText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800', letterSpacing: 0.2 },
+  saveText: { color: '#FFFFFF' },
 });
