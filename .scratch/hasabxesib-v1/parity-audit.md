@@ -87,8 +87,10 @@ The prototypes show a bottom sheet: a grab handle, rounded top corners, a
 visible strip of the dimmed screen above it, and an open form stacked below the
 list in the same scroll. The app opens a full-height modal and swaps the list
 out for the form (`recurring.tsx`, `accounts.tsx`). That one difference
-accounts for most of the high rows on those screens. Which is intended is a
-decision, not a defect: see decision 2.
+accounts for most of the high rows on those screens. **Decided (2026-12-04):
+the app keeps its full-height screens for now.** The sheet rows in those three
+reports are accepted exceptions, and a bottom-sheet presentation is a
+candidate for a later wave.
 
 ### 3. Shared controls (fix once, every screen benefits)
 
@@ -131,8 +133,9 @@ token. Adding these tokens first would make the spacing rows cheaper to fix.
 
 ### 6. Elements the app shows that the prototypes do not
 
-The prototypes are static mockups and do not show editing or empty states, so
-most of these are probably needed. Each one is a decision, not a defect:
+The prototypes are static mockups and do not show editing or empty states.
+**Decided (2026-12-04): keep these elements.** Their rows are accepted
+exceptions:
 
 - Transactions: the "Filters" disclosure row, a Reset button in the empty state.
 - Budgets: the budget editor card (amount input with Cancel, Save, Delete) and
@@ -156,25 +159,33 @@ here as candidates for a separate decision:
   labels differ in wording (onboarding kicker and "Back" versus "Skip", "Your
   budgets" versus "Budgets", "Note" versus "Note (optional)").
 
-## Decisions needed before tickets
+## Decisions (user, 2026-12-04)
 
-1. **Display weight.** Space Grotesk is only published up to weight 700. The
-   specimen and the onboarding prototype use 700; the other prototypes write
-   800, which the app copied. Using 700 for every display role is the only
-   option that renders a real weight.
-2. **Sheet screens.** Adopt the prototype's bottom sheet with forms stacked
-   below the list, or keep the app's full-height modal that swaps the list out?
-3. **Extra elements.** Keep the elements in theme 6, or remove them to match
-   the prototypes?
-4. **Colors.** Bring the four dark-theme colors, the floating button gradient
-   and the dock shadow in line with the prototypes in this wave, or separately?
+1. **Display weight: 700** for every display role. Space Grotesk is only
+   published up to weight 700; the 800 written in most prototypes is not a
+   real weight.
+2. **Sheet screens: keep the app's full-height screens** for now. The rows
+   about sheet chrome, and about the form replacing the list, are accepted
+   exceptions in the transaction, recurring and accounts reports. A
+   bottom-sheet presentation is a candidate for a later wave.
+3. **Extra elements: keep them.** The elements in theme 6 stay, and their
+   rows are accepted exceptions.
+4. **Colors: separately.** Nothing under "Outside the three axes" belongs to
+   this wave; those items stay open for a later one.
+
+## Open question: the Reports spending ring
+
+The Reports prototype still draws the thin dashed ring. The app's solid pie
+was built later, at the user's request, so here the prototype is behind the
+app. The ring row in `parity/reports.md` stays on hold until the user says
+whether the solid pie stays.
 
 ## Suggested order for `/to-tickets`
 
 A starting point only; the breakdown is confirmed with the user there.
 
-1. Fonts and type tokens (theme 1). Every type row depends on it.
-2. Shared controls (theme 3), and spacing tokens first if wanted (theme 5).
-3. Screen-level layout (theme 4), one ticket per screen.
-4. The three sheet screens (theme 2), once decision 2 is made.
-5. Colors, if decision 4 puts them in this wave.
+1. Fonts and tokens (theme 1, plus the missing spacing and radius tokens from
+   theme 5). Every screen depends on it.
+2. Shared controls (theme 3).
+3. One ticket per screen, closing every row of that screen's report except
+   the accepted exceptions.

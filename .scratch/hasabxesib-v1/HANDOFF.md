@@ -81,7 +81,7 @@ Main findings:
 
 Colors were out of scope, but four dark-theme tokens, the floating button fill and the dock shadow differ from the prototypes.
 
-FOUR DECISIONS AWAIT THE USER (listed in parity-audit.md): display weight 700 or 800; bottom sheet or full-height modal; keep or remove app-only elements; colors in this wave or separately. After the decisions: run `/to-tickets` on `parity-audit.md`, then `/implement` per ticket in a fresh session, with device screenshots as proof. The audit changed no app code, and the gates were not re-run.
+USER DECISIONS (2026-12-04, recorded in parity-audit.md): display weight 700; KEEP the full-height transaction, recurring and accounts screens for now (a bottom-sheet presentation is a later candidate); KEEP the app-only elements; colors are a separate wave. Open question: the Reports prototype still shows the thin dashed ring, while the app has the solid pie the user asked for. Next: `/to-tickets` on `parity-audit.md`, then `/implement` per ticket in a fresh session, with device screenshots as proof. The audit changed no app code, and the gates were not re-run.
 
 ## Phase 4 progress (OVERSEER session dusk-overseer-glm53 drove tickets 21-33; main session spawned the deepseek children on its behalf — overseer is depth-limited and cannot start_session)
 
@@ -103,7 +103,7 @@ FOUR DECISIONS AWAIT THE USER (listed in parity-audit.md): display weight 700 or
 5b. NEW detached planning session `uiux-plan-glm53` (session 924c848b, model zai-glm-5-3, reasoning high, skill ui-ux-pro-max) is producing a UI/UX improvement PLAN at `.scratch/hasabxesib-v1/uiux-plan.md` (plan only, no code changes, no adb). USER DIRECTIVE: after current walkthrough tasks finish, break that plan into tickets via the `to-tickets` skill and implement with the `implement` skill using DIFFERENT subagents per ticket, implementation model = deepseek-v4-1-flash-1017. Do not start implementation yet.
 6. Known accepted deviations: hand-rolled charts (ADR-0005), form duplication transaction/recurring, `Money = number` unbranded.
 7. If output tokens approach ~300k, start a fresh session and hand off via this file (that's what this file is for).
-8. v2 candidates (only if user asks): per-account currencies, web target, cloud sync. Open question for user: none blocking; the double-"All" chips fix default (ticket 19 option 1) proceeds unless vetoed.
+8. v2 candidates (only if user asks): per-account currencies, web target, cloud sync. Deferred UI candidates (user, 2026-12-04): a bottom-sheet presentation for the transaction, recurring and accounts screens (full-height screens are kept for now); color alignment with the prototypes (four dark-theme tokens, floating button fill, dock shadow). Open question for user: none blocking; the double-"All" chips fix default (ticket 19 option 1) proceeds unless vetoed.
 
 ## OPEN: JSON import on Android — read fixed, restart-persistence anomaly remains (2026-11-26 ~22:00, device RZCY91BGC2P)
 
