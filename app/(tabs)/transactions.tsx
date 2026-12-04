@@ -1,14 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
-import { tabularNums } from '@/components/ui/tabular';
 import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
@@ -17,14 +15,20 @@ import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { addDays, monthKeyOf, parseISODate, toISODate } from '@/domain/dates';
+import { cssGradientPoints } from '@/domain/gradient';
 import { Transaction } from '@/domain/types';
 
 type ListItem = { kind: 'header'; date: string } | { kind: 'tx'; tx: Transaction };
 
-// Prototype fidelity: sky band bottom corners 28, grouped list surface 22.
-const SKY_RADIUS = 28;
-const LIST_RADIUS = 22;
 const HAIR = StyleSheet.hairlineWidth;
+/** The prototype paints the band `linear-gradient(165deg, …)`: near-vertical, leaning right. */
+const SKY_GRADIENT_ANGLE = 165;
+/** Category badge on a list row (prototype .cat-dot: a 38 circle with an 18 glyph). */
+const ROW_BADGE_SIZE = 38;
+const ROW_BADGE_GLYPH = 18;
+/** Empty-state ring around the glyph (prototype .ering: a 56 circle with a 26 glyph). */
+const EMPTY_RING_SIZE = 56;
+const EMPTY_RING_GLYPH = 26;
 /**
  * Space between the floating button's bottom edge and the dock card (prototype:
  * bottom 104 − 14 dock margin − 69 dock). The dock sits in flow under the screen
@@ -78,6 +82,7 @@ export default function TransactionsScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const c = theme.colors;
+  const { spacing, radii } = theme;
   const isDark = theme.scheme === 'dark';
   // Sky colors are fixed by the gradient, so the band owns its own palette (as on Home).
   const onSky = isDark ? '#F1F0FF' : '#171935';
@@ -86,6 +91,19 @@ export default function TransactionsScreen() {
   // Aurora opacity capped at 0.35 per plan §f.
   const auroraA = isDark ? 'rgba(129,140,248,0.35)' : 'rgba(99,102,241,0.22)';
   const auroraB = isDark ? 'rgba(192,132,252,0.30)' : 'rgba(168,85,247,0.18)';
+
+  // The prototype's 165deg line is laid out from the band's own size (see
+  // cssGradientPoints), so the band is measured once it is on screen; until
+  // then the ramp runs plain top to bottom.
+  const [skySize, setSkySize] = useState<{ width: number; height: number } | null>(null);
+  const onSkyLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setSkySize((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
+  }, []);
+  const skyPoints = useMemo(
+    () => (skySize ? cssGradientPoints(SKY_GRADIENT_ANGLE, skySize.width, skySize.height) : undefined),
+    [skySize],
+  );
 
   const months = useMemo(() => {
     const set = new Set(transactions.map((tx) => monthKeyOf(tx.date)));
@@ -172,13 +190,15 @@ export default function TransactionsScreen() {
         },
       ]}
     >
-      <Text style={[styles.chipText, { color: active ? c.accent : c.text }, active && styles.chipTextOn]}>{label}</Text>
+      <Text style={[active ? theme.type.body.chipLabelSelected : theme.type.body.chipLabel, { color: active ? c.accent : c.text }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 
   const filterGroup = (labelKey: Parameters<typeof t>[0], chips: React.ReactNode) => (
-    <View style={styles.filterGroup}>
-      <Text style={[styles.filterLabel, { color: c.textSecondary }]}>{t(labelKey)}</Text>
+    <View style={[styles.filterGroup, { marginHorizontal: spacing.inset }]}>
+      <Text style={[styles.filterLabel, theme.type.body.captionFilter, { color: c.textSecondary }]}>{t(labelKey)}</Text>
       <View style={styles.chipRow}>{chips}</View>
     </View>
   );
@@ -194,9 +214,10 @@ export default function TransactionsScreen() {
     <View>
       <LinearGradient
         colors={theme.colors.skyGradient}
-        start={{ x: 0.1, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={styles.sky}
+        start={skyPoints?.start}
+        end={skyPoints?.end}
+        onLayout={onSkyLayout}
+        style={[styles.sky, { borderBottomLeftRadius: radii.bandSm, borderBottomRightRadius: radii.bandSm }]}
       >
         <LinearGradient
           pointerEvents="none"
@@ -213,24 +234,24 @@ export default function TransactionsScreen() {
           style={[styles.aurora, styles.auroraB]}
         />
         <View style={styles.skyRow}>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.skyTitle, { color: onSky }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.skyTitle, theme.type.display.screenTitle, { color: onSky }]}>
             {t('transactions.title')}
           </Text>
           <View style={[styles.monthChip, { borderColor: onSkyBorder }]}>
-            <Text style={[styles.monthChipText, { color: onSky }]}>{monthLabel(chipMonthKey, locale, 'long')}</Text>
+            <Text style={[theme.type.body.monthChip, { color: onSky }]}>{monthLabel(chipMonthKey, locale, 'long')}</Text>
           </View>
         </View>
-        <Text style={[styles.skyCount, { color: onSkyMuted }]}>{countText}</Text>
+        <Text style={[styles.skyCount, theme.type.body.label, { color: onSkyMuted }]}>{countText}</Text>
       </LinearGradient>
 
-      <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.search, { marginHorizontal: spacing.inset, backgroundColor: c.surface, borderColor: c.border }]}>
         <Ionicons name="search-outline" size={18} color={c.textSecondary} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder={t('transactions.searchPlaceholder')}
           placeholderTextColor={c.textSecondary}
-          style={[styles.searchInput, { color: c.text }]}
+          style={[styles.searchInput, theme.type.body.fieldInput, { color: c.text }]}
         />
         {query !== '' ? (
           <Pressable
@@ -273,6 +294,7 @@ export default function TransactionsScreen() {
         style={({ pressed }) => [
           styles.disclosure,
           {
+            marginHorizontal: spacing.inset,
             backgroundColor: c.surface,
             borderColor: c.border,
             opacity: pressed ? PRESSED_OPACITY : 1,
@@ -281,9 +303,9 @@ export default function TransactionsScreen() {
       >
         <View style={styles.disclosureLabel}>
           <Ionicons name="options-outline" size={16} color={c.textSecondary} />
-          <Text style={[styles.disclosureText, { color: c.text }]}>{t('transactions.filters')}</Text>
+          <Text style={[theme.type.body.groupTitle, { color: c.text }]}>{t('transactions.filters')}</Text>
           {activeAdvanced > 0 ? (
-            <Text style={[styles.badge, { color: c.accent, backgroundColor: c.accentSoft }]}>
+            <Text style={[styles.badge, theme.type.body.captionDate, { color: c.accent, backgroundColor: c.accentSoft }]}>
               {t('transactions.activeFilters', { count: activeAdvanced })}
             </Text>
           ) : null}
@@ -291,8 +313,8 @@ export default function TransactionsScreen() {
         <Ionicons name={filtersOpen ? 'chevron-up' : 'chevron-down'} size={16} color={c.textSecondary} />
       </Pressable>
       {filtersOpen ? (
-        <View style={[styles.disclosureBody, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <Text style={[styles.filterLabel, { color: c.textSecondary }]}>{t('transactions.filterCategory')}</Text>
+        <View style={[styles.disclosureBody, { marginHorizontal: spacing.inset, backgroundColor: c.surface, borderColor: c.border }]}>
+          <Text style={[styles.filterLabel, theme.type.body.captionFilter, { color: c.textSecondary }]}>{t('transactions.filterCategory')}</Text>
           <View style={styles.chipRow}>
             {chip('cat-all', t('transactions.allCategories'), categoryFilter === 'all', () => setCategoryFilter('all'))}
             {categories.slice(0, 8).map((cat) =>
@@ -300,7 +322,7 @@ export default function TransactionsScreen() {
                 setCategoryFilter(categoryFilter === cat.id ? 'all' : cat.id)),
             )}
           </View>
-          <Text style={[styles.filterLabel, { color: c.textSecondary }]}>{t('transactions.filterAccount')}</Text>
+          <Text style={[styles.filterLabel, theme.type.body.captionFilter, { color: c.textSecondary }]}>{t('transactions.filterAccount')}</Text>
           <View style={styles.chipRow}>
             {chip('acc-all', t('transactions.allAccounts'), accountFilter === 'all', () => setAccountFilter('all'))}
             {accounts.map((a) => chip(`acc-${a.id}`, a.name, accountFilter === a.id, () => setAccountFilter(accountFilter === a.id ? 'all' : a.id)))}
@@ -311,7 +333,9 @@ export default function TransactionsScreen() {
   );
 
   return (
-    <Screen scroll={false} style={styles.screen} background={c.skyGradient[0]}>
+    // The band starts below the status bar with square top corners, so the
+    // safe-area strip and the page behind the list take the page background.
+    <Screen scroll={false} style={styles.screen} background={c.background}>
       <FlashList
         data={listData}
         style={styles.list}
@@ -327,14 +351,16 @@ export default function TransactionsScreen() {
               <Text
                 style={[
                   styles.dhead,
+                  theme.type.body.captionDate,
                   {
+                    marginHorizontal: spacing.inset,
                     backgroundColor: c.surface,
                     color: c.textSecondary,
                     borderColor: c.border,
                     borderLeftWidth: HAIR,
                     borderRightWidth: HAIR,
                   },
-                  isFirst && { borderTopWidth: HAIR, borderTopLeftRadius: LIST_RADIUS, borderTopRightRadius: LIST_RADIUS },
+                  isFirst && { borderTopWidth: HAIR, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
                 ]}
               >
                 {dateHeaderLabel(item.date)}
@@ -354,28 +380,27 @@ export default function TransactionsScreen() {
               style={({ pressed }) => [
                 styles.txRow,
                 {
+                  marginHorizontal: spacing.inset,
                   backgroundColor: c.surface,
                   borderColor: c.border,
                   borderLeftWidth: HAIR,
                   borderRightWidth: HAIR,
                   borderBottomWidth: HAIR,
                 },
-                isLast && {
-                  borderBottomLeftRadius: LIST_RADIUS,
-                  borderBottomRightRadius: LIST_RADIUS,
-                },
+                // The last row closes the surface: no separator under it.
+                isLast && { borderBottomWidth: 0, borderBottomLeftRadius: radii.lg, borderBottomRightRadius: radii.lg },
                 pressed ? { opacity: PRESSED_OPACITY } : null,
               ]}
             >
-              {cat ? <CategoryIcon icon={cat.icon} color={cat.color} /> : null}
+              {cat ? <CategoryIcon icon={cat.icon} color={cat.color} size={ROW_BADGE_GLYPH} badgeSize={ROW_BADGE_SIZE} /> : null}
               <View style={styles.flex}>
-                <Text numberOfLines={1} style={[styles.txTitle, { color: c.text }]}>
+                <Text numberOfLines={1} style={[theme.type.body.rowTitle, { color: c.text }]}>
                   {catName}
                   {tx.note ? ` · ${tx.note}` : ''}
                 </Text>
-                <Text style={[styles.txSub, { color: c.textSecondary }]}>{acc?.name ?? ''}</Text>
+                <Text style={[styles.txSub, theme.type.body.rowSubtitle, { color: c.textSecondary }]}>{acc?.name ?? ''}</Text>
               </View>
-              <Text style={[styles.txAmount, { color: tx.type === 'income' ? c.income : c.expense }]}>
+              <Text style={[theme.type.body.rowAmount, { color: tx.type === 'income' ? c.income : c.expense }]}>
                 {signed(tx.type === 'income' ? tx.amount : -tx.amount)}
               </Text>
             </Pressable>
@@ -383,13 +408,39 @@ export default function TransactionsScreen() {
         }}
         ListEmptyComponent={
           <View>
-            <View style={[styles.emptyCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <EmptyState
-                icon={hasFilters ? 'search-outline' : 'receipt-outline'}
-                title={hasFilters ? t('transactions.noResultsTitle') : t('transactions.emptyTitle')}
-                body={hasFilters ? t('transactions.noResultsBody') : t('transactions.emptyBody')}
-                action={hasFilters ? undefined : { label: t('transactions.add'), onPress: openAdd }}
-              />
+            {/* Prototype .empty: a bordered ring around the glyph, then the title and the body. */}
+            <View
+              style={[
+                styles.emptyCard,
+                {
+                  marginTop: spacing.inset,
+                  marginHorizontal: spacing.inset,
+                  paddingHorizontal: spacing.lg,
+                  backgroundColor: c.surface,
+                  borderColor: c.border,
+                  borderRadius: radii.lg,
+                  borderCurve: 'continuous',
+                },
+              ]}
+            >
+              <View
+                accessible={false}
+                style={[
+                  styles.emptyRing,
+                  { backgroundColor: c.surfaceElevated, borderColor: c.border, borderRadius: radii.full, borderCurve: 'continuous' },
+                ]}
+              >
+                <Ionicons name={hasFilters ? 'search-outline' : 'receipt-outline'} size={EMPTY_RING_GLYPH} color={c.textSecondary} />
+              </View>
+              <Text style={[theme.type.body.sectionTitle, styles.emptyCentered, { color: c.text }]}>
+                {hasFilters ? t('transactions.noResultsTitle') : t('transactions.emptyTitle')}
+              </Text>
+              <Text style={[styles.emptyBody, theme.type.body.emptyBody, styles.emptyCentered, { color: c.textSecondary }]}>
+                {hasFilters ? t('transactions.noResultsBody') : t('transactions.emptyBody')}
+              </Text>
+              {hasFilters ? null : (
+                <Button title={t('transactions.add')} variant="secondary" onPress={openAdd} style={styles.emptyAction} />
+              )}
             </View>
             {hasFilters ? (
               <Button title={t('common.reset')} variant="secondary" onPress={resetFilters} style={styles.resetAction} />
@@ -403,10 +454,10 @@ export default function TransactionsScreen() {
         style={({ pressed }) => [
           styles.fab,
           {
-            right: theme.spacing.inset,
-            bottom: FAB_DOCK_CLEARANCE - theme.spacing.dock,
+            right: spacing.inset,
+            bottom: FAB_DOCK_CLEARANCE - spacing.dock,
             backgroundColor: c.accent,
-            borderRadius: theme.radii.full,
+            borderRadius: radii.full,
             borderCurve: 'continuous',
             opacity: pressed ? PRESSED_OPACITY : 1,
           },
@@ -431,8 +482,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 18,
     paddingBottom: 24,
-    borderBottomLeftRadius: SKY_RADIUS,
-    borderBottomRightRadius: SKY_RADIUS,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
@@ -442,7 +491,7 @@ const styles = StyleSheet.create({
   auroraA: { height: 240, top: -90, transform: [{ rotate: '-12deg' }] },
   auroraB: { height: 200, bottom: -80, transform: [{ rotate: '9deg' }] },
   skyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  skyTitle: { flex: 1, fontSize: 30, fontWeight: '800', letterSpacing: -1, lineHeight: 32 },
+  skyTitle: { flex: 1 },
   monthChip: {
     borderWidth: 1,
     borderRadius: 9999,
@@ -451,8 +500,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     flexShrink: 0,
   },
-  monthChipText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3, ...tabularNums },
-  skyCount: { marginTop: 7, fontSize: 13, fontWeight: '600', ...tabularNums },
+  skyCount: { marginTop: 7 },
 
   // — search pill —
   search: {
@@ -460,18 +508,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     minHeight: 48,
-    marginHorizontal: 18,
     marginTop: 14,
     paddingHorizontal: 18,
     borderWidth: HAIR,
     borderRadius: 9999,
     borderCurve: 'continuous',
   },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
+  searchInput: { flex: 1, paddingVertical: 0 },
 
   // — filter chip groups —
-  filterGroup: { marginHorizontal: 18, marginTop: 14 },
-  filterLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 7 },
+  filterGroup: { marginTop: 14 },
+  filterLabel: { textTransform: 'uppercase', marginBottom: 7 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     flexDirection: 'row',
@@ -482,15 +529,12 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
     borderCurve: 'continuous',
   },
-  chipText: { fontSize: 14, fontWeight: '600' },
-  chipTextOn: { fontWeight: '700' },
 
   // — filters disclosure —
   disclosure: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: 18,
     marginTop: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -499,18 +543,14 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   disclosureLabel: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  disclosureText: { fontWeight: '700', fontSize: 13 },
   badge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    fontWeight: '700',
-    fontSize: 12,
     overflow: 'hidden',
     borderRadius: 9999,
     borderCurve: 'continuous',
   },
   disclosureBody: {
-    marginHorizontal: 18,
     marginTop: 10,
     paddingHorizontal: 16,
     paddingTop: 14,
@@ -522,40 +562,38 @@ const styles = StyleSheet.create({
 
   // — ONE grouped list surface, assembled across items: every item carries the
   // surface background + side hairlines, the first rounds the top, the last the
-  // bottom, and rows are split by hairline separators (prototype .txlist).
+  // bottom (with no separator under it, prototype .tx:last-child), and rows are
+  // split by hairline separators (prototype .txlist).
   dhead: {
-    marginHorizontal: 18,
     paddingHorizontal: 16,
     paddingTop: 13,
     paddingBottom: 5,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
     borderCurve: 'continuous',
   },
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginHorizontal: 18,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderCurve: 'continuous',
   },
-  txTitle: { fontSize: 15, fontWeight: '600' },
-  txSub: { fontSize: 12, marginTop: 2 },
-  txAmount: { fontSize: 15, fontWeight: '700', ...tabularNums },
+  txSub: { marginTop: 2 },
   flex: { flex: 1 },
 
-  // — empty state —
-  emptyCard: {
-    marginHorizontal: 18,
-    marginTop: 18,
-    padding: 12,
-    borderWidth: HAIR,
-    borderRadius: LIST_RADIUS,
-    borderCurve: 'continuous',
+  // — empty state (prototype .empty: 44 / 24 padding, a 56 ring, 14 to the title, 5 to the body) —
+  emptyCard: { paddingVertical: 44, borderWidth: HAIR, alignItems: 'center' },
+  emptyRing: {
+    width: EMPTY_RING_SIZE,
+    height: EMPTY_RING_SIZE,
+    borderWidth: 1,
+    marginBottom: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  emptyCentered: { textAlign: 'center' },
+  emptyBody: { marginTop: 5 },
+  emptyAction: { marginTop: 8, minWidth: 180 },
   resetAction: { alignSelf: 'center', marginTop: 16, marginBottom: 8 },
 
   // 58px, 18 from the right edge; the bottom offset keeps it FAB_DOCK_CLEARANCE above the dock card.
