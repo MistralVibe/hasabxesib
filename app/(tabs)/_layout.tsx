@@ -107,7 +107,8 @@ const styles = StyleSheet.create({
   dock: {
     flexDirection: 'row',
     padding: 8,
-    borderWidth: StyleSheet.hairlineWidth,
+    // the prototypes' 1px edge (a hairline renders thinner than 1dp on every scale)
+    borderWidth: 1,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 7 },
   itemLabel: { marginTop: 3 },

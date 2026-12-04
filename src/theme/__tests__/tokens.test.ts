@@ -157,6 +157,8 @@ describe('type roles: body (Inter)', () => {
     expect(body.fieldInput).toMatchObject({ fontSize: 15, fontWeight: '400' });
     // the date field value (transaction, recurring and accounts prototypes: 15 / 600)
     expect(body.fieldValue).toMatchObject({ fontSize: 15, fontWeight: '600' });
+    // the Settings currency-display value (prototype-settings.html `.currline b`: 13 / 700, tabular)
+    expect(body.labelBold).toMatchObject({ fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] });
   });
 
   it('tracks the uppercase captions and chips as the prototypes do', () => {

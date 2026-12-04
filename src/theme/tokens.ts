@@ -258,6 +258,8 @@ const bodyTokens = {
    * captions, account type. Tabular so the figures that use it stay aligned.
    */
   label: body('600', 13, { fontVariant: TABULAR }),
+  /** `label` at 700, still tabular: the Settings currency-display value ("TMT (0.00)"), selected 13px chips and Recurring's Skip link. */
+  labelBold: body('700', 13, { fontVariant: TABULAR }),
   /** Settings section captions (outside the cards). */
   captionSection: body('700', 12, { letterSpacing: 1.1, lineHeight: 16 }),
   /** Transactions date headers, Onboarding step labels and Recurring field labels. */

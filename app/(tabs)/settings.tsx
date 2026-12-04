@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
@@ -23,8 +23,6 @@ import Constants from 'expo-constants';
 
 /** Preset reminder times (24h "HH:MM"). Anything else is a custom time. */
 const REMINDER_PRESETS = ['18:00', '20:00', '21:00'];
-
-const BAND_RADIUS = 36;
 
 /** Parses "H:MM"/"HH:MM" into a 24h time, or null when it is not a real time. */
 function parseTime(value: string): { hour: number; minute: number } | null {
@@ -60,6 +58,18 @@ export default function SettingsScreen() {
   const [timeDraft, setTimeDraft] = useState(settings.reminderTime);
   const [customTimeOpen, setCustomTimeOpen] = useState(!REMINDER_PRESETS.includes(settings.reminderTime));
   const customTimeSelected = customTimeOpen || !REMINDER_PRESETS.includes(settings.reminderTime);
+
+  // Cards: the Settings prototype's 24 radius, 1px edge and 16/18 padding (the
+  // shared Card defaults to 22 and a hairline, so the screen sets its own).
+  const cardStyle: StyleProp<ViewStyle> = [
+    styles.card,
+    { borderRadius: theme.radii.card, borderCurve: 'continuous', paddingHorizontal: theme.spacing.inset, paddingVertical: theme.spacing.md },
+  ];
+  const manageCardStyle: StyleProp<ViewStyle> = [
+    styles.card,
+    styles.manageCard,
+    { borderRadius: theme.radii.card, borderCurve: 'continuous', paddingHorizontal: theme.spacing.md },
+  ];
 
   const toggleLock = async (value: boolean) => {
     if (value) {
@@ -169,8 +179,13 @@ export default function SettingsScreen() {
     ]);
   };
 
-  const optionRow = (options: { value: string; label: string }[], current: string, onChange: (v: string) => void) => (
-    <View style={styles.chips}>
+  const optionRow = (
+    options: { value: string; label: string }[],
+    current: string,
+    onChange: (v: string) => void,
+    style?: StyleProp<ViewStyle>,
+  ) => (
+    <View style={[styles.chips, style]}>
       {options.map((o) => {
         const selected = current === o.value;
         return (
@@ -193,12 +208,10 @@ export default function SettingsScreen() {
             ]}
           >
             <Text
-              style={{
-                color: selected ? c.accent : c.text,
-                fontSize: 14,
-                fontWeight: selected ? '700' : '600',
-                ...tabularNums,
-              }}
+              style={[
+                selected ? theme.type.body.chipLabelSelected : theme.type.body.chipLabel,
+                { color: selected ? c.accent : c.text },
+              ]}
             >
               {o.label}
             </Text>
@@ -208,16 +221,13 @@ export default function SettingsScreen() {
     </View>
   );
 
-  const dataButton = (
-    label: string,
-    icon: React.ComponentProps<typeof Ionicons>['name'],
-    onPress: () => void,
-    disabled: boolean,
-  ) => (
+  // The prototype's data buttons: a centred label only, no leading icon.
+  const dataButton = (title: string, onPress: () => void, disabled: boolean) => (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.dataBtn,
@@ -225,12 +235,12 @@ export default function SettingsScreen() {
           backgroundColor: c.accentSoft,
           borderRadius: theme.radii.full,
           borderCurve: 'continuous',
+          paddingHorizontal: theme.spacing.inset,
           opacity: disabled ? 0.5 : pressed ? PRESSED_OPACITY : 1,
         },
       ]}
     >
-      <Ionicons name={icon} size={17} color={c.accent} />
-      <Text style={[styles.dataBtnText, { color: c.accent }]}>{label}</Text>
+      <Text style={[theme.type.body.buttonLabel, { color: c.accent }]}>{disabled ? '…' : title}</Text>
     </Pressable>
   );
 
@@ -240,7 +250,14 @@ export default function SettingsScreen() {
         colors={theme.colors.skyGradient}
         start={{ x: 0.1, y: 0 }}
         end={{ x: 0.9, y: 1 }}
-        style={styles.band}
+        style={[
+          styles.band,
+          {
+            paddingBottom: theme.spacing.lg,
+            borderBottomLeftRadius: theme.radii.band,
+            borderBottomRightRadius: theme.radii.band,
+          },
+        ]}
       >
         <LinearGradient
           pointerEvents="none"
@@ -256,18 +273,19 @@ export default function SettingsScreen() {
           end={{ x: 0, y: 0 }}
           style={[styles.aurora, styles.auroraB]}
         />
-        <Text accessibilityRole="header" style={[styles.bandTitle, { color: onSky }]}>
+        <Text accessibilityRole="header" style={[theme.type.display.screenTitle, { color: onSky }]}>
           {t('settings.title')}
         </Text>
-        <Text style={[styles.bandSub, { color: onSkyMuted }]}>{t('settings.subtitle')}</Text>
+        <Text style={[theme.type.body.label, { color: onSkyMuted, marginTop: theme.spacing.xs }]}>{t('settings.subtitle')}</Text>
       </LinearGradient>
 
-      <View style={styles.content}>
-        <Text style={[styles.sect, { color: c.textSecondary }]}>{t('settings.appearance')}</Text>
-        <Card style={styles.card}>
-          <Text style={[styles.cap, { color: c.textSecondary }]}>{t('settings.theme')}</Text>
+      {/* 24 under the last card + the dock's own 14 margin = the prototype's 38 gap (the dock sits in flow). */}
+      <View style={{ paddingHorizontal: theme.spacing.inset, paddingBottom: theme.spacing.lg }}>
+        <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.appearance')}</Text>
+        <Card style={cardStyle}>
+          <Text style={[theme.type.body.label, { color: c.textSecondary }]}>{t('settings.theme')}</Text>
           {/* Live preview of the theme: the shared segmented control in its compact size, the selected segment filled with the accent gradient. */}
-          <View style={styles.seg}>
+          <View style={{ marginTop: theme.spacing.sm }}>
             <SegmentedControl
               size="compact"
               options={[
@@ -281,7 +299,9 @@ export default function SettingsScreen() {
               selectedGradient={[c.accent, c.accent2]}
             />
           </View>
-          <Text style={[styles.cap, styles.capGap, { color: c.textSecondary }]}>{t('settings.language')}</Text>
+          <Text style={[theme.type.body.label, { color: c.textSecondary, marginTop: theme.spacing.md }]}>
+            {t('settings.language')}
+          </Text>
           {optionRow(
             [
               { value: 'en', label: 'English' },
@@ -289,17 +309,16 @@ export default function SettingsScreen() {
             ],
             language,
             (v) => setLanguage(v as Language),
+            { marginTop: theme.spacing.sm },
           )}
-          <Text style={[styles.currline, { color: c.textSecondary }]}>
+          <Text style={[theme.type.body.small, { color: c.textSecondary, marginTop: theme.spacing.dock }]}>
             {t('settings.currencyDisplay')}:{' '}
-            <Text style={[styles.currlineValue, tabularNums, { color: c.text }]}>
-              {currency} ({money(0)})
-            </Text>
+            <Text style={[theme.type.body.labelBold, { color: c.text }]}>{currency} ({money(0)})</Text>
           </Text>
         </Card>
 
-        <Text style={[styles.sect, { color: c.textSecondary }]}>{t('settings.manage')}</Text>
-        <Card style={[styles.card, styles.manageCard]}>
+        <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.manage')}</Text>
+        <Card style={manageCardStyle}>
           <Pressable
             style={({ pressed }) => [styles.mrow, pressed && { opacity: PRESSED_OPACITY }]}
             onPress={() => router.push('/accounts')}
@@ -307,7 +326,7 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('settings.accounts')}
           >
-            <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.accounts')}</Text>
+            <Text style={[theme.type.body.rowTitleLg, { color: c.text }]}>{t('settings.accounts')}</Text>
             <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
           </Pressable>
           <View style={[styles.rowDivider, { borderTopColor: c.border }]} />
@@ -318,34 +337,34 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('settings.recurring')}
           >
-            <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.recurring')}</Text>
+            <Text style={[theme.type.body.rowTitleLg, { color: c.text }]}>{t('settings.recurring')}</Text>
             <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
           </Pressable>
         </Card>
 
-        <Text style={[styles.sect, { color: c.textSecondary }]}>{t('settings.security')}</Text>
-        <Card style={styles.card}>
-          <View style={styles.srow}>
+        <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.security')}</Text>
+        <Card style={cardStyle}>
+          <View style={[styles.srow, { gap: theme.spacing.dock }]}>
             <View style={styles.flex}>
-              <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.appLock')}</Text>
-              <Text style={[styles.rowSub, { color: c.textSecondary }]}>{t('settings.appLockBody')}</Text>
+              <Text style={[theme.type.body.rowTitleLg, { color: c.text }]}>{t('settings.appLock')}</Text>
+              <Text style={[theme.type.body.rowSubtitleLg, styles.rowSub, { color: c.textSecondary }]}>{t('settings.appLockBody')}</Text>
             </View>
             <Toggle value={settings.lockEnabled} onValueChange={toggleLock} accessibilityLabel={t('settings.appLock')} />
           </View>
         </Card>
 
-        <Text style={[styles.sect, { color: c.textSecondary }]}>{t('settings.reminders')}</Text>
-        <Card style={styles.card}>
-          <View style={styles.srow}>
+        <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.reminders')}</Text>
+        <Card style={cardStyle}>
+          <View style={[styles.srow, { gap: theme.spacing.dock }]}>
             <View style={styles.flex}>
-              <Text style={[styles.rowTitle, { color: c.text }]}>{t('settings.dailyReminder')}</Text>
-              <Text style={[styles.rowSub, { color: c.textSecondary }]}>{t('notifications.dailyReminderBody')}</Text>
+              <Text style={[theme.type.body.rowTitleLg, { color: c.text }]}>{t('settings.dailyReminder')}</Text>
+              <Text style={[theme.type.body.rowSubtitleLg, styles.rowSub, { color: c.textSecondary }]}>{t('notifications.dailyReminderBody')}</Text>
             </View>
             <Toggle value={settings.reminderEnabled} onValueChange={toggleReminder} accessibilityLabel={t('settings.dailyReminder')} />
           </View>
           {settings.reminderEnabled ? (
             <View style={styles.reminderBlock}>
-              <Text style={[styles.fieldLabel, { color: c.textSecondary }]}>
+              <Text style={[theme.type.body.label, { color: c.textSecondary }]}>
                 {t('settings.reminderTime')}
               </Text>
               {optionRow(
@@ -368,6 +387,7 @@ export default function SettingsScreen() {
                     accessibilityLabel={t('settings.reminderTime')}
                     accessibilityHint={t('settings.reminderTimeHint')}
                     style={[
+                      theme.type.body.fieldValue,
                       styles.timeInput,
                       { color: c.text, borderColor: c.border, borderRadius: theme.radii.sm, borderCurve: 'continuous', backgroundColor: surface2 },
                     ]}
@@ -383,30 +403,33 @@ export default function SettingsScreen() {
                       <Ionicons name="close" size={18} color={c.textSecondary} />
                     </Pressable>
                   ) : null}
-                  <Text style={[styles.hint, { color: c.textSecondary }]}>{t('settings.reminderTimeHint')}</Text>
+                  <Text style={[theme.type.body.small, styles.hint, { color: c.textSecondary }]}>{t('settings.reminderTimeHint')}</Text>
                 </>
               ) : null}
             </View>
           ) : null}
         </Card>
 
-        <Text style={[styles.sect, { color: c.textSecondary }]}>{t('settings.data')}</Text>
-        <Card style={styles.card}>
+        <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.data')}</Text>
+        <Card style={cardStyle}>
           <View style={styles.datacol}>
-            {dataButton(busy === 'csv' ? '…' : t('settings.exportCsv'), 'document-text-outline', doExportCsv, busy === 'csv')}
-            {dataButton(busy === 'json' ? '…' : t('settings.exportJson'), 'cloud-download-outline', doExportJson, busy === 'json')}
-            <View style={[styles.importSep, { borderTopColor: c.border }]} />
-            {dataButton(t('settings.importJson'), 'cloud-upload-outline', doImport, false)}
-            <Text style={[styles.warn, { color: c.warning }]}>{t('settings.importConfirmBody')}</Text>
+            {dataButton(t('settings.exportCsv'), doExportCsv, busy === 'csv')}
+            {dataButton(t('settings.exportJson'), doExportJson, busy === 'json')}
+            {/* 14 above the line (plus the 10 gap = the prototype's 24) and 14 below it. */}
+            <View style={[styles.importSep, { borderTopColor: c.border, marginTop: theme.spacing.dock, paddingTop: theme.spacing.dock }]} />
+            {dataButton(t('settings.importJson'), doImport, false)}
+            <Text style={[theme.type.body.warning, { color: c.warning, marginTop: theme.spacing.sm, marginHorizontal: theme.spacing.xs }]}>
+              {t('settings.importConfirmBody')}
+            </Text>
           </View>
         </Card>
 
-        <Text style={[styles.sect, { color: c.textSecondary }]}>{t('settings.about')}</Text>
-        <Card style={styles.card}>
+        <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.about')}</Text>
+        <Card style={cardStyle}>
           <View style={styles.aboutRow}>
             <View style={styles.flex}>
-              <Text style={[styles.aboutName, { color: c.text }]}>HasabXesib</Text>
-              <Text style={[styles.aboutVersion, tabularNums, { color: c.textSecondary }]}>
+              <Text style={[theme.type.body.rowTitleBold, { color: c.text }]}>HasabXesib</Text>
+              <Text style={[theme.type.body.small, styles.aboutVersion, { color: c.textSecondary }]}>
                 {t('settings.version', { version: Constants.expoConfig?.version ?? '1.0.0' })}
               </Text>
             </View>
@@ -425,6 +448,8 @@ export default function SettingsScreen() {
   );
 }
 
+// Type sizes, weights and families come from theme.type.* (spread first, then
+// colour); the static entries below hold only layout and values without a token.
 const styles = StyleSheet.create({
   screen: { padding: 0 },
 
@@ -432,9 +457,6 @@ const styles = StyleSheet.create({
   band: {
     paddingHorizontal: 22,
     paddingTop: 10,
-    paddingBottom: 24,
-    borderBottomLeftRadius: BAND_RADIUS,
-    borderBottomRightRadius: BAND_RADIUS,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
@@ -443,83 +465,69 @@ const styles = StyleSheet.create({
   aurora: { position: 'absolute', left: -70, right: -70 },
   auroraA: { height: 280, top: -140, transform: [{ rotate: '-12deg' }] },
   auroraB: { height: 240, bottom: -110, transform: [{ rotate: '9deg' }] },
-  bandTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -1 },
-  bandSub: { fontSize: 13, fontWeight: '600', marginTop: 4 },
 
   // — sections: caption titles outside the cards —
-  content: { paddingHorizontal: 18, paddingBottom: 96 },
   sect: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.1,
     textTransform: 'uppercase',
     marginTop: 20,
     marginBottom: 10,
   },
 
-  // — cards —
-  card: { borderRadius: 24, borderCurve: 'continuous', paddingHorizontal: 18, paddingVertical: 16 },
-  manageCard: { paddingHorizontal: 16, paddingVertical: 6 },
-  cap: { fontSize: 13, fontWeight: '600' },
-  capGap: { marginTop: 16 },
-  currline: { fontSize: 13, marginTop: 14 },
-  currlineValue: { fontWeight: '700' },
+  // — cards: 1px edge; radius, curve and padding come from the theme (see cardStyle) —
+  card: { borderWidth: 1 },
+  manageCard: { paddingVertical: 6 },
+  rowSub: { marginTop: 3 },
 
-  // — theme segmented control (the shared one; 8 above it per the prototype) —
-  seg: { marginTop: 8 },
-
-  // — chips (language + reminder times) —
+  // — chips (language + reminder times): 12 x 20 padding, the label centred in the 44 minimum —
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  chip: { paddingHorizontal: 16, paddingVertical: 11, minHeight: 44, borderWidth: StyleSheet.hairlineWidth },
+  chip: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    minHeight: 44,
+    borderWidth: 1,
+  },
 
-  // — manage rows —
+  // — manage rows: 2 inside the card's 16, so the text sits 18 from the card edge —
   mrow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
     paddingVertical: 15,
+    paddingHorizontal: 2,
     minHeight: 52,
   },
-  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth },
-  rowTitle: { fontSize: 16, fontWeight: '600' },
-  rowSub: { fontSize: 13, marginTop: 3, lineHeight: 18 },
+  rowDivider: { borderTopWidth: 1 },
 
   // — setting rows with a caption + switch —
-  srow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  srow: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
 
   // — reminder block (t31) —
   reminderBlock: { marginTop: 12, gap: 10 },
-  fieldLabel: { fontSize: 13, fontWeight: '600' },
   timeInput: {
     alignSelf: 'flex-start',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontWeight: '700',
     ...tabularNums,
   },
-  hint: { fontSize: 13, marginTop: 2 },
+  hint: { marginTop: 2 },
 
   // — data buttons (import visually separated, destructive-replace warning) —
   datacol: { gap: 10 },
   dataBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
     minHeight: 46,
     paddingVertical: 13,
-    paddingHorizontal: 18,
   },
-  dataBtnText: { fontSize: 15, fontWeight: '700' },
-  importSep: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 4, paddingTop: 14 },
-  warn: { fontSize: 12.5, fontWeight: '600', marginTop: 8, marginHorizontal: 4, lineHeight: 17 },
+  importSep: { borderTopWidth: 1 },
 
   // — about —
   aboutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  aboutName: { fontSize: 16, fontWeight: '700' },
-  aboutVersion: { fontSize: 13, marginTop: 2 },
+  aboutVersion: { marginTop: 2 },
   leaf: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
 });
