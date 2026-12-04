@@ -173,19 +173,33 @@ here as candidates for a separate decision:
 4. **Colors: separately.** Nothing under "Outside the three axes" belongs to
    this wave; those items stay open for a later one.
 
-## Open question: the Reports spending ring
+## Decided later: the Reports spending ring stays a solid pie
 
 The Reports prototype still draws the thin dashed ring. The app's solid pie
 was built later, at the user's request, so here the prototype is behind the
-app. The ring row in `parity/reports.md` stays on hold until the user says
-whether the solid pie stays.
+app. On 2026-12-04 the user decided that the solid pie stays: the ring row in
+`parity/reports.md` is an accepted exception.
 
-## Suggested order for `/to-tickets`
+## Tickets
 
-A starting point only; the breakdown is confirmed with the user there.
+The breakdown was approved on 2026-12-04. The tickets are in the `issues`
+folder, numbered in dependency order:
 
-1. Fonts and tokens (theme 1, plus the missing spacing and radius tokens from
-   theme 5). Every screen depends on it.
-2. Shared controls (theme 3).
-3. One ticket per screen, closing every row of that screen's report except
-   the accepted exceptions.
+| Ticket | Title | Blocked by | Closes the rows of |
+|---|---|---|---|
+| 42 | Fonts and design tokens | none | Type roles and shared spacing (foundation report) |
+| 43 | Shared controls match the prototypes | 42 | The shared-control rows across the reports |
+| 44 | Home matches its prototype | 42, 43 | `parity/home.md` |
+| 45 | Transactions matches its prototype | 42, 43 | `parity/transactions.md` |
+| 46 | Budgets matches its prototype | 42, 43 | `parity/budgets.md` |
+| 47 | Reports matches its prototype | 42, 43 | `parity/reports.md`, except the solid pie |
+| 48 | Settings matches its prototype | 42, 43 | `parity/settings.md` |
+| 49 | Onboarding matches its prototype | 42 | `parity/onboarding.md` |
+| 50 | Transaction screen matches its prototype | 42, 43 | `parity/transaction-modal.md` |
+| 51 | Recurring matches its prototype | 42, 43 | `parity/recurring.md`, except the sheet rows |
+| 52 | Accounts and transfers matches its prototype | 42, 43 | `parity/accounts.md`, except the sheet rows |
+
+The frontier is ticket 42. Once it is done, tickets 43 and 49 can start, and
+the other screen tickets follow 43. Each screen ticket is worked in a fresh
+session with `/implement`, and closes with device screenshots next to the
+prototype.

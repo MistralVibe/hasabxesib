@@ -68,7 +68,7 @@ Device evidence (RZCY91BGC2P, LAN URL, 0 logcat errors in every shot): /tmp/shot
 
 Gates at HEAD (post 0a860dc): tsc clean, eslint 0 problems, jest green (75 tests), CI=1 expo export --platform android exit 0 (web export not re-run this phase).
 
-## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: `/to-tickets`
+## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: `/implement` ticket 42
 
 After Phase 5 the prototypes moved on (type direction 02, e5b7c81) and the Reports pie was reworked in the app (2e744d3, 55f9490, 54b3c98). A fresh audit compared every screen with its latest prototype on layout, type and spacing: `.scratch/hasabxesib-v1/parity-audit.md` (index, totals, cross-screen themes, decisions) plus one row-by-row report per screen in `.scratch/hasabxesib-v1/parity/*.md`. Totals: 422 elements checked, 247 match, 175 differ (21 high, 77 medium, 77 low visibility).
 
@@ -81,7 +81,7 @@ Main findings:
 
 Colors were out of scope, but four dark-theme tokens, the floating button fill and the dock shadow differ from the prototypes.
 
-USER DECISIONS (2026-12-04, recorded in parity-audit.md): display weight 700; KEEP the full-height transaction, recurring and accounts screens for now (a bottom-sheet presentation is a later candidate); KEEP the app-only elements; colors are a separate wave. Open question: the Reports prototype still shows the thin dashed ring, while the app has the solid pie the user asked for. Next: `/to-tickets` on `parity-audit.md`, then `/implement` per ticket in a fresh session, with device screenshots as proof. The audit changed no app code, and the gates were not re-run.
+USER DECISIONS (2026-12-04, recorded in parity-audit.md): display weight 700; KEEP the full-height transaction, recurring and accounts screens for now (a bottom-sheet presentation is a later candidate); KEEP the app-only elements; colors are a separate wave. Open question resolved: the Reports solid pie STAYS (user decision; the prototype's thin dashed ring is not adopted). Tickets 42-52 are published in `.scratch/hasabxesib-v1/issues/` (breakdown approved 2026-12-04): 42 fonts + design tokens (the frontier), 43 shared controls (blocked by 42), 44-52 one per screen (blocked by 42 and 43; 49 Onboarding by 42 only). Work each with `/implement` in a fresh session, with device screenshots as proof. The audit changed no app code, and the gates were not re-run.
 
 ## Phase 4 progress (OVERSEER session dusk-overseer-glm53 drove tickets 21-33; main session spawned the deepseek children on its behalf — overseer is depth-limited and cannot start_session)
 
