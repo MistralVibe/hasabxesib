@@ -185,6 +185,10 @@ describe('type roles: body (Inter)', () => {
     expect(body.segmentLabelSmSelected).toMatchObject({ fontSize: 14, fontWeight: '700' });
   });
 
+
+  it('sizes the amount currency caption (Recurring: 11 / 700 / 1.2)', () => {
+    expect(body.amountCurrency).toMatchObject({ fontSize: 11, fontWeight: '700', letterSpacing: 1.2 });
+  });
   it('keeps tabular numerals on the generic tokens that carry figures (counts, helpers, bar meta)', () => {
     for (const role of ['label', 'small', 'captionBudget'] as const) {
       expect([role, body[role].fontVariant]).toEqual([role, ['tabular-nums']]);

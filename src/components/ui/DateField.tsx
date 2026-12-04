@@ -198,14 +198,14 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  // the prototype's form label: 16 above (theme.spacing.md), 9 below, 2 left
-  labelAbove: { marginBottom: 9, marginLeft: 2 },
+  // the prototype's form label: 16 above (theme.spacing.md), 9 below, 2 left, uppercase (Recurring's START DATE)
+  labelAbove: { marginBottom: 9, marginLeft: 2, textTransform: 'uppercase' },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     minHeight: 54,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   fieldText: { flex: 1 },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },

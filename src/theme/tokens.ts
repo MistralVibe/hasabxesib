@@ -285,6 +285,8 @@ const bodyTokens = {
   monthChip: body('700', 12, { letterSpacing: 0.3, fontVariant: TABULAR }),
   /** Home and Reports currency chips. */
   currencyChip: body('700', 11, { letterSpacing: 0.4 }),
+  /** Currency code under the Recurring centered amount (`.amount .cur`). */
+  amountCurrency: body('700', 11, { letterSpacing: 1.2 }),
   /** Home "+X this month". */
   deltaChip: body('700', 12.5, { fontVariant: TABULAR }),
   /** Reports legend percent. */

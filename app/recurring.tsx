@@ -37,11 +37,17 @@ const FREQUENCY_LABEL_KEY = {
 /** Occurrences shown per rule in the scheduled queue. */
 const QUEUE_SIZE = 3;
 
-/* Prototype (prototype-recurring-modal.html) radii — not in theme tokens. */
-const RULE_RADIUS = 24; // .rulecard
-const AMOUNT_RADIUS = 22; // .amount
+/* Prototype (prototype-recurring-modal.html) values that no theme token carries. */
 const SEG_RADIUS = 16; // .seg div
-const FIELD_RADIUS = 18; // .field
+/** Screen scroll insets (`.scroll`: 14 top, 26 bottom; the 18 sides are theme.spacing.inset). */
+const SCROLL_TOP = 14;
+const SCROLL_BOTTOM = 26;
+/** The rule row's category badge (`.cat-dot`); the shared default is 36. */
+const RULE_BADGE_SIZE = 38;
+/** The note input inside its bordered row: the prototype's 48px field minus the row's two 1px edges. */
+const NOTE_INPUT_MIN_HEIGHT = 46;
+/** Added to the header's 12: the prototype's 22 above the form title. */
+const FORM_TITLE_TOP = 10;
 
 function isValidISODate(iso: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
@@ -141,9 +147,10 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
     ]);
   };
 
+  // The form has no container gap: each block carries the prototype's own margin.
   return (
-    <View style={{ gap: 12 }}>
-      <Text style={[styles.formTitle, { color: c.text }]}>
+    <View>
+      <Text style={[theme.type.body.sectionTitle, styles.formTitle, { color: c.text }]}>
         {existing ? t('recurring.edit') : t('recurring.add')}
       </Text>
 
@@ -172,11 +179,10 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
               ]}
             >
               <Text
-                style={{
-                  color: on ? tint : c.textSecondary,
-                  fontSize: theme.type.legacy.caption,
-                  fontWeight: on ? '700' : '600',
-                }}
+                style={[
+                  on ? theme.type.body.segmentLabelSmSelected : theme.type.body.segmentLabelSm,
+                  { color: on ? tint : c.textSecondary },
+                ]}
               >
                 {label}
               </Text>
@@ -191,7 +197,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
           {
             backgroundColor: c.surface,
             borderColor: errors.amount ? c.danger : c.border,
-            borderRadius: AMOUNT_RADIUS,
+            borderRadius: theme.radii.lg,
             borderCurve: 'continuous',
           },
         ]}
@@ -202,151 +208,154 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
           placeholder={t('common.amount')}
           placeholderTextColor={c.textSecondary}
           keyboardType="decimal-pad"
-          style={[styles.bigInput, { color: c.text }]}
+          accessibilityLabel={t('common.amount')}
+          style={[theme.type.display.amountInputSm, styles.bigInput, { color: c.text }]}
         />
-        <Text style={[styles.amountCur, { color: c.textSecondary }, tabularNums]}>
+        <Text style={[theme.type.body.amountCurrency, styles.amountCur, { color: c.textSecondary }]}>
           {useSettingsStore.getState().settings.currency}
         </Text>
       </View>
       {errors.amount ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.amount}</Text>
+        <Text accessibilityLiveRegion="polite" style={[theme.type.body.small, styles.fieldError, { color: c.danger }]}>{errors.amount}</Text>
       ) : null}
       {amount !== null ? (
-        <Text style={[{ color: c.textSecondary, fontSize: theme.type.legacy.caption }, tabularNums]}>
+        <Text style={[theme.type.body.small, styles.fieldError, { color: c.textSecondary }]}>
           ≈ {money(toMinor(amountInput, useSettingsStore.getState().settings.currency) ?? 0)}
         </Text>
       ) : null}
 
-      <Text style={[styles.label, { color: c.textSecondary }]}>{t('common.category')}</Text>
+      <Text style={[theme.type.body.captionDate, styles.label, { color: c.textSecondary }]}>{t('common.category')}</Text>
       <View style={styles.chips}>
-        {visibleCategories.map((cat) => (
-          <Pressable
-            key={cat.id}
-            onPress={() => { setCategoryId(cat.id); clearErrors(); }}
-            hitSlop={CHIP_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={cat.nameKey ? t(cat.nameKey as never) : cat.name}
-            accessibilityState={{ selected: categoryId === cat.id }}
-            style={({ pressed }) => [
-              styles.chip,
-              {
-                borderColor: categoryId === cat.id ? cat.color : c.border,
-                backgroundColor: categoryId === cat.id ? `${cat.color}22` : c.surface,
-                borderRadius: theme.radii.full,
-                borderCurve: 'continuous',
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              },
-            ]}
-          >
-            <CategoryIcon icon={cat.icon} color={cat.color} size={16} bare />
-            <Text style={{ color: c.text, fontSize: theme.type.legacy.caption, fontWeight: '600', marginLeft: 7 }}>
-              {cat.nameKey ? t(cat.nameKey as never) : cat.name}
-            </Text>
-          </Pressable>
-        ))}
+        {visibleCategories.map((cat) => {
+          const on = categoryId === cat.id;
+          const name = cat.nameKey ? t(cat.nameKey as never) : cat.name;
+          return (
+            <Pressable
+              key={cat.id}
+              onPress={() => { setCategoryId(cat.id); clearErrors(); }}
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={name}
+              accessibilityState={{ selected: on }}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  borderColor: on ? cat.color : c.border,
+                  backgroundColor: on ? `${cat.color}22` : c.surface,
+                  borderRadius: theme.radii.full,
+                  borderCurve: 'continuous',
+                  opacity: pressed ? PRESSED_OPACITY : 1,
+                },
+              ]}
+            >
+              <CategoryIcon icon={cat.icon} color={cat.color} size={16} bare />
+              <Text style={[theme.type.body.chipLabelSm, { color: c.text }]}>{name}</Text>
+            </Pressable>
+          );
+        })}
       </View>
       {errors.category ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.category}</Text>
+        <Text accessibilityLiveRegion="polite" style={[theme.type.body.small, styles.fieldError, { color: c.danger }]}>{errors.category}</Text>
       ) : null}
 
-      <Text style={[styles.label, { color: c.textSecondary }]}>{t('common.account')}</Text>
+      <Text style={[theme.type.body.captionDate, styles.label, { color: c.textSecondary }]}>{t('common.account')}</Text>
       <View style={styles.chips}>
-        {accounts.map((a) => (
-          <Pressable
-            key={a.id}
-            onPress={() => { setAccountId(a.id); clearErrors(); }}
-            hitSlop={CHIP_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={a.name}
-            accessibilityState={{ selected: accountId === a.id }}
-            style={({ pressed }) => [
-              styles.chip,
-              {
-                borderColor: accountId === a.id ? c.accent : c.border,
-                backgroundColor: accountId === a.id ? c.accentSoft : c.surface,
-                borderRadius: theme.radii.full,
-                borderCurve: 'continuous',
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: accountId === a.id ? c.accent : c.text,
-                fontSize: theme.type.legacy.caption,
-                fontWeight: accountId === a.id ? '700' : '600',
-              }}
+        {accounts.map((a) => {
+          const on = accountId === a.id;
+          return (
+            <Pressable
+              key={a.id}
+              onPress={() => { setAccountId(a.id); clearErrors(); }}
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={a.name}
+              accessibilityState={{ selected: on }}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  borderColor: on ? c.accent : c.border,
+                  backgroundColor: on ? c.accentSoft : c.surface,
+                  borderRadius: theme.radii.full,
+                  borderCurve: 'continuous',
+                  opacity: pressed ? PRESSED_OPACITY : 1,
+                },
+              ]}
             >
-              {a.name}
-            </Text>
-          </Pressable>
-        ))}
+              <Text style={[on ? theme.type.body.labelBold : theme.type.body.chipLabelSm, { color: on ? c.accent : c.text }]}>
+                {a.name}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
       {errors.account ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.account}</Text>
+        <Text accessibilityLiveRegion="polite" style={[theme.type.body.small, styles.fieldError, { color: c.danger }]}>{errors.account}</Text>
       ) : null}
 
-      <Text style={[styles.label, { color: c.textSecondary }]}>{t('recurring.frequency')}</Text>
+      <Text style={[theme.type.body.captionDate, styles.label, { color: c.textSecondary }]}>{t('recurring.frequency')}</Text>
       <View style={styles.chips}>
-        {FREQUENCIES.map((f) => (
-          <Pressable
-            key={f}
-            onPress={() => setFrequency(f)}
-            hitSlop={CHIP_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={t(FREQUENCY_LABEL_KEY[f])}
-            accessibilityState={{ selected: frequency === f }}
-            style={({ pressed }) => [
-              styles.chip,
-              {
-                borderColor: frequency === f ? c.accent : c.border,
-                backgroundColor: frequency === f ? c.accentSoft : c.surface,
-                borderRadius: theme.radii.full,
-                borderCurve: 'continuous',
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: frequency === f ? c.accent : c.text,
-                fontSize: theme.type.legacy.caption,
-                fontWeight: frequency === f ? '700' : '600',
-              }}
+        {FREQUENCIES.map((f) => {
+          const on = frequency === f;
+          return (
+            <Pressable
+              key={f}
+              onPress={() => setFrequency(f)}
+              hitSlop={CHIP_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={t(FREQUENCY_LABEL_KEY[f])}
+              accessibilityState={{ selected: on }}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  borderColor: on ? c.accent : c.border,
+                  backgroundColor: on ? c.accentSoft : c.surface,
+                  borderRadius: theme.radii.full,
+                  borderCurve: 'continuous',
+                  opacity: pressed ? PRESSED_OPACITY : 1,
+                },
+              ]}
             >
-              {t(FREQUENCY_LABEL_KEY[f])}
-            </Text>
-          </Pressable>
-        ))}
+              <Text style={[on ? theme.type.body.labelBold : theme.type.body.chipLabelSm, { color: on ? c.accent : c.text }]}>
+                {t(FREQUENCY_LABEL_KEY[f])}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <DateField label={t('recurring.startDate')} value={startDate} onChange={(v) => { setStartDate(v); clearErrors(); }} />
 
       {errors.date ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: c.danger, fontSize: theme.type.legacy.caption }}>{errors.date}</Text>
+        <Text accessibilityLiveRegion="polite" style={[theme.type.body.small, styles.fieldError, { color: c.danger }]}>{errors.date}</Text>
       ) : null}
 
-      <TextInput
-        value={note}
-        onChangeText={(v) => { setNote(v); clearErrors(); }}
-        placeholder={t('common.note')}
-        placeholderTextColor={c.textSecondary}
+      {/* the prototype's note `.field`: an 18px leading icon, a 10 gap, then the text */}
+      <View
         style={[
-          styles.input,
+          styles.field,
           {
-            color: c.text,
-            borderColor: c.border,
             backgroundColor: c.surface,
-            borderRadius: FIELD_RADIUS,
+            borderColor: c.border,
+            borderRadius: theme.radii.field,
             borderCurve: 'continuous',
           },
         ]}
-      />
+      >
+        <Ionicons name="reorder-three-outline" size={18} color={c.textSecondary} />
+        <TextInput
+          value={note}
+          onChangeText={(v) => { setNote(v); clearErrors(); }}
+          placeholder={t('common.note')}
+          placeholderTextColor={c.textSecondary}
+          accessibilityLabel={t('common.note')}
+          style={[theme.type.body.fieldValue, styles.noteInput, { color: c.text }]}
+        />
+      </View>
 
       <Pressable
         onPress={save}
         accessibilityRole="button"
-        style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+        style={({ pressed }) => [styles.saveWrap, pressed && { opacity: PRESSED_OPACITY }]}
       >
         <LinearGradient
           colors={[c.accent, c.accent2]}
@@ -363,16 +372,16 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
             },
           ]}
         >
-          <Text style={styles.saveText}>{t('common.save')}</Text>
+          <Text style={[theme.type.body.buttonLg, styles.saveText]}>{t('common.save')}</Text>
         </LinearGradient>
       </Pressable>
-      {existing ? <Button title={t('common.delete')} variant="danger" onPress={confirmDelete} /> : null}
+      {existing ? <Button title={t('common.delete')} variant="danger" onPress={confirmDelete} style={styles.deleteBtn} /> : null}
       <Pressable
         onPress={onClose}
         accessibilityRole="button"
         style={({ pressed }) => [styles.cancelBtn, pressed && { opacity: PRESSED_OPACITY }]}
       >
-        <Text style={[styles.cancelText, { color: c.textSecondary }]}>{t('common.cancel')}</Text>
+        <Text style={[theme.type.body.buttonGhost, { color: c.textSecondary }]}>{t('common.cancel')}</Text>
       </Pressable>
     </View>
   );
@@ -411,9 +420,9 @@ export default function RecurringScreen() {
 
   return (
     <View ref={containerRef} style={styles.flex}>
-      <Screen style={{ paddingBottom: theme.spacing.md + keyboardInset }}>
+      <Screen style={{ paddingTop: SCROLL_TOP, paddingHorizontal: theme.spacing.inset, paddingBottom: SCROLL_BOTTOM + keyboardInset }}>
         <View style={styles.header}>
-          <Text style={[styles.headerTitle, { color: c.text, fontSize: theme.type.legacy.title }]}>{t('recurring.title')}</Text>
+          <Text style={[theme.type.display.screenTitle, { color: c.text }]}>{t('recurring.title')}</Text>
           <Pressable
             onPress={() => (formMode.open ? closeForm() : openForm())}
             accessibilityRole="button"
@@ -429,7 +438,7 @@ export default function RecurringScreen() {
               },
             ]}
           >
-            <Ionicons name={formMode.open ? 'close' : 'add'} size={20} color={c.accent} />
+            <Ionicons name={formMode.open ? 'close' : 'add'} size={22} color={c.accent} />
           </Pressable>
         </View>
 
@@ -451,6 +460,7 @@ export default function RecurringScreen() {
                   const category = categoryById(rule.categoryId);
                   const account = accountById(rule.accountId);
                   const queue = rule.isActive ? queueFor(rule, today) : [];
+                  const title = rule.note || (category?.nameKey ? t(category.nameKey as never) : category?.name ?? t('recurring.title'));
                   return (
                     <View
                       key={rule.id}
@@ -459,7 +469,7 @@ export default function RecurringScreen() {
                         {
                           backgroundColor: c.surface,
                           borderColor: c.border,
-                          borderRadius: RULE_RADIUS,
+                          borderRadius: theme.radii.card,
                           borderCurve: 'continuous',
                         },
                       ]}
@@ -468,49 +478,40 @@ export default function RecurringScreen() {
                         onPress={() => openForm(rule.id)}
                         hitSlop={ROW_HIT_SLOP}
                         accessibilityRole="button"
-                        accessibilityLabel={rule.note || (category?.nameKey ? t(category.nameKey as never) : category?.name ?? t('recurring.title'))}
+                        accessibilityLabel={title}
                         style={({ pressed }) => [styles.ruleRow, pressed && { opacity: PRESSED_OPACITY }]}
                       >
-                        {category ? <CategoryIcon icon={category.icon} color={category.color} /> : null}
+                        {category ? <CategoryIcon icon={category.icon} color={category.color} badgeSize={RULE_BADGE_SIZE} /> : null}
                         <View style={styles.flex}>
-                          <Text style={{ color: c.text, fontSize: theme.type.legacy.body, fontWeight: '600' }}>
-                            {rule.note || (category?.nameKey ? t(category.nameKey as never) : category?.name ?? t('recurring.title'))}
-                          </Text>
-                          <Text style={{ color: c.textSecondary, fontSize: theme.type.legacy.caption, fontWeight: '500' }}>
+                          <Text style={[theme.type.body.rowTitleLg, { color: c.text }]}>{title}</Text>
+                          <Text style={[theme.type.body.rowSubtitleMd, styles.ruleSubtitle, { color: c.textSecondary }]}>
                             {t(FREQUENCY_LABEL_KEY[rule.frequency])}
                             {account ? ` · ${account.name}` : ''}
                             {' · '}
                             {t('recurring.nextOn', { date: rule.nextDueDate })}
                           </Text>
                         </View>
-                        <Text
-                          style={{
-                            color: rule.type === 'income' ? c.income : c.expense,
-                            fontSize: theme.type.legacy.body,
-                            fontWeight: '700',
-                            ...tabularNums,
-                          }}
-                        >
+                        <Text style={[theme.type.body.rowAmountLg, { color: rule.type === 'income' ? c.income : c.expense }]}>
                           {signed(rule.type === 'income' ? rule.amount : -rule.amount)}
                         </Text>
                       </Pressable>
 
                       <View style={[styles.queue, { borderTopColor: c.border }]}>
-                        <Text style={[styles.queueCaption, { color: c.textSecondary }]}>
+                        <Text style={[theme.type.body.captionQueue, styles.queueCaption, { color: c.textSecondary }]}>
                           {t('recurring.upcoming')}
                         </Text>
                         {queue.length === 0 ? (
-                          <Text style={{ color: c.textSecondary, fontSize: theme.type.legacy.caption }}>{t('recurring.emptyUpcoming')}</Text>
+                          <Text style={[theme.type.body.small, { color: c.textSecondary }]}>{t('recurring.emptyUpcoming')}</Text>
                         ) : (
                           queue.map((date, i) => (
                             <View
                               key={date}
                               style={[
                                 styles.queueRow,
-                                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+                                i > 0 && { borderTopWidth: 1, borderTopColor: c.border },
                               ]}
                             >
-                              <Text style={{ color: c.textSecondary, fontSize: theme.type.legacy.caption, fontWeight: '500', ...tabularNums }}>
+                              <Text style={[theme.type.body.rowSubtitleMd, tabularNums, { color: c.textSecondary }]}>
                                 {t('recurring.dueOn', { date })}
                               </Text>
                               <Pressable
@@ -520,7 +521,8 @@ export default function RecurringScreen() {
                                 hitSlop={TEXT_HIT_SLOP}
                                 style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
                               >
-                                <Text style={{ color: c.accent, fontSize: theme.type.legacy.caption, fontWeight: '700' }}>
+                                {/* 13 / 700, the weight the prototype gives its selected small chips */}
+                                <Text style={[theme.type.body.labelBold, { color: c.accent }]}>
                                   {t('recurring.skip')}
                                 </Text>
                               </Pressable>
@@ -542,28 +544,35 @@ export default function RecurringScreen() {
 }
 
 const styles = StyleSheet.create({
+  // list
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  headerTitle: { fontWeight: '800', letterSpacing: -1 },
-  headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  ruleCard: { marginBottom: 12, borderWidth: StyleSheet.hairlineWidth },
+  headerAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  /** The queue's 4 below plus the card's 6 = the prototype's 10 bottom inset. */
+  ruleCard: { marginBottom: 12, paddingBottom: 6, borderWidth: 1 },
   ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
-  queue: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
-  queueCaption: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 2 },
+  ruleSubtitle: { marginTop: 1 },
+  queue: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
+  queueCaption: { marginBottom: 2, textTransform: 'uppercase' },
   queueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   flex: { flex: 1 },
-  formTitle: { fontSize: 15, fontWeight: '700', marginLeft: 2 },
-  segRow: { flexDirection: 'row', gap: 8 },
-  seg: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  amountCard: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingTop: 16, paddingBottom: 12, alignItems: 'center' },
-  bigInput: { fontSize: 44, fontWeight: '800', letterSpacing: -2, textAlign: 'center', paddingVertical: 0, width: '100%' },
-  amountCur: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2, marginTop: 8 },
-  input: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, fontWeight: '600' },
-  label: { marginTop: 16, marginBottom: 9, marginLeft: 2, fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderWidth: StyleSheet.hairlineWidth },
-  saveBtn: { height: 54, alignItems: 'center', justifyContent: 'center' },
-  saveText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', letterSpacing: 0.2 },
-  cancelBtn: { height: 50, alignItems: 'center', justifyContent: 'center' },
-  cancelText: { fontSize: 15, fontWeight: '600' },
   close: { marginTop: 8 },
+  // form (the prototype's own margins; the form has no container gap)
+  formTitle: { marginTop: FORM_TITLE_TOP, marginBottom: 12, marginLeft: 2 },
+  segRow: { flexDirection: 'row', gap: 8 },
+  seg: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  amountCard: { marginTop: 12, borderWidth: 1, paddingHorizontal: 12, paddingTop: 16, paddingBottom: 12, alignItems: 'center' },
+  bigInput: { width: '100%', paddingVertical: 0, textAlign: 'center' },
+  amountCur: { marginTop: 8 },
+  fieldError: { marginTop: 4 },
+  /** 16 above, 9 below, 2 left (`.label`); the role supplies 12 / 700 / 0.3. */
+  label: { marginTop: 16, marginBottom: 9, marginLeft: 2, textTransform: 'uppercase' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingLeft: 14, borderWidth: 1 },
+  noteInput: { flex: 1, minHeight: NOTE_INPUT_MIN_HEIGHT, paddingRight: 14, paddingVertical: 12 },
+  saveWrap: { marginTop: 20 },
+  saveBtn: { height: 54, alignItems: 'center', justifyContent: 'center' },
+  saveText: { color: '#FFFFFF' },
+  deleteBtn: { marginTop: 12 },
+  cancelBtn: { marginTop: 8, height: 50, alignItems: 'center', justifyContent: 'center' },
 });
