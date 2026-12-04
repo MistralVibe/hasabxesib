@@ -4,10 +4,10 @@
 
 **Blocked by:** 42 (Fonts and design tokens), 43 (Shared controls match the prototypes).
 
-**Status:** ready-for-agent
+**Status:** code complete (2026-12-04). Open items: the end-of-phase phone pass (dark and light screenshots next to the prototype: band corners and the strip above it, summary card 18 below the band, list-then-chips order, Space Grotesk title / figure / percent with Inter elsewhere, the selected chip and the editor, the "All" list) and the wave's Android export, which the orchestrator runs once after this wave. Shared files touched with the smallest change: two type roles added to `src/theme/tokens.ts` (`body.rowStatus`, `body.rowMeta`: the Budgets 12.5px status and meta lines, which no existing role carried) with their expectations in `src/theme/__tests__/tokens.test.ts`. Rows left unchanged and the reasons are listed in the commit message and in the implementer's report (title line box 32 from the shared `display.screenTitle` role; the month chip's 0.3 tracking from `body.monthChip`; the 10/12 minimum gaps; the aurora washes; the "Your budgets" heading copy; the dock shadow, a colour item).
 
-- [ ] Every row in the Budgets report is resolved, or is listed in the commit message as an accepted exception with its reason (kept by user decision, an artifact of the static prototype page, or a pure color difference left to the color wave)
-- [ ] The budget list is shown before the "New budget" chips; the summary card no longer overlaps the dusk band
-- [ ] The budget editor and the list of spending without a budget are still present and working
-- [ ] Existing behavior stays intact (budget create, edit and delete, status colors, notifications); touch targets of at least 44, accessibility labels and tabular amounts are preserved; no new native dependency (ADR-0005)
-- [ ] Device screenshots next to the prototype, in dark and light; gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed
+- [x] Every row in the Budgets report is resolved, or is listed in the commit message as an accepted exception with its reason (kept by user decision, an artifact of the static prototype page, or a pure color difference left to the color wave)
+- [x] The budget list is shown before the "New budget" chips; the summary card no longer overlaps the dusk band
+- [x] The budget editor and the list of spending without a budget are still present and working
+- [x] Existing behavior stays intact (budget create, edit and delete, status colors, notifications); touch targets of at least 44, accessibility labels and tabular amounts are preserved; no new native dependency (ADR-0005)
+- [ ] Device screenshots next to the prototype, in dark and light — **deferred to the end-of-phase phone pass (user decision, see HANDOFF.md)**. Code gates run by the implementer: `npx tsc --noEmit` clean, `npx eslint .` clean, `npx jest` green apart from another ticket's in-progress suite; `CI=1 npx expo export --platform android` is run by the orchestrator once after this wave; committed to main, never pushed

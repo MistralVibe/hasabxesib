@@ -185,6 +185,11 @@ describe('type roles: body (Inter)', () => {
     expect(body.segmentLabelSmSelected).toMatchObject({ fontSize: 14, fontWeight: '700' });
   });
 
+  it('sizes the Budgets status and meta lines 12.5 (700 / 600), tabular for the figures they carry', () => {
+    expect(body.rowStatus).toMatchObject({ fontSize: 12.5, fontWeight: '700', fontVariant: ['tabular-nums'] });
+    expect(body.rowMeta).toMatchObject({ fontSize: 12.5, fontWeight: '600', fontVariant: ['tabular-nums'] });
+  });
+
 
   it('sizes the amount currency caption (Recurring: 11 / 700 / 1.2)', () => {
     expect(body.amountCurrency).toMatchObject({ fontSize: 11, fontWeight: '700', letterSpacing: 1.2 });

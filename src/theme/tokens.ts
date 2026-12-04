@@ -237,6 +237,10 @@ const bodyTokens = {
   rowTitle: body('600', 15),
   /** Budgets row names (the one screen that sets 15.5). */
   rowTitleMd: body('600', 15.5),
+  /** Budgets row status label ("On track"); tabular for the amounts the unbudgeted rows show in its place. */
+  rowStatus: body('700', 12.5, { fontVariant: TABULAR }),
+  /** Budgets row and summary meta lines and section action (the screen that sets 12.5 / 600). */
+  rowMeta: body('600', 12.5, { fontVariant: TABULAR }),
   /** Settings and Recurring rule row titles. */
   rowTitleLg: body('600', 16),
   /** Accounts row names and the Settings About title. */
