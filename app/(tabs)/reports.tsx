@@ -584,8 +584,8 @@ export default function ReportsScreen() {
     : t('reports.a11yTrendEmpty');
 
   return (
-    <Screen scroll={false} style={styles.screen} background={c.skyGradient[0]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+    <Screen scroll={false} style={styles.screen} background={c.background}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: theme.spacing.xxl }]}>
         {/* — compact dusk band; the month card straddles its bottom edge — */}
         <LinearGradient
           colors={c.skyGradient}
@@ -782,7 +782,7 @@ export default function ReportsScreen() {
 
         {/* — biggest transactions: one grouped surface — */}
         {biggest.length > 0 ? (
-          <Card style={[styles.card, styles.lastCard, { boxShadow: cardShadow }]}>
+          <Card style={[styles.card, { boxShadow: cardShadow }]}>
             <CardTitle title={t('reports.biggest')} color={c.text} />
             <View style={styles.txs}>
             {biggest.map((tx: Transaction, index) => {
@@ -819,7 +819,9 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   screen: { padding: 0 },
-  scrollContent: { flexGrow: 1, paddingBottom: 96 },
+  // The tab dock sits in the page flow under the scroll (not over it), so the
+  // scroll ends 26 below its last card, as in the prototype.
+  scrollContent: { flexGrow: 1 },
   flex: { flex: 1 },
 
   // — compact dusk band —
@@ -885,7 +887,6 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     paddingHorizontal: 20,
   },
-  lastCard: { marginBottom: 26 },
   // The shared sectionTitle role; only Reports tracks its heading by -0.1.
   cardTitle: { letterSpacing: -0.1 },
   cardCaption: { marginTop: 3 },

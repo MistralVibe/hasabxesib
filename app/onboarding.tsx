@@ -130,10 +130,10 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView
-      // The dusk hero paints the safe-area strip on the welcome step (like Home);
-      // step 2 is a plain background band.
+      // The status-bar strip sits on the page background in the prototype; the
+      // dusk hero starts below it with square top corners (like Home).
       edges={['top']}
-      style={[styles.root, { backgroundColor: step === 'currency' ? theme.colors.skyGradient[0] : theme.colors.background }]}
+      style={[styles.root, { backgroundColor: theme.colors.background }]}
     >
       <View style={[styles.step, { backgroundColor: theme.colors.background }]}>
         {step === 'currency' ? (

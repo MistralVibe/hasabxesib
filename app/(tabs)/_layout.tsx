@@ -33,14 +33,12 @@ function TabDock({ state, descriptors, navigateToTab, insets }: TabDockProps) {
     // The dock sits in flow under the screens, with the prototype's 14px margin
     // on every side (14 above the home-indicator inset at the bottom).
     <View
-      style={[
-        {
-          paddingHorizontal: theme.spacing.dock,
-          paddingTop: theme.spacing.dock,
-          paddingBottom: insets.bottom + theme.spacing.dock,
-          backgroundColor: c.background,
-        },
-      ]}
+      style={{
+        paddingHorizontal: theme.spacing.dock,
+        paddingTop: theme.spacing.dock,
+        paddingBottom: insets.bottom + theme.spacing.dock,
+        backgroundColor: c.background,
+      }}
     >
       <View
         style={[

@@ -72,7 +72,15 @@ describe('architecture tripwires', () => {
     expect(button).not.toContain('theme.shadows.fab');
 
     const fabOwners = sourceFiles.filter((file) => fs.readFileSync(file, 'utf8').includes('theme.shadows.fab'));
-    expect(fabOwners.map((file) => path.relative(ROOT, file))).toEqual([path.join('app', '(tabs)', 'home.tsx')]);
+    expect(fabOwners.map((file) => path.relative(ROOT, file))).toEqual([
+      path.join('src', 'components', 'ui', 'FloatingAddButton.tsx'),
+    ]);
+    // Every floating add button goes through that one component.
+    const fabUsers = sourceFiles.filter((file) => /FloatingAddButton\b/.test(fs.readFileSync(file, 'utf8')) && !file.endsWith('FloatingAddButton.tsx'));
+    expect(fabUsers.map((file) => path.relative(ROOT, file)).sort()).toEqual([
+      path.join('app', '(tabs)', 'home.tsx'),
+      path.join('app', '(tabs)', 'transactions.tsx'),
+    ]);
   });
 
   it('names font families only through the type tokens (a literal elsewhere silently falls back to the system font)', () => {

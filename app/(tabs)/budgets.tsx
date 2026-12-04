@@ -160,7 +160,7 @@ export default function BudgetsScreen() {
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.lg }]}
         keyboardShouldPersistTaps="handled"
       >
         {/* — compact dusk header band — */}
@@ -485,7 +485,9 @@ export default function BudgetsScreen() {
 const styles = StyleSheet.create({
   screen: { padding: 0 },
   // Floating TabDock clearance, matching the other full-bleed tabs.
-  content: { flexGrow: 1, paddingBottom: 96 },
+  // The tab dock sits in the page flow under the scroll, so the content ends
+  // 24 above it (the prototype's margin under the last section).
+  content: { flexGrow: 1 },
   flex: { flex: 1 },
 
   // — compact dusk band (top padding, bottom padding and the 36 corners come from the theme) —

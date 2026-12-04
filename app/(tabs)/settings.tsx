@@ -245,7 +245,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <Screen style={styles.screen} background={c.skyGradient[0]}>
+    <Screen style={styles.screen} background={c.background}>
       <LinearGradient
         colors={theme.colors.skyGradient}
         start={{ x: 0.1, y: 0 }}

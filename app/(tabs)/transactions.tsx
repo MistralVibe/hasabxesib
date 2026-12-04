@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { FloatingAddButton } from '@/components/ui/FloatingAddButton';
 import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
@@ -20,7 +21,6 @@ import { Transaction } from '@/domain/types';
 
 type ListItem = { kind: 'header'; date: string } | { kind: 'tx'; tx: Transaction };
 
-const HAIR = StyleSheet.hairlineWidth;
 /** The prototype paints the band `linear-gradient(165deg, …)`: near-vertical, leaning right. */
 const SKY_GRADIENT_ANGLE = 165;
 /** Category badge on a list row (prototype .cat-dot: a 38 circle with an 18 glyph). */
@@ -29,13 +29,6 @@ const ROW_BADGE_GLYPH = 18;
 /** Empty-state ring around the glyph (prototype .ering: a 56 circle with a 26 glyph). */
 const EMPTY_RING_SIZE = 56;
 const EMPTY_RING_GLYPH = 26;
-/**
- * Space between the floating button's bottom edge and the dock card (prototype:
- * bottom 104 − 14 dock margin − 69 dock). The dock sits in flow under the screen
- * with a 14px top margin (theme.spacing.dock), so the button's own bottom offset
- * is this clearance less that margin.
- */
-const FAB_DOCK_CLEARANCE = 21;
 
 // Hermes-safe: Intl.DateTimeFormat exists, Intl.DisplayNames / supportedValuesOf do not.
 const dateFmtCache = new Map<string, Intl.DateTimeFormat>();
@@ -357,10 +350,10 @@ export default function TransactionsScreen() {
                     backgroundColor: c.surface,
                     color: c.textSecondary,
                     borderColor: c.border,
-                    borderLeftWidth: HAIR,
-                    borderRightWidth: HAIR,
+                    borderLeftWidth: 1,
+                    borderRightWidth: 1,
                   },
-                  isFirst && { borderTopWidth: HAIR, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
+                  isFirst && { borderTopWidth: 1, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
                 ]}
               >
                 {dateHeaderLabel(item.date)}
@@ -383,9 +376,9 @@ export default function TransactionsScreen() {
                   marginHorizontal: spacing.inset,
                   backgroundColor: c.surface,
                   borderColor: c.border,
-                  borderLeftWidth: HAIR,
-                  borderRightWidth: HAIR,
-                  borderBottomWidth: HAIR,
+                  borderLeftWidth: 1,
+                  borderRightWidth: 1,
+                  borderBottomWidth: 1,
                 },
                 // The last row closes the surface: no separator under it.
                 isLast && { borderBottomWidth: 0, borderBottomLeftRadius: radii.lg, borderBottomRightRadius: radii.lg },
@@ -449,24 +442,10 @@ export default function TransactionsScreen() {
         }
       />
 
-      <Pressable
+      <FloatingAddButton
         onPress={() => router.push({ pathname: '/transaction', params: {} })}
-        style={({ pressed }) => [
-          styles.fab,
-          {
-            right: spacing.inset,
-            bottom: FAB_DOCK_CLEARANCE - spacing.dock,
-            backgroundColor: c.accent,
-            borderRadius: radii.full,
-            borderCurve: 'continuous',
-            opacity: pressed ? PRESSED_OPACITY : 1,
-          },
-        ]}
-        accessibilityRole="button"
         accessibilityLabel={t('transactions.add')}
-      >
-        <Ionicons name="add" size={30} color={c.accentText} />
-      </Pressable>
+      />
     </Screen>
   );
 }
@@ -510,7 +489,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     marginTop: 14,
     paddingHorizontal: 18,
-    borderWidth: HAIR,
+    borderWidth: 1,
     borderRadius: 9999,
     borderCurve: 'continuous',
   },
@@ -525,7 +504,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 44,
     paddingHorizontal: 18,
-    borderWidth: HAIR,
+    borderWidth: 1,
     borderRadius: 9999,
     borderCurve: 'continuous',
   },
@@ -538,7 +517,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderWidth: HAIR,
+    borderWidth: 1,
     borderRadius: 16,
     borderCurve: 'continuous',
   },
@@ -555,15 +534,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 6,
-    borderWidth: HAIR,
+    borderWidth: 1,
     borderRadius: 16,
     borderCurve: 'continuous',
   },
 
   // — ONE grouped list surface, assembled across items: every item carries the
-  // surface background + side hairlines, the first rounds the top, the last the
+  // surface background + 1px side edges, the first rounds the top, the last the
   // bottom (with no separator under it, prototype .tx:last-child), and rows are
-  // split by hairline separators (prototype .txlist).
+  // split by 1px separators (prototype .txlist).
   dhead: {
     paddingHorizontal: 16,
     paddingTop: 13,
@@ -582,7 +561,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
 
   // — empty state (prototype .empty: 44 / 24 padding, a 56 ring, 14 to the title, 5 to the body) —
-  emptyCard: { paddingVertical: 44, borderWidth: HAIR, alignItems: 'center' },
+  emptyCard: { paddingVertical: 44, borderWidth: 1, alignItems: 'center' },
   emptyRing: {
     width: EMPTY_RING_SIZE,
     height: EMPTY_RING_SIZE,
@@ -595,11 +574,4 @@ const styles = StyleSheet.create({
   emptyBody: { marginTop: 5 },
   emptyAction: { marginTop: 8, minWidth: 180 },
   resetAction: { alignSelf: 'center', marginTop: 16, marginBottom: 8 },
-
-  // 58px, 18 from the right edge; the bottom offset keeps it FAB_DOCK_CLEARANCE above the dock card.
-  fab: {
-    position: 'absolute', width: 58, height: 58,
-    alignItems: 'center', justifyContent: 'center',
-    boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.3)',
-  },
 });

@@ -227,8 +227,12 @@ describe('type roles: body (Inter)', () => {
 describe('spacing and radii additions (ticket 42)', () => {
   const theme = buildTheme('light');
 
-  it('adds the 18 inset next to the existing spacing scale', () => {
-    expect(theme.spacing).toEqual({ xs: 4, sm: 8, md: 16, inset: 18, lg: 24, xl: 36, dock: 14 });
+  it('adds the 18 inset and the 26 section gap next to the existing spacing scale', () => {
+    expect(theme.spacing).toEqual({ xs: 4, sm: 8, md: 16, inset: 18, lg: 24, xxl: 26, xl: 36, dock: 14 });
+  });
+
+  it('gives the prototype\'s 26 gap a token (form fields, the space under the last card)', () => {
+    expect(theme.spacing.xxl).toBe(26);
   });
 
   it('gives the tab dock its prototype margin (14 on every side, ticket 43)', () => {

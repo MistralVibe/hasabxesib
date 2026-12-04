@@ -68,7 +68,7 @@ function GradientPill({
   );
 }
 
-/** Quiet secondary pill — surface + hairline (prototype .pill.surf). */
+/** Quiet secondary pill — surface + 1px edge (prototype .pill.surf). */
 function SurfacePill({
   title, onPress, disabled = false, style,
 }: { title: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -85,7 +85,7 @@ function SurfacePill({
         {
           backgroundColor: c.surface,
           borderColor: c.border,
-          borderWidth: StyleSheet.hairlineWidth,
+          borderWidth: 1,
           opacity: disabled ? 0.5 : pressed ? PRESSED_OPACITY : 1,
         },
         style,
@@ -152,8 +152,8 @@ export default function AccountsScreen() {
   const [fromId, setFromId] = useState<string | undefined>(accounts[0]?.id);
   const [toId, setToId] = useState<string | undefined>(accounts[1]?.id);
   const [amount, setAmount] = useState('');
-  const [tNote, setTNote] = useState('');
-  const [tDate, setTDate] = useState(startOfDayISO(new Date()));
+  const [transferNote, setTransferNote] = useState('');
+  const [transferDate, setTransferDate] = useState(startOfDayISO(new Date()));
   const [errors, setErrors] = useState<FormErrors>({});
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -229,9 +229,9 @@ export default function AccountsScreen() {
     });
     if (!fromId || !toId || fromId === toId) return;
     if (minor === null || minor <= 0) return;
-    const result = addTransfer({ fromAccountId: fromId, toAccountId: toId, amount: minor, note: tNote, date: tDate });
+    const result = addTransfer({ fromAccountId: fromId, toAccountId: toId, amount: minor, note: transferNote, date: transferDate });
     if (!result.ok) { setErrors({ general: t(`errors.${result.error}` as never) }); return; }
-    setMode('list'); setAmount(''); setTNote(''); setErrors({});
+    setMode('list'); setAmount(''); setTransferNote(''); setErrors({});
     Alert.alert(t('accounts.transferSavedTitle'), t('accounts.transferSaved'));
   };
 
@@ -313,7 +313,7 @@ export default function AccountsScreen() {
                       accessibilityLabel={`${a.name}, ${money(balanceOf(a.id))}`}
                       style={({ pressed }) => [
                         styles.row,
-                        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+                        !isLast && { borderBottomWidth: 1, borderBottomColor: c.border },
                         pressed && { opacity: PRESSED_OPACITY },
                       ]}
                     >
@@ -493,11 +493,11 @@ export default function AccountsScreen() {
                 <Text style={[theme.type.body.small, styles.amountNote, { color: c.textSecondary }]}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
               ) : null}
             </View>
-            <DateField label={t('common.date')} labelPlacement="inline" value={tDate} onChange={setTDate} />
+            <DateField label={t('common.date')} labelPlacement="inline" value={transferDate} onChange={setTransferDate} />
             <View style={[styles.fieldWrap, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
               <Ionicons name="document-text-outline" size={19} color={c.textSecondary} />
               <TextInput
-                value={tNote} onChangeText={(v) => { setTNote(v); clearErrors(); }}
+                value={transferNote} onChangeText={(v) => { setTransferNote(v); clearErrors(); }}
                 placeholder={t('transactions.notePlaceholder')} placeholderTextColor={c.textSecondary}
                 style={[theme.type.body.fieldInput, styles.fieldInput, { color: c.text }]}
               />
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
   // — total balance card (prototype .totalcard: 20 inset, radius 24) —
   totalCard: {
     marginTop: 10,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingHorizontal: 20,
   },
   // The figure and its unit are sibling texts: React Native has no vertical-align
@@ -533,10 +533,10 @@ const styles = StyleSheet.create({
   totalRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 3 },
   totalBig: { flex: 1 },
 
-  // — one grouped surface, hairline rows (prototype .acclist/.acc) —
+  // — one grouped surface, 1px row separators (prototype .acclist/.acc) —
   group: {
     marginTop: 12,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
   // — quiet form surface (prototype .formcard: a 10 gap between blocks; inset, radius
   //   and the 16 bottom padding come from the tokens, see formCardStyle) —
   formCard: {
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     gap: 10,
   },
   // the prototype's h3 has 12 under it: the card's 10 gap + 2
@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 16,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   fieldWrap: {
     height: 50,
@@ -583,7 +583,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 16,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   fieldInput: { flex: 1 },
 
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderRadius: 9999,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

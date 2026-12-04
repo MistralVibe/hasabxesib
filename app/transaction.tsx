@@ -291,7 +291,19 @@ export default function TransactionModal() {
         </View>
 
         {/* note — the prototype's `.field`: a leading icon, a 12 gap, then the text */}
-        <View style={[styles.fieldRow, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <View
+          style={[
+            styles.fieldRow,
+            {
+              marginTop: theme.spacing.xxl,
+              paddingHorizontal: theme.spacing.md,
+              borderRadius: theme.radii.field,
+              borderCurve: 'continuous',
+              backgroundColor: c.surface,
+              borderColor: c.border,
+            },
+          ]}
+        >
           <Ionicons name="reorder-three-outline" size={18} color={c.textSecondary} />
           <TextInput
             value={note}
@@ -303,8 +315,8 @@ export default function TransactionModal() {
           />
         </View>
 
-        {/* date */}
-        <View style={{ marginTop: theme.spacing.lg }}>
+        {/* date — the prototype's `.field`: 26 above */}
+        <View style={{ marginTop: theme.spacing.xxl }}>
           <DateField value={date} onChange={setDate} />
         </View>
 
@@ -372,16 +384,12 @@ const styles = StyleSheet.create({
   fieldError: { marginTop: 8 },
   // the prototype's `.field` (note): 54 tall, 16 inset, radius 18, 1px edge, icon-to-text gap 12
   fieldRow: {
-    marginTop: 26,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     minHeight: 54,
-    paddingHorizontal: 16,
     paddingVertical: 14,
     borderWidth: 1,
-    borderRadius: 18,
-    borderCurve: 'continuous',
   },
   fieldInput: { flex: 1, paddingVertical: 0 },
   generalError: { marginTop: 18 },

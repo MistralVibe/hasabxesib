@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { BudgetRing } from '@/components/ui/BudgetRing';
+import { FAB_DOCK_CLEARANCE, FAB_SIZE, FloatingAddButton } from '@/components/ui/FloatingAddButton';
 import { PRESSED_OPACITY, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TranslationPath, useI18n } from '@/i18n';
@@ -30,14 +31,6 @@ const RING_INSET = 3;
 /** Category badge diameter (prototype `.cat-dot`). */
 const CATEGORY_BADGE = 38;
 const COUNT_UP_MS = 900;
-const FAB_SIZE = 58;
-/**
- * Space between the floating button's bottom edge and the dock card (prototype:
- * bottom 104 − 14 dock margin − 69 dock). The dock sits in flow under the screen
- * with a 14px top margin (theme.spacing.dock), so the button's own bottom offset
- * is this clearance less that margin.
- */
-const FAB_DOCK_CLEARANCE = 21;
 /**
  * The currency code before the balance is raised so its baseline sits 22 above
  * the figure's (prototype `vertical-align: 22px`). Side by side in a row that is
@@ -361,25 +354,10 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <Pressable
+      <FloatingAddButton
         onPress={() => router.push({ pathname: '/transaction', params: {} })}
-        style={({ pressed }) => [
-          styles.fab,
-          theme.shadows.fab,
-          {
-            right: spacing.inset,
-            bottom: fabBottom,
-            backgroundColor: c.accent,
-            borderRadius: radii.full,
-            borderCurve: 'continuous',
-            opacity: pressed ? PRESSED_OPACITY : 1,
-          },
-        ]}
-        accessibilityRole="button"
         accessibilityLabel={t('home.addTransaction')}
-      >
-        <Ionicons name="add" size={30} color={c.accentText} />
-      </Pressable>
+      />
     </Screen>
   );
 }
@@ -429,11 +407,4 @@ const styles = StyleSheet.create({
   singleRowGroup: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   rowPressed: { opacity: 0.85 },
-
-  // 58px, 18 from the right edge; the bottom offset keeps it FAB_DOCK_CLEARANCE above the dock card.
-  fab: {
-    position: 'absolute', width: FAB_SIZE, height: FAB_SIZE,
-    alignItems: 'center', justifyContent: 'center',
-    boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.3)',
-  },
 });
