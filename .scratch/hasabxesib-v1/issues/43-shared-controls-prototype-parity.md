@@ -4,9 +4,9 @@
 
 **Blocked by:** 42 (Fonts and design tokens), because the label sizes and weights come from the type tokens.
 
-**Status:** ready-for-agent
+**Status:** code complete (2026-12-04), commit `0a9e9d4`. Open items: the end-of-phase phone pass (screenshots of each control on a screen that uses it, dark and light) and the wave's Android export, which the orchestrator runs once after this wave. The commit message lists every report row left for a later ticket and the reasons: recurring row 23 and accounts row 19 (the recurring and accounts prototypes show a 48 and a 50 tall date field; the shared field keeps the one size this ticket names, at least 54); recurring row 17 (the recurring type control is a different control in its prototype, not the shared segmented control); the hairline-versus-1px border rows and the 38 pixel row badges (per-screen rows); settings row 8 (the About card's distance to the dock is the screen's own bottom padding). Decision made without asking: "brought in line with the shared one" is read as "use the shared component", so the Settings theme control renders the shared `SegmentedControl` in a compact size that keeps the Settings prototype's own metrics (40 tall, 14 labels, no gutter, gradient on the selected segment).
 
-- [ ] Each control matches the values quoted for it in the parity reports (transaction, recurring and accounts reports for the segmented control, the date field and the chip icons; Settings report for the toggle; every tab report for the dock; Home and Transactions reports for the floating action button)
-- [ ] Every control keeps a touch target of at least 44 and its accessibility role, label and state
-- [ ] The screens that use the controls keep working; no new native dependency (ADR-0005)
-- [ ] Device screenshots of each control on a screen that uses it, in dark and light; gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed
+- [x] Each control matches the values quoted for it in the parity reports (transaction, recurring and accounts reports for the segmented control, the date field and the chip icons; Settings report for the toggle; every tab report for the dock; Home and Transactions reports for the floating action button) — except the rows listed in the commit message as left open or as exceptions
+- [x] Every control keeps a touch target of at least 44 and its accessibility role, label and state
+- [x] The screens that use the controls keep working; no new native dependency (ADR-0005)
+- [ ] DEFERRED to the end-of-phase phone pass: Device screenshots of each control on a screen that uses it, in dark and light; gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed. Done so far: tsc clean, eslint 0, jest 15 suites / 109 tests, committed to main (`0a9e9d4`), not pushed. The Android export runs with the wave.
