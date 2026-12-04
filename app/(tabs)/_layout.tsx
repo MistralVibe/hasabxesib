@@ -30,12 +30,23 @@ function TabDock({ state, descriptors, navigateToTab, insets }: TabDockProps) {
   const c = theme.colors;
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10), backgroundColor: c.background }]}>
+    // The dock sits in flow under the screens, with the prototype's 14px margin
+    // on every side (14 above the home-indicator inset at the bottom).
+    <View
+      style={[
+        {
+          paddingHorizontal: theme.spacing.dock,
+          paddingTop: theme.spacing.dock,
+          paddingBottom: insets.bottom + theme.spacing.dock,
+          backgroundColor: c.background,
+        },
+      ]}
+    >
       <View
         style={[
           styles.dock,
           theme.shadows.dock ? { boxShadow: theme.shadows.dock } : theme.shadows.card,
-          { backgroundColor: c.surface, borderColor: c.border, borderRadius: theme.radii.lg, borderCurve: 'continuous' },
+          { backgroundColor: c.surface, borderColor: c.border, borderRadius: theme.radii.dock, borderCurve: 'continuous' },
         ]}
       >
         {state.routes.map((route, index) => {
@@ -54,16 +65,16 @@ function TabDock({ state, descriptors, navigateToTab, insets }: TabDockProps) {
                 styles.item,
                 {
                   backgroundColor: focused ? c.accentSoft : 'transparent',
-                  borderRadius: theme.radii.md,
+                  borderRadius: theme.radii.field,
                   borderCurve: 'continuous',
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}
             >
-              <Ionicons name={focused ? icons[1] : icons[0]} size={21} color={color} />
+              <Ionicons name={focused ? icons[1] : icons[0]} size={22} color={color} />
               <Text
                 numberOfLines={1}
-                style={[styles.itemLabel, { color, fontWeight: focused ? '700' : '600' }]}
+                style={[styles.itemLabel, focused ? theme.type.body.tabLabelActive : theme.type.body.tabLabel, { color }]}
               >
                 {label}
               </Text>
@@ -93,12 +104,11 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 14, paddingTop: 6 },
   dock: {
     flexDirection: 'row',
     padding: 8,
     borderWidth: StyleSheet.hairlineWidth,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 7 },
-  itemLabel: { fontSize: 10, marginTop: 3 },
+  itemLabel: { marginTop: 3 },
 });

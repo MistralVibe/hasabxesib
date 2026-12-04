@@ -455,7 +455,7 @@ export default function AccountsScreen() {
             {amount && toMinor(amount, currency) !== null ? (
               <Text style={[styles.hint, { color: c.textSecondary }]}>≈ {money(toMinor(amount, currency) ?? 0)}</Text>
             ) : null}
-            <DateField label={t('common.date')} value={tDate} onChange={setTDate} />
+            <DateField label={t('common.date')} labelPlacement="inline" value={tDate} onChange={setTDate} />
             <View style={[styles.fieldWrap, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
               <Ionicons name="document-text-outline" size={19} color={c.textSecondary} />
               <TextInput

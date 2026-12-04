@@ -8,14 +8,18 @@ export function CategoryIcon({
   color,
   size = 20,
   badgeSize = 36,
+  bare = false,
 }: {
   icon: string;
   color: string;
   size?: number;
   /** Diameter of the tinted badge (the shared default is 36). */
   badgeSize?: number;
+  /** Draw the glyph alone in its category color, with no tinted badge (the Recurring category chips). */
+  bare?: boolean;
 }) {
   const { theme } = useTheme();
+  if (bare) return <Ionicons name={icon as never} size={size} color={color} />;
   return (
     <View style={[styles.badge, { width: badgeSize, height: badgeSize, backgroundColor: `${color}22`, borderRadius: theme.radii.full , borderCurve: 'continuous'}]}>
       <Ionicons name={icon as never} size={size} color={color} />

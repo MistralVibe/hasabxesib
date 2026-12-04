@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import * as DocumentPicker from 'expo-document-picker';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { tabularNums } from '@/components/ui/tabular';
 import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP, TEXT_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -168,43 +169,6 @@ export default function SettingsScreen() {
     ]);
   };
 
-  // Segmented control with the prototype's live-preview look: the selected
-  // segment is filled with the accent gradient.
-  const segmented = (options: { value: string; label: string }[], current: string, onChange: (v: string) => void) => (
-    <View style={[styles.seg, { backgroundColor: surface2, borderColor: c.border }]}>
-      {options.map((o) => {
-        const selected = current === o.value;
-        return (
-          <Pressable
-            key={o.value}
-            onPress={() => onChange(o.value)}
-            hitSlop={CHIP_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel={o.label}
-            accessibilityState={{ selected }}
-            style={({ pressed }) => [
-              styles.segItem,
-              { borderRadius: theme.radii.full, borderCurve: 'continuous', opacity: pressed ? PRESSED_OPACITY : 1 },
-            ]}
-          >
-            {selected ? (
-              <LinearGradient
-                colors={[c.accent, c.accent2]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[styles.segOn, { borderRadius: theme.radii.full, borderCurve: 'continuous' }]}
-              >
-                <Text style={styles.segTextOn}>{o.label}</Text>
-              </LinearGradient>
-            ) : (
-              <Text style={[styles.segText, { color: c.textSecondary }]}>{o.label}</Text>
-            )}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-
   const optionRow = (options: { value: string; label: string }[], current: string, onChange: (v: string) => void) => (
     <View style={styles.chips}>
       {options.map((o) => {
@@ -302,15 +266,21 @@ export default function SettingsScreen() {
         <Text style={[styles.sect, { color: c.textSecondary }]}>{t('settings.appearance')}</Text>
         <Card style={styles.card}>
           <Text style={[styles.cap, { color: c.textSecondary }]}>{t('settings.theme')}</Text>
-          {segmented(
-            [
-              { value: 'system', label: t('settings.themeSystem') },
-              { value: 'light', label: t('settings.themeLight') },
-              { value: 'dark', label: t('settings.themeDark') },
-            ],
-            mode,
-            (v) => setMode(v as ThemeMode),
-          )}
+          {/* Live preview of the theme: the shared segmented control in its compact size, the selected segment filled with the accent gradient. */}
+          <View style={styles.seg}>
+            <SegmentedControl
+              size="compact"
+              options={[
+                { value: 'system', label: t('settings.themeSystem') },
+                { value: 'light', label: t('settings.themeLight') },
+                { value: 'dark', label: t('settings.themeDark') },
+              ]}
+              value={mode}
+              onChange={(v) => setMode(v as ThemeMode)}
+              trackColor={surface2}
+              selectedGradient={[c.accent, c.accent2]}
+            />
+          </View>
           <Text style={[styles.cap, styles.capGap, { color: c.textSecondary }]}>{t('settings.language')}</Text>
           {optionRow(
             [
@@ -495,19 +465,8 @@ const styles = StyleSheet.create({
   currline: { fontSize: 13, marginTop: 14 },
   currlineValue: { fontWeight: '700' },
 
-  // — segmented control (live-preview: selected segment filled) —
-  seg: {
-    flexDirection: 'row',
-    marginTop: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 4,
-    borderRadius: 9999,
-    borderCurve: 'continuous',
-  },
-  segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  segOn: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
-  segText: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
-  segTextOn: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  // — theme segmented control (the shared one; 8 above it per the prototype) —
+  seg: { marginTop: 8 },
 
   // — chips (language + reminder times) —
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

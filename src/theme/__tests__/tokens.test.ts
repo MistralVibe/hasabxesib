@@ -155,6 +155,8 @@ describe('type roles: body (Inter)', () => {
     expect(body.segmentLabel).toMatchObject({ fontSize: 15, fontWeight: '600' });
     expect(body.segmentLabelSelected).toMatchObject({ fontSize: 15, fontWeight: '800' });
     expect(body.fieldInput).toMatchObject({ fontSize: 15, fontWeight: '400' });
+    // the date field value (transaction, recurring and accounts prototypes: 15 / 600)
+    expect(body.fieldValue).toMatchObject({ fontSize: 15, fontWeight: '600' });
   });
 
   it('tracks the uppercase captions and chips as the prototypes do', () => {
@@ -201,7 +203,11 @@ describe('spacing and radii additions (ticket 42)', () => {
   const theme = buildTheme('light');
 
   it('adds the 18 inset next to the existing spacing scale', () => {
-    expect(theme.spacing).toEqual({ xs: 4, sm: 8, md: 16, inset: 18, lg: 24, xl: 36 });
+    expect(theme.spacing).toEqual({ xs: 4, sm: 8, md: 16, inset: 18, lg: 24, xl: 36, dock: 14 });
+  });
+
+  it('gives the tab dock its prototype margin (14 on every side, ticket 43)', () => {
+    expect(theme.spacing.dock).toBe(14);
   });
 
   it('adds the prototype radii 18, 24, 26, 28 and 36 next to the existing ones', () => {

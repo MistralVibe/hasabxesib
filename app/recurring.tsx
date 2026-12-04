@@ -238,8 +238,8 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
               },
             ]}
           >
-            <CategoryIcon icon={cat.icon} color={cat.color} size={16} />
-            <Text style={{ color: c.text, fontSize: theme.type.legacy.caption, fontWeight: '600', marginLeft: 6 }}>
+            <CategoryIcon icon={cat.icon} color={cat.color} size={16} bare />
+            <Text style={{ color: c.text, fontSize: theme.type.legacy.caption, fontWeight: '600', marginLeft: 7 }}>
               {cat.nameKey ? t(cat.nameKey as never) : cat.name}
             </Text>
           </Pressable>

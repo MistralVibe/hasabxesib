@@ -25,6 +25,13 @@ type ListItem = { kind: 'header'; date: string } | { kind: 'tx'; tx: Transaction
 const SKY_RADIUS = 28;
 const LIST_RADIUS = 22;
 const HAIR = StyleSheet.hairlineWidth;
+/**
+ * Space between the floating button's bottom edge and the dock card (prototype:
+ * bottom 104 − 14 dock margin − 69 dock). The dock sits in flow under the screen
+ * with a 14px top margin (theme.spacing.dock), so the button's own bottom offset
+ * is this clearance less that margin.
+ */
+const FAB_DOCK_CLEARANCE = 21;
 
 // Hermes-safe: Intl.DateTimeFormat exists, Intl.DisplayNames / supportedValuesOf do not.
 const dateFmtCache = new Map<string, Intl.DateTimeFormat>();
@@ -396,6 +403,8 @@ export default function TransactionsScreen() {
         style={({ pressed }) => [
           styles.fab,
           {
+            right: theme.spacing.inset,
+            bottom: FAB_DOCK_CLEARANCE - theme.spacing.dock,
             backgroundColor: c.accent,
             borderRadius: theme.radii.full,
             borderCurve: 'continuous',
@@ -405,7 +414,7 @@ export default function TransactionsScreen() {
         accessibilityRole="button"
         accessibilityLabel={t('transactions.add')}
       >
-        <Ionicons name="add" size={28} color={c.accentText} />
+        <Ionicons name="add" size={30} color={c.accentText} />
       </Pressable>
     </Screen>
   );
@@ -414,7 +423,7 @@ export default function TransactionsScreen() {
 const styles = StyleSheet.create({
   screen: { position: 'relative', padding: 0 },
   list: { flex: 1 },
-  // FAB clearance: 56 FAB + 20 bottom offset + breathing room, matching Home.
+  // FAB clearance: the 58px FAB floats over the screen's bottom edge; 96 keeps the last rows clear of it, matching Home.
   listContent: { paddingBottom: 96 },
 
   // — compact dusk band —
@@ -549,8 +558,9 @@ const styles = StyleSheet.create({
   },
   resetAction: { alignSelf: 'center', marginTop: 16, marginBottom: 8 },
 
+  // 58px, 18 from the right edge; the bottom offset keeps it FAB_DOCK_CLEARANCE above the dock card.
   fab: {
-    position: 'absolute', right: 20, bottom: 20, width: 56, height: 56,
+    position: 'absolute', width: 58, height: 58,
     alignItems: 'center', justifyContent: 'center',
     boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.3)',
   },

@@ -161,8 +161,8 @@ export default function TransactionModal() {
         <View style={{ marginTop: 18 }}>
           <SegmentedControl
             options={[
-              { value: 'expense', label: t('common.expense') },
-              { value: 'income', label: t('common.income') },
+              { value: 'expense', label: t('common.expense'), icon: 'arrow-down' },
+              { value: 'income', label: t('common.income'), icon: 'arrow-up' },
             ]}
             value={type}
             onChange={(v) => { setType(v); setCategoryId(undefined); clearErrors(); }}

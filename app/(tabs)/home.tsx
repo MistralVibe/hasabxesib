@@ -28,6 +28,13 @@ const HERO_RADIUS = 36;
 const RING_SIZE = 104;
 const RING_THICKNESS = 10;
 const COUNT_UP_MS = 900;
+/**
+ * Space between the floating button's bottom edge and the dock card (prototype:
+ * bottom 104 − 14 dock margin − 69 dock). The dock sits in flow under the screen
+ * with a 14px top margin (theme.spacing.dock), so the button's own bottom offset
+ * is this clearance less that margin.
+ */
+const FAB_DOCK_CLEARANCE = 21;
 
 const GREETING_KEYS: Record<TimeOfDay, TranslationPath> = {
   night: 'home.greetingNight',
@@ -328,6 +335,8 @@ export default function HomeScreen() {
           styles.fab,
           theme.shadows.fab,
           {
+            right: theme.spacing.inset,
+            bottom: FAB_DOCK_CLEARANCE - theme.spacing.dock,
             backgroundColor: c.accent,
             borderRadius: theme.radii.full,
             borderCurve: 'continuous',
@@ -337,7 +346,7 @@ export default function HomeScreen() {
         accessibilityRole="button"
         accessibilityLabel={t('home.addTransaction')}
       >
-        <Ionicons name="add" size={28} color={c.accentText} />
+        <Ionicons name="add" size={30} color={c.accentText} />
       </Pressable>
     </Screen>
   );
@@ -397,8 +406,9 @@ const styles = StyleSheet.create({
   rowSub: { fontSize: 12, marginTop: 1 },
   rowAmount: { fontSize: 15, fontWeight: '700', ...tabularNums },
 
+  // 58px, 18 from the right edge; the bottom offset keeps it FAB_DOCK_CLEARANCE above the dock card.
   fab: {
-    position: 'absolute', right: 20, bottom: 24, width: 56, height: 56,
+    position: 'absolute', width: 58, height: 58,
     alignItems: 'center', justifyContent: 'center',
     boxShadow: '0px 4px 8px rgba(0, 0, 0, 0.3)',
   },

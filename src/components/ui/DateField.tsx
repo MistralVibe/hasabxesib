@@ -5,17 +5,26 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { addMonths, monthKeyOf, parseISODate, toISODate } from '@/domain/dates';
 import { PRESSED_OPACITY } from './press';
+import { tabularNums } from './tabular';
 
 /**
  * Date field that opens a real calendar picker modal (no native deps — works
  * in Expo Go). Value is an ISO yyyy-mm-dd string.
+ *
+ * The box is the transaction sheet's `.field`: radius 18, a 16px horizontal
+ * inset, at least 54 tall, a 15px semibold value. The optional label is placed
+ * the way each prototype shows it: a small caption above the field (Recurring's
+ * START DATE) or inside the row before the value (Accounts' "Date").
  */
 export function DateField({
   label,
+  labelPlacement = 'above',
   value,
   onChange,
 }: {
   label?: string;
+  /** `above`: a caption over the field. `inline`: inside the row, before the value. */
+  labelPlacement?: 'above' | 'inline';
   value: string;
   onChange: (iso: string) => void;
 }) {
@@ -70,15 +79,20 @@ export function DateField({
 
   return (
     <View>
-      {label ? <Text style={[styles.label, theme.type.body.label, { color: c.textSecondary }]}>{label}</Text> : null}
+      {label && labelPlacement === 'above' ? (
+        <Text style={[styles.labelAbove, theme.type.body.captionDate, { marginTop: theme.spacing.md, color: c.textSecondary }]}>
+          {label}
+        </Text>
+      ) : null}
       <Pressable
         onPress={() => { setViewMonth(monthKeyOf(value)); setOpen(true); }}
         style={({ pressed }) => [
           styles.field,
           {
+            paddingHorizontal: theme.spacing.md,
             backgroundColor: c.surface,
             borderColor: c.border,
-            borderRadius: theme.radii.md,
+            borderRadius: theme.radii.field,
             borderCurve: 'continuous',
             opacity: pressed ? PRESSED_OPACITY : 1,
           },
@@ -87,7 +101,10 @@ export function DateField({
         accessibilityLabel={label ?? t('common.date')}
       >
         <Ionicons name="calendar-outline" size={18} color={c.accent} />
-        <Text style={[theme.type.body.fieldInput, styles.fieldText, { color: c.text }]}>{display}</Text>
+        {label && labelPlacement === 'inline' ? (
+          <Text style={[theme.type.body.label, { color: c.textSecondary }]}>{label}</Text>
+        ) : null}
+        <Text style={[theme.type.body.fieldValue, tabularNums, styles.fieldText, { color: c.text }]}>{display}</Text>
         <Ionicons name="chevron-down" size={16} color={c.textSecondary} />
       </Pressable>
 
@@ -181,15 +198,16 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  label: { marginBottom: 6, marginLeft: 4 },
+  // the prototype's form label: 16 above (theme.spacing.md), 9 below, 2 left
+  labelAbove: { marginBottom: 9, marginLeft: 2 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    gap: 12,
+    minHeight: 54,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  fieldText: { marginLeft: 10, flex: 1 },
+  fieldText: { flex: 1 },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   sheet: { width: '100%', maxWidth: 380, padding: 20, borderWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
