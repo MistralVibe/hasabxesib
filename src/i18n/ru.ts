@@ -71,6 +71,8 @@ export const ru: Dictionary = {
     currencyBody: 'Все суммы будут в этой валюте. Позже её можно сменить.',
     currencySearch: 'Поиск валюты',
     currencyEmpty: 'Валюта не найдена',
+    currencyPopular: 'Популярные',
+    currencyAll: 'Все валюты',
     budgetsTitle: 'Задайте пару бюджетов',
     budgetsBody: 'Необязательно: категория и лимит на месяц.',
     budgetsNote: 'Лимиты обнуляются 1-го числа каждого месяца. Бюджеты можно добавить или изменить позже.',

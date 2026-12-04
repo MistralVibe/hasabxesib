@@ -225,6 +225,8 @@ const bodyTokens = {
   sectionTitle: body('700', 15),
   /** Accounts form card title. */
   formTitle: body('800', 17, { letterSpacing: -0.3 }),
+  /** Onboarding currency group heads ("Popular", "All currencies"). */
+  groupTitle: body('700', 13, { letterSpacing: 0.3 }),
   /** Reports month card label. */
   monthLabel: body('700', 16, { letterSpacing: -0.2 }),
 

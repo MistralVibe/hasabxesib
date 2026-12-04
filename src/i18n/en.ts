@@ -69,6 +69,8 @@ export const en = {
     currencyBody: 'Every amount is shown in this currency. You can change it later.',
     currencySearch: 'Search currency',
     currencyEmpty: 'No currency found',
+    currencyPopular: 'Popular',
+    currencyAll: 'All currencies',
     budgetsTitle: 'Set a few budgets',
     budgetsBody: 'Optional: pick a category and a monthly cap.',
     budgetsNote: 'Caps reset on the 1st of each month. You can add or change budgets later.',

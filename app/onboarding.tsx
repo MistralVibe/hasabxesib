@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,12 +12,20 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from '@/stores/useDataStore';
 import { listCurrencies, CurrencyInfo } from '@/domain/currencies';
+import { groupCurrencies } from '@/domain/currencyGroups';
 import { toMinor } from '@/domain/money';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { PRESSED_OPACITY } from '@/components/ui/press';
-import { tabularNums } from '@/components/ui/tabular';
 
 type Step = 'currency' | 'budgets';
+
+/** The footer's bottom padding (prototype `.footer`); no shared spacing token carries 26. */
+const FOOTER_BOTTOM = 26;
+
+/** One row of the step-1 list: a group head, or a currency inside its group's card. */
+type CurrencyListItem =
+  | { kind: 'head'; key: string; title: string }
+  | { kind: 'option'; key: string; currency: CurrencyInfo; first: boolean; last: boolean };
 
 /** Hero CTA per prototype: full pill, 135° accent→accent2 gradient, deep shadow. */
 function GradientCta({ title, onPress, style }: { title: string; onPress: () => void; style?: ViewStyle }) {
@@ -28,7 +37,11 @@ function GradientCta({ title, onPress, style }: { title: string; onPress: () => 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
-      style={({ pressed }) => [styles.cta, { boxShadow: ctaShadow, opacity: pressed ? PRESSED_OPACITY : 1 }, style]}
+      style={({ pressed }) => [
+        styles.cta,
+        { borderRadius: theme.radii.full, borderCurve: 'continuous', boxShadow: ctaShadow, opacity: pressed ? PRESSED_OPACITY : 1 },
+        style,
+      ]}
     >
       <LinearGradient
         colors={[theme.colors.accent, theme.colors.accent2]}
@@ -36,7 +49,7 @@ function GradientCta({ title, onPress, style }: { title: string; onPress: () => 
         end={{ x: 1, y: 1 }}
         style={styles.ctaGradient}
       >
-        <Text style={styles.ctaText}>{title}</Text>
+        <Text style={[theme.type.body.buttonLg, styles.labelTracking, styles.ctaLabel]}>{title}</Text>
       </LinearGradient>
     </Pressable>
   );
@@ -65,6 +78,23 @@ export default function OnboardingScreen() {
     return currencies.filter((c) => c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
   }, [currencies, query]);
 
+  // "Popular" first, then every other currency. A group with no match for the
+  // search shows neither its head nor an empty card.
+  const currencyItems = useMemo(() => {
+    const groups = groupCurrencies(filtered);
+    const items: CurrencyListItem[] = [];
+    const addGroup = (id: string, title: string, list: CurrencyInfo[]) => {
+      if (list.length === 0) return;
+      items.push({ kind: 'head', key: `head-${id}`, title });
+      list.forEach((item, index) => {
+        items.push({ kind: 'option', key: item.code, currency: item, first: index === 0, last: index === list.length - 1 });
+      });
+    };
+    addGroup('popular', t('onboarding.currencyPopular'), groups.popular);
+    addGroup('all', t('onboarding.currencyAll'), groups.rest);
+    return items;
+  }, [filtered, t]);
+
   const expenseCategories = useMemo(() => categories.filter((c) => c.type === 'expense'), [categories]);
 
   const finish = () => {
@@ -79,6 +109,7 @@ export default function OnboardingScreen() {
   };
 
   const isDark = theme.scheme === 'dark';
+  const { spacing, radii, type } = theme;
   // Sky colors are fixed by the gradient, so the hero owns its own palette
   // (same local values as the Home dusk hero for a shared visual language).
   const onSky = isDark ? '#F1F0FF' : '#171935';
@@ -87,12 +118,15 @@ export default function OnboardingScreen() {
   const auroraA = isDark ? 'rgba(129,140,248,0.35)' : 'rgba(99,102,241,0.22)';
   const auroraB = isDark ? 'rgba(192,132,252,0.32)' : 'rgba(168,85,247,0.18)';
   // Prototype-only values (tokens frozen): the cap input's surface2 fill and
-  // the ghost button's slightly stronger outline than the hairline border.
+  // the ghost button's slightly stronger outline than the card border.
   const capSurface = isDark ? '#1B2140' : '#F4F4FE';
   const ghostLine = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(20,22,43,0.14)';
 
-  const currencySeparator = () => <View style={[styles.hairline, { backgroundColor: theme.colors.border }]} />;
-  const budgetSeparator = currencySeparator;
+  // Each currency group is drawn as one card: every row carries the card's
+  // side and bottom edges, the first row its top edge, the end rows its corners.
+  const rowFirst: ViewStyle = { borderTopWidth: 1, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg, borderCurve: 'continuous' };
+  const rowLast: ViewStyle = { borderBottomLeftRadius: radii.lg, borderBottomRightRadius: radii.lg, borderCurve: 'continuous' };
+  const footerBottom = Math.max(FOOTER_BOTTOM, insets.bottom);
 
   return (
     <SafeAreaView
@@ -101,124 +135,160 @@ export default function OnboardingScreen() {
       edges={['top']}
       style={[styles.root, { backgroundColor: step === 'currency' ? theme.colors.skyGradient[0] : theme.colors.background }]}
     >
-      <View style={[styles.step, { backgroundColor: theme.colors.background, paddingBottom: insets.bottom }]}>
+      <View style={[styles.step, { backgroundColor: theme.colors.background }]}>
         {step === 'currency' ? (
           <>
             <LinearGradient
               colors={theme.colors.skyGradient}
               start={{ x: 0.1, y: 0 }}
               end={{ x: 0.9, y: 1 }}
-              style={styles.sky}
+              style={[
+                styles.sky,
+                { paddingHorizontal: spacing.lg, borderBottomLeftRadius: radii.band, borderBottomRightRadius: radii.band },
+              ]}
             >
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', auroraA, 'transparent']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0, y: 1 }}
-                style={[styles.aurora, styles.auroraA]}
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={['transparent', auroraB, 'transparent']}
-                start={{ x: 0, y: 1 }}
-                end={{ x: 0, y: 0 }}
-                style={[styles.aurora, styles.auroraB]}
-              />
-              <Text style={[styles.kicker, { color: onSkyMuted }]}>
+              {/* Corner-anchored glows (.a1 top right, .a2 bottom left): a circle-clipped
+                  diagonal gradient, brightest at the corner the blob sits on. */}
+              <View pointerEvents="none" style={[styles.aurora, styles.auroraA, { borderRadius: radii.full, borderCurve: 'continuous' }]}>
+                <LinearGradient
+                  colors={[auroraA, 'transparent']}
+                  start={{ x: 1, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={styles.fill}
+                />
+              </View>
+              <View pointerEvents="none" style={[styles.aurora, styles.auroraB, { borderRadius: radii.full, borderCurve: 'continuous' }]}>
+                <LinearGradient
+                  colors={[auroraB, 'transparent']}
+                  start={{ x: 0, y: 1 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.fill}
+                />
+              </View>
+              <Text style={[type.body.captionKicker, { color: onSkyMuted }]}>
                 {t('onboarding.step', { current: 1, total: 2 }).toUpperCase()}
               </Text>
-              <Text style={[styles.skyTitle, { color: onSky }]}>{t('onboarding.welcomeTitle')}</Text>
-              <Text style={[styles.skyBody, { color: onSkyBody }]}>{t('onboarding.welcomeBody')}</Text>
+              <Text style={[type.display.headline, styles.skyTitle, { color: onSky }]}>{t('onboarding.welcomeTitle')}</Text>
+              <Text style={[type.body.welcome, styles.skyBody, { color: onSkyBody }]}>{t('onboarding.welcomeBody')}</Text>
             </LinearGradient>
 
-            <View style={styles.pickerWrap}>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('onboarding.currencySearch')}
-                placeholderTextColor={theme.colors.textSecondary}
+            <View style={[styles.pickerWrap, { paddingHorizontal: spacing.inset }]}>
+              <View
                 style={[
-                  styles.search,
-                  { backgroundColor: theme.colors.surface, color: theme.colors.text, borderColor: theme.colors.border },
+                  styles.searchField,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: radii.full, borderCurve: 'continuous' },
                 ]}
-              />
-              <View style={[styles.surface, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-                <FlashList
-                  data={filtered}
-                  keyExtractor={(c: CurrencyInfo) => c.code}
-                  style={styles.flex}
-                  keyboardShouldPersistTaps="handled"
-                  ItemSeparatorComponent={currencySeparator}
-                  renderItem={({ item }) => (
+              >
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="search-outline" size={17} color={theme.colors.textSecondary} />
+                </View>
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder={t('onboarding.currencySearch')}
+                  placeholderTextColor={theme.colors.textSecondary}
+                  accessibilityLabel={t('onboarding.currencySearch')}
+                  style={[type.body.fieldInput, styles.searchInput, { color: theme.colors.text }]}
+                />
+              </View>
+
+              <FlashList
+                data={currencyItems}
+                keyExtractor={(item: CurrencyListItem) => item.key}
+                style={styles.flex}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) =>
+                  item.kind === 'head' ? (
+                    <Text
+                      accessibilityRole="header"
+                      style={[styles.groupHead, type.body.groupTitle, { color: theme.colors.textSecondary }]}
+                    >
+                      {item.title}
+                    </Text>
+                  ) : (
                     <Pressable
-                      onPress={() => setCurrency(item.code)}
+                      onPress={() => setCurrency(item.currency.code)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${item.code}, ${item.name}`}
-                      accessibilityState={{ selected: currency === item.code }}
-                      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                      accessibilityLabel={`${item.currency.code}, ${item.currency.name}`}
+                      accessibilityState={{ selected: currency === item.currency.code }}
+                      style={({ pressed }) => [
+                        styles.row,
+                        item.first && rowFirst,
+                        item.last && rowLast,
+                        { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+                        { opacity: pressed ? PRESSED_OPACITY : 1 },
+                      ]}
                     >
                       <Text
                         style={[
+                          type.body.fieldCurrency,
                           styles.currencyCode,
-                          { color: currency === item.code ? theme.colors.accent : theme.colors.text },
+                          { color: currency === item.currency.code ? theme.colors.accent : theme.colors.text },
                         ]}
                       >
-                        {item.code}
+                        {item.currency.code}
                       </Text>
-                      <Text style={[styles.currencyName, { color: theme.colors.textSecondary }]} numberOfLines={1}>
-                        {item.name}
+                      <Text style={[type.body.rowSubtitleMd, styles.currencyName, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+                        {item.currency.name}
                       </Text>
-                      <View style={[styles.radio, { borderColor: theme.colors.accent }]}>
-                        {currency === item.code ? (
-                          <View style={[styles.radioDot, { backgroundColor: theme.colors.accent }]} />
+                      <View style={[styles.radio, { borderColor: theme.colors.accent, borderRadius: radii.full, borderCurve: 'continuous' }]}>
+                        {currency === item.currency.code ? (
+                          <View style={[styles.radioDot, { backgroundColor: theme.colors.accent, borderRadius: radii.full, borderCurve: 'continuous' }]} />
                         ) : null}
                       </View>
                     </Pressable>
-                  )}
-                  ListEmptyComponent={
-                    <Text style={[styles.empty, { color: theme.colors.textSecondary }]}>
-                      {t('onboarding.currencyEmpty')}
-                    </Text>
-                  }
-                />
-              </View>
+                  )
+                }
+                ListEmptyComponent={
+                  <Text style={[styles.empty, type.body.emptyBody, { color: theme.colors.textSecondary }]}>
+                    {t('onboarding.currencyEmpty')}
+                  </Text>
+                }
+              />
             </View>
 
-            <View style={styles.footer}>
+            <View style={[styles.footer, { paddingHorizontal: spacing.inset, paddingBottom: footerBottom }]}>
               <GradientCta title={t('common.next')} onPress={() => setStep('budgets')} />
             </View>
           </>
         ) : (
           <>
             <View style={[styles.band, { borderBottomColor: theme.colors.border }]}>
-              <Text style={[styles.bandTitle, { color: theme.colors.text }]}>{t('onboarding.budgetsTitle')}</Text>
-              <Text style={[styles.bandCap, { color: theme.colors.textSecondary }]}>{t('onboarding.budgetsBody')}</Text>
+              <Text style={[type.display.sheetTitle, { color: theme.colors.text }]}>{t('onboarding.budgetsTitle')}</Text>
+              <Text style={[type.body.rowSubtitleMd, styles.bandCap, { color: theme.colors.textSecondary }]}>
+                {t('onboarding.budgetsBody')}
+              </Text>
               <View style={styles.stepsRow}>
-                <View style={[styles.pill, { backgroundColor: theme.colors.border }]} />
+                <View style={[styles.pill, { backgroundColor: theme.colors.border, borderRadius: radii.full, borderCurve: 'continuous' }]} />
                 <LinearGradient
                   colors={[theme.colors.accent, theme.colors.accent2]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  style={styles.pillFill}
+                  style={[styles.pillFill, { borderRadius: radii.full, borderCurve: 'continuous' }]}
                 />
-                <Text style={[styles.stepsLabel, { color: theme.colors.textSecondary }]}>
+                <Text style={[type.body.captionDate, { color: theme.colors.textSecondary }]}>
                   {t('onboarding.step', { current: 2, total: 2 })}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.budWrap}>
-              <View style={[styles.surface, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <View style={[styles.budWrap, { padding: spacing.inset }]}>
+              <View
+                style={[
+                  styles.surface,
+                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderRadius: radii.lg, borderCurve: 'continuous' },
+                ]}
+              >
                 <FlashList
                   data={expenseCategories}
                   keyExtractor={(c) => c.id}
                   style={styles.flex}
                   keyboardShouldPersistTaps="handled"
-                  ItemSeparatorComponent={budgetSeparator}
+                  ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: theme.colors.border }]} />}
                   renderItem={({ item }) => (
                     <View style={styles.budRow}>
-                      <CategoryIcon icon={item.icon} color={item.color} />
-                      <Text style={[styles.budName, { color: theme.colors.text }]} numberOfLines={1}>
+                      <CategoryIcon icon={item.icon} color={item.color} size={19} badgeSize={38} />
+                      <Text style={[type.body.rowTitle, styles.budName, { color: theme.colors.text }]} numberOfLines={1}>
                         {item.nameKey ? categoryLabel(item) : item.name}
                       </Text>
                       <TextInput
@@ -228,11 +298,14 @@ export default function OnboardingScreen() {
                         placeholderTextColor={theme.colors.textSecondary}
                         keyboardType="decimal-pad"
                         style={[
+                          type.display.input,
                           styles.capInput,
                           {
                             backgroundColor: capSurface,
                             color: theme.colors.text,
                             borderColor: theme.colors.border,
+                            borderRadius: radii.md,
+                            borderCurve: 'continuous',
                           },
                         ]}
                       />
@@ -240,20 +313,23 @@ export default function OnboardingScreen() {
                   )}
                 />
               </View>
-              <Text style={[styles.budNote, { color: theme.colors.textSecondary }]}>
+              <Text style={[type.body.note, styles.budNote, { color: theme.colors.textSecondary }]}>
                 {t('onboarding.budgetsNote')}
               </Text>
             </View>
 
-            <View style={styles.footerPair}>
+            <View style={[styles.footerPair, { paddingHorizontal: spacing.inset, paddingBottom: footerBottom }]}>
               <Pressable
                 onPress={() => setStep('currency')}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={t('common.back')}
-                style={({ pressed }) => [styles.ghostButton, { borderColor: ghostLine, opacity: pressed ? 0.6 : 1 }]}
+                style={({ pressed }) => [
+                  styles.ghostButton,
+                  { borderRadius: radii.full, borderCurve: 'continuous', borderColor: ghostLine, opacity: pressed ? 0.6 : 1 },
+                ]}
               >
-                <Text style={[styles.ghostLabel, { color: theme.colors.text }]}>{t('common.back')}</Text>
+                <Text style={[type.body.buttonLg, styles.labelTracking, { color: theme.colors.text }]}>{t('common.back')}</Text>
               </Pressable>
               <GradientCta title={t('onboarding.finish')} onPress={finish} style={styles.ctaWide} />
             </View>
@@ -264,6 +340,8 @@ export default function OnboardingScreen() {
   );
 }
 
+// Layout only: sizes, families and weights come from the type tokens, radii and
+// insets from the theme, colours from the scheme (inline in the JSX above).
 const styles = StyleSheet.create({
   root: { flex: 1 },
   step: { flex: 1 },
@@ -271,42 +349,32 @@ const styles = StyleSheet.create({
 
   // — dusk sky hero (welcome step) —
   sky: {
-    paddingHorizontal: 24,
     paddingTop: 30,
     paddingBottom: 30,
-    borderBottomLeftRadius: 36,
-    borderBottomRightRadius: 36,
     borderCurve: 'continuous',
     overflow: 'hidden',
   },
-  // Aurora washes bleed past the sky's side edges and fade to transparent top
-  // and bottom, so no hard boundary is visible (a blurred radial glow would
-  // need expo-blur, banned by ADR-0005) — same technique as the Home hero.
-  aurora: { position: 'absolute', left: -70, right: -70 },
-  auroraA: { height: 300, top: -70, transform: [{ rotate: '-12deg' }] },
-  auroraB: { height: 250, bottom: -60, transform: [{ rotate: '9deg' }] },
-  kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2 },
-  skyTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -1, lineHeight: 35, marginTop: 10 },
-  skyBody: { fontSize: 16, lineHeight: 23, marginTop: 10, maxWidth: 300 },
+  aurora: { position: 'absolute', overflow: 'hidden' },
+  // Prototype .a1 / .a2: a 320 circle bleeding off the top right corner, a 280
+  // circle off the bottom left.
+  auroraA: { width: 320, height: 320, top: -150, right: -90 },
+  auroraB: { width: 280, height: 280, bottom: -160, left: -80 },
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  skyTitle: { marginTop: 10 },
+  skyBody: { marginTop: 10, maxWidth: 300 },
 
-  // — currency picker on a quiet surface —
-  pickerWrap: { flex: 1, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 12 },
-  search: {
+  // — currency picker: search field, then one card per group —
+  pickerWrap: { flex: 1, paddingTop: 20, paddingBottom: 12 },
+  searchField: {
     height: 48,
-    borderRadius: 9999,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 16,
-    fontSize: 15,
   },
-  surface: {
-    flex: 1,
-    marginTop: 14,
-    borderRadius: 22,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: 0 },
+  groupHead: { marginTop: 20, marginBottom: 10, marginHorizontal: 2 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -314,54 +382,54 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
     minHeight: 50,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
   },
-  currencyCode: { minWidth: 44, fontSize: 16, fontWeight: '700', letterSpacing: 0.2 },
-  currencyName: { flex: 1, fontSize: 13, fontWeight: '500' },
+  currencyCode: { minWidth: 44 },
+  currencyName: { flex: 1 },
   radio: {
     width: 22,
     height: 22,
-    borderRadius: 11,
-    borderCurve: 'continuous',
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioDot: { width: 12, height: 12, borderRadius: 6, borderCurve: 'continuous' },
-  hairline: { height: StyleSheet.hairlineWidth },
-  empty: { fontSize: 13, textAlign: 'center', marginTop: 24 },
+  radioDot: { width: 12, height: 12 },
+  empty: { textAlign: 'center', marginTop: 24 },
 
   // — footer + CTA —
-  footer: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 },
-  footerPair: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 },
-  cta: { height: 54, borderRadius: 9999, borderCurve: 'continuous', overflow: 'hidden' },
+  footer: { paddingTop: 12 },
+  footerPair: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12 },
+  cta: { height: 54, overflow: 'hidden' },
   ctaGradient: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', letterSpacing: 0.1 },
+  // The prototype's button label tracks 0.1 where the shared role tracks 0.2.
+  labelTracking: { letterSpacing: 0.1 },
+  ctaLabel: { color: '#FFFFFF' },
   ctaWide: { flex: 1.5 },
   ghostButton: {
     flex: 1,
     height: 54,
-    borderRadius: 9999,
-    borderCurve: 'continuous',
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ghostLabel: { fontSize: 16, fontWeight: '700', letterSpacing: 0.1 },
 
   // — budgets step: header band + grouped surface —
   band: {
     paddingHorizontal: 22,
     paddingTop: 16,
     paddingBottom: 18,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
-  bandTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
-  bandCap: { fontSize: 13, fontWeight: '500', marginTop: 5 },
+  bandCap: { marginTop: 5 },
   stepsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 },
-  pill: { flex: 1, height: 6, borderRadius: 9999, borderCurve: 'continuous' },
-  pillFill: { flex: 1, height: 6, borderRadius: 9999, borderCurve: 'continuous' },
-  stepsLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
-  budWrap: { flex: 1, padding: 18 },
+  pill: { flex: 1, height: 6 },
+  pillFill: { flex: 1, height: 6 },
+  budWrap: { flex: 1 },
+  surface: { borderWidth: 1, overflow: 'hidden' },
+  // The prototype's 1px row edge (not a platform hairline).
+  separator: { height: 1 },
   budRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -371,18 +439,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     minHeight: 66,
   },
-  budName: { flex: 1, fontSize: 15, fontWeight: '600' },
+  budName: { flex: 1 },
   capInput: {
     width: 128,
     height: 46,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingHorizontal: 14,
     textAlign: 'right',
-    fontSize: 15,
-    fontWeight: '700',
-    ...tabularNums,
   },
-  budNote: { fontSize: 12, lineHeight: 18, paddingTop: 14, paddingHorizontal: 4 },
+  budNote: { paddingTop: 14, paddingHorizontal: 4 },
 });
