@@ -116,3 +116,47 @@ succeeds.
 
 Types and lint clean, 143 tests in 19 suites pass, and the Android export
 succeeds.
+
+### Code review (one review over tickets 43-52, fixed point `806d6cf`), fixed in `696c77d`
+
+25. **The status-bar strip on Reports, Settings and Onboarding now sits on the
+    page background,** as in every prototype and as Home, Transactions and
+    Budgets already did. The audit had a row for this on Home only; the
+    reviewer found the same gap on three more screens.
+26. **Reports and Budgets end 26 and 24 above the tab bar** instead of 96. The
+    96 was needed when the tab bar floated over the page; it now sits in the
+    page flow, so the old padding left an empty run of about 110.
+27. **Transactions and Accounts draw their card, chip, pill and field edges
+    1px thick,** as the prototypes do, instead of hairlines. The shared Card,
+    DateField and SegmentedControl still draw hairlines (left for the user).
+28. **The gap above the transaction screen's date field is 26 again** (ticket
+    50 had made it 24). 26 is now a spacing token (`spacing.xxl`), used there
+    and under the last card on Reports.
+29. **The floating add button is one shared component** (`FloatingAddButton`),
+    used by Home and Transactions. The button on Transactions now carries the
+    theme's floating-button shadow (an accent-tinted glow, as on Home) instead
+    of a plain grey one.
+
+Check after the review fixes (at `696c77d`): types and lint clean, 144 tests
+in 19 suites pass, and the Android export succeeds.
+
+### Left for the user (not changed, with the reason)
+
+- **Reports trend chart:** the lowest gridline is zero; the prototype draws it
+  at the lowest value (150). The trend labels are bare figures (decision 24,
+  reversible). Both change how the chart reads, which is better judged on the
+  phone than changed blind.
+- **Reports trend plot** starts 36 from the left edge instead of the
+  prototype's 20, so that labels of eight characters fit.
+- **The shared Card, DateField and SegmentedControl still draw hairline
+  borders;** the screens moved to 1px override the Card locally. Making the
+  shared pieces 1px everywhere is a small follow-up.
+- **Date field heights differ within one form** on Recurring (54 next to 48)
+  and Accounts (54 next to 50): decisions 14 and 23.
+- **Older duplication the reviewer noted, not created by this wave:** three
+  copies of the form error reset (`clearErrors`), two identical
+  reminder-scheduling calls in Settings, three status colour cascades in
+  Budgets, and the sky band copied across six screens.
+- The reviewer did not check in full: Reports bar-chart rows 10-11, the
+  Accounts account editor and the Recurring list rows. They are covered by the
+  ticket implementers' own checks and by the phone pass items.
