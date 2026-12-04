@@ -299,8 +299,10 @@ const bodyTokens = {
   deltaChip: body('700', 12.5, { fontVariant: TABULAR }),
   /** Reports legend percent. */
   percentChip: body('600', 11),
-  /** Reports trend chip. */
+  /** Reports trend chip: the month run. */
   trendChip: body('700', 11),
+  /** Reports trend chip: the figure run (the prototype's `b`, 800 with -0.2). */
+  trendChipValue: body('800', 11, { letterSpacing: -0.2, fontVariant: TABULAR }),
   /** Reports cashflow chip label. */
   cashLabel: body('700', 10, { letterSpacing: 0.8 }),
 

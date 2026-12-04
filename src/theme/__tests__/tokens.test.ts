@@ -177,6 +177,11 @@ describe('type roles: body (Inter)', () => {
     expect(body.deltaChip).toMatchObject({ fontSize: 12.5 });
   });
 
+  it('sets the Reports trend chip in two runs: the month at 700, the figure at 800 with -0.2 and tabular figures', () => {
+    expect(body.trendChip).toMatchObject({ fontSize: 11, fontWeight: '700' });
+    expect(body.trendChipValue).toMatchObject({ fontSize: 11, fontWeight: '800', letterSpacing: -0.2, fontVariant: ['tabular-nums'] });
+  });
+
   it('sizes the rows 15 / 15.5 / 16, the chip labels 14 / 13 and the small segments 14', () => {
     expect(body.rowTitle).toMatchObject({ fontSize: 15, fontWeight: '600' });
     expect(body.rowTitleMd).toMatchObject({ fontSize: 15.5, fontWeight: '600' });

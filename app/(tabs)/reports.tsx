@@ -16,6 +16,8 @@ import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangeRatio, spendingTrend } from '@/domain/reports';
 import { pieArcs, PieChip } from '@/domain/pie';
+import { TREND_BASELINE, TREND_HEADROOM, TREND_HEIGHT, TREND_PLOT_HEIGHT, trendAreaRect, trendGridValues, trendPoints, trendY, withAlpha } from '@/domain/trendChart';
+import type { TrendAreaRect } from '@/domain/trendChart';
 import { addMonths, monthKeyOf, startOfDayISO } from '@/domain/dates';
 import { formatAmount } from '@/domain/money';
 import { Transaction } from '@/domain/types';
@@ -36,10 +38,24 @@ const PIE_RADIUS = PIE_SIZE / 2;
 /** Inset of the centre hole that carries the total + comparison chip. */
 const PIE_HOLE_INSET = 32;
 const PIE_MAX_SLICES = 5;
-const TREND_HEIGHT = 124;
 const BAR_CHART_HEIGHT = 150;
 /** Headroom above the tallest bar so the dominant month's value labels fit. */
 const BAR_LABEL_HEADROOM = 32;
+/** Both charts start their plot this far from the left: a 32 label column plus a 4 gap (prototype .gline / .trendwrap). */
+const CHART_PLOT_INSET = 36;
+const CHART_LABEL_WIDTH = 32;
+/** The trend's last point stops this far short of the card edge so the endpoint dot's halo clears it (prototype: 302 - 284). */
+const TREND_POINT_INSET_RIGHT = 18;
+/** Endpoint marker: a 9px accent dot inside a 2px surface ring (prototype r=4.5, stroke-width 2). */
+const TREND_DOT_SIZE = 13;
+/** How much of the accent the area fill shows at the top gridline; it fades to nothing at the baseline (prototype: .18 -> 0). */
+const TREND_FILL_OPACITY = 0.18;
+/** The prototype's radial glow around the endpoint, stepped into three discs since RN has no radial gradient (ADR-0005). */
+const TREND_HALO = [
+  { size: 34, alpha: 0.05 },
+  { size: 26, alpha: 0.05 },
+  { size: 18, alpha: 0.07 },
+];
 
 /** "March 2025" in the active language, built from the month key. */
 const monthFmtCache = new Map<string, Intl.DateTimeFormat>();
@@ -66,7 +82,8 @@ function shortMonth(key: string, locale: string): string {
 
 /** Card heading — the prototype's quiet 15px h3, quieter than a page title. */
 function CardTitle({ title, color }: { title: string; color: string }) {
-  return <Text style={[styles.cardTitle, { color }]}>{title}</Text>;
+  const { theme } = useTheme();
+  return <Text style={[theme.type.body.sectionTitle, styles.cardTitle, { color }]}>{title}</Text>;
 }
 
 /**
@@ -128,11 +145,11 @@ function SpendingPie({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={[styles.pieCenterLabel, { color: theme.colors.text }, tabularNums]}
+          style={[theme.type.display.figureMd, { color: theme.colors.text }]}
         >
           {centerLabel}
         </Text>
-        <Text numberOfLines={1} style={[styles.pieCenterCaption, { color: theme.colors.textSecondary }]}>
+        <Text numberOfLines={1} style={[theme.type.body.captionBudget, styles.pieCenterCaption, { color: theme.colors.textSecondary }]}>
           {centerCaption}
         </Text>
         {centerChip ? (
@@ -141,7 +158,8 @@ function SpendingPie({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.7}
-              style={[styles.pieChipText, { color: centerChip.color }, tabularNums]}
+              // The prototype's .vschip is the same 11/700 chip role as the trend chip.
+              style={[theme.type.body.trendChip, tabularNums, { color: centerChip.color }]}
             >
               {centerChip.text}
             </Text>
@@ -183,6 +201,7 @@ function IncomeExpenseChart({
   /** Index of the current calendar month within `series`; -1 when it is outside the window. */
   nowIndex: number;
 }) {
+  const { theme } = useTheme();
   const max = Math.max(1, ...series.flatMap((m) => [m.income, m.expense]));
   const plotHeight = height - BAR_LABEL_HEADROOM;
   const barHeight = (value: number) => (value > 0 ? Math.max(2, (value / max) * plotHeight) : 0);
@@ -197,8 +216,11 @@ function IncomeExpenseChart({
               adjustsFontSizeToFit
               minimumFontScale={0.55}
               style={[
+                theme.type.body.chartLabel,
+                tabularNums,
                 styles.gridLabel,
-                { top: height - (value / max) * plotHeight - 5, color: labelColor },
+                // Line-height 9 over a 1px line: 4 above centres the figure on it.
+                { top: height - (value / max) * plotHeight - 4, color: labelColor },
               ]}
             >
               {format(value)}
@@ -217,7 +239,7 @@ function IncomeExpenseChart({
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.5}
-                        style={[styles.barValue, { color: incomeColor }]}
+                        style={[theme.type.body.chartValue, tabularNums, styles.barValue, { color: incomeColor }]}
                       >
                         {format(m.income)}
                       </Text>
@@ -235,7 +257,7 @@ function IncomeExpenseChart({
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.5}
-                        style={[styles.barValue, { color: expenseColor }]}
+                        style={[theme.type.body.chartValue, tabularNums, styles.barValue, { color: expenseColor }]}
                       >
                         {format(m.expense)}
                       </Text>
@@ -260,9 +282,9 @@ function IncomeExpenseChart({
             key={i}
             numberOfLines={1}
             style={[
+              i === nowIndex ? theme.type.body.chartLabelBold : theme.type.body.chartLabel,
               styles.axisLabel,
               { color: i === nowIndex ? textColor : labelColor },
-              i === nowIndex && styles.axisLabelNow,
             ]}
           >
             {label}
@@ -273,43 +295,118 @@ function IncomeExpenseChart({
   );
 }
 
-/** Trend line: dots on a measured width, segments as rotated 2px views. */
+/**
+ * Spending trend (prototype .trendwrap, 148 tall): the scale max sits on the
+ * top gridline 28 down, zero on the baseline 8 up from the bottom. Three
+ * gridlines carry their own labels in the 32 column at the left; the area
+ * under the line is painted by rotated views clipped to the plot box and
+ * faded to the surface towards the baseline; the line is 2px rotated segments
+ * and only the last point carries a marker (a 9px dot in a surface ring, with
+ * a stepped halo standing in for the prototype's radial glow). All geometry
+ * comes from the tested `trendChart` helpers.
+ */
 function TrendChart({
   values,
   color,
-  height = TREND_HEIGHT,
+  format,
   accessibilityLabel,
   scaleMax,
 }: {
   values: number[];
   color: string;
-  height?: number;
+  /** Bare figure formatter for the axis labels (the same one the bar chart uses). */
+  format: (value: number) => string;
   accessibilityLabel: string;
   /** Caller-known scale max (the axis label value) — keeps label and drawn line in sync. */
   scaleMax?: number;
 }) {
   const { theme } = useTheme();
   const [width, setWidth] = useState(0);
-  const pad = 8;
   const max = scaleMax ?? Math.max(1, ...values);
-  const points = useMemo(() => {
-    if (width === 0 || values.length === 0) return [];
-    const innerWidth = Math.max(width - pad * 2, 1);
-    const innerHeight = height - pad * 2;
-    return values.map((value, i) => ({
-      x: pad + (values.length === 1 ? innerWidth / 2 : (innerWidth * i) / (values.length - 1)),
-      y: height - pad - (value / max) * innerHeight,
-    }));
-  }, [values, width, max, height]);
+  const plotWidth = Math.max(width - CHART_PLOT_INSET - TREND_POINT_INSET_RIGHT, 0);
+  // Nothing is drawn until the box has been measured.
+  const points = useMemo(() => (width > 0 ? trendPoints(values, plotWidth, max) : []), [values, plotWidth, max, width]);
+  const gridValues = useMemo(() => trendGridValues(max), [max]);
+  const last = points.length > 0 ? points[points.length - 1] : null;
+  const surface = theme.colors.surface;
 
   return (
     <View
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
-      style={{ height }}
+      style={{ height: TREND_HEIGHT }}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
+      {gridValues.map((value) => {
+        const y = trendY(value, max);
+        return (
+          <React.Fragment key={`grid-${value}`}>
+            <View style={[styles.trendGrid, { top: y, left: CHART_PLOT_INSET, right: 4, backgroundColor: theme.colors.border }]} />
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.55}
+              style={[
+                theme.type.body.chartLabel,
+                tabularNums,
+                styles.trendAxisLabel,
+                // Line-height 9 over a 1px line: 4 above centres the figure on it.
+                { top: y - 4, color: theme.colors.textSecondary },
+              ]}
+            >
+              {format(value)}
+            </Text>
+          </React.Fragment>
+        );
+      })}
+      {points.length > 1 ? (
+        <View
+          pointerEvents="none"
+          style={[styles.trendFillClip, { left: CHART_PLOT_INSET, top: TREND_HEADROOM, width: plotWidth, height: TREND_PLOT_HEIGHT }]}
+        >
+          {points.slice(1).map((point, i) => {
+            const start = points[i];
+            const rect: TrendAreaRect = trendAreaRect(start, point);
+            // Each rect reaches past its segment along the segment's line, so
+            // every one is clipped to its own column (one pixel wide on the
+            // right, so no sub-pixel seam opens between neighbours). The fills
+            // are opaque: the fade below carries all the transparency, so
+            // where columns overlap nothing doubles up.
+            const columnTop = Math.min(start.y, point.y);
+            return (
+              <View
+                key={`area-${i}`}
+                style={[
+                  styles.trendAreaClip,
+                  {
+                    left: start.x,
+                    top: columnTop - TREND_HEADROOM,
+                    width: point.x - start.x + 1,
+                    height: TREND_BASELINE - columnTop,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.trendArea,
+                    {
+                      left: rect.left - start.x,
+                      top: rect.top - columnTop,
+                      width: rect.width,
+                      height: rect.height,
+                      backgroundColor: color,
+                      transform: [{ rotate: `${rect.rotate}deg` }],
+                    },
+                  ]}
+                />
+              </View>
+            );
+          })}
+          {/* The prototype's 18% -> 0 ramp: the surface washes the fill out towards the baseline. */}
+          <LinearGradient colors={[withAlpha(surface, 1 - TREND_FILL_OPACITY), surface]} style={styles.trendFillFade} />
+        </View>
+      ) : null}
       {points.slice(1).map((point, i) => {
         const prev = points[i];
         const dx = point.x - prev.x;
@@ -324,7 +421,7 @@ function TrendChart({
               {
                 width: length,
                 height: 2,
-                left: (prev.x + point.x) / 2 - length / 2,
+                left: CHART_PLOT_INSET + (prev.x + point.x) / 2 - length / 2,
                 top: (prev.y + point.y) / 2 - 1,
                 backgroundColor: color,
                 transform: [{ rotate: `${angle}deg` }],
@@ -333,15 +430,37 @@ function TrendChart({
           />
         );
       })}
-      {points.map((point, i) => (
+      {last
+        ? TREND_HALO.map(({ size, alpha }, i) => (
+            <View
+              key={`halo-${i}`}
+              style={[
+                styles.lineHalo,
+                {
+                  left: CHART_PLOT_INSET + last.x - size / 2,
+                  top: last.y - size / 2,
+                  width: size,
+                  height: size,
+                  backgroundColor: withAlpha(color, alpha),
+                },
+              ]}
+            />
+          ))
+        : null}
+      {/* The one marker: a 9px accent dot inside a 2px surface ring, on the last point. */}
+      {last ? (
         <View
-          key={`dot-${i}`}
           style={[
             styles.lineDot,
-            { left: point.x - 3, top: point.y - 3, backgroundColor: color, borderColor: theme.colors.surface },
+            {
+              left: CHART_PLOT_INSET + last.x - TREND_DOT_SIZE / 2,
+              top: last.y - TREND_DOT_SIZE / 2,
+              backgroundColor: color,
+              borderColor: surface,
+            },
           ]}
         />
-      ))}
+      ) : null}
     </View>
   );
 }
@@ -489,9 +608,9 @@ export default function ReportsScreen() {
             style={[styles.aurora, styles.auroraB]}
           />
           <View style={styles.bandRow}>
-            <Text style={[styles.bandTitle, { color: onSky }]}>{t('reports.title')}</Text>
+            <Text style={[theme.type.display.screenTitle, { color: onSky }]}>{t('reports.title')}</Text>
             <View style={[styles.currencyChip, { borderColor: onSkyMuted }]}>
-              <Text style={[styles.currencyChipText, { color: onSky }]}>{currency}</Text>
+              <Text style={[theme.type.body.currencyChip, { color: onSky }]}>{currency}</Text>
             </View>
           </View>
         </LinearGradient>
@@ -507,7 +626,7 @@ export default function ReportsScreen() {
           >
             <Ionicons name="chevron-back" size={20} color={c.text} />
           </Pressable>
-          <Text style={[styles.monthLabel, { color: c.text }]}>{monthText}</Text>
+          <Text style={[theme.type.body.monthLabel, styles.monthLabel, { color: c.text }]}>{monthText}</Text>
           <Pressable
             onPress={() => setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, 1)))}
             disabled={!canGoNext}
@@ -524,34 +643,26 @@ export default function ReportsScreen() {
         {/* — cashflow strip for the selected month — */}
         <View style={styles.cash}>
           <View style={[styles.cashChip, { backgroundColor: surface2, borderColor: hairline }]}>
-            <Text style={[styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashIn')}</Text>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[styles.cashChipValue, { color: c.income }, tabularNums]}
-            >
+            <Text style={[theme.type.body.cashLabel, styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashIn')}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.type.display.chipValue, styles.cashChipValue, { color: c.income }]}>
               {money(selected.income)}
             </Text>
           </View>
           <View style={[styles.cashChip, { backgroundColor: surface2, borderColor: hairline }]}>
-            <Text style={[styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashOut')}</Text>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[styles.cashChipValue, { color: c.expense }, tabularNums]}
-            >
+            <Text style={[theme.type.body.cashLabel, styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashOut')}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[theme.type.display.chipValue, styles.cashChipValue, { color: c.expense }]}>
               {money(selected.expense)}
             </Text>
           </View>
           <View style={[styles.cashChip, { backgroundColor: surface2, borderColor: hairline }]}>
-            <Text style={[styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashNet')}</Text>
+            <Text style={[theme.type.body.cashLabel, styles.cashChipLabel, { color: c.textSecondary }]}>{t('reports.cashNet')}</Text>
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
               style={[
+                theme.type.display.chipValue,
                 styles.cashChipValue,
                 { color: selectedNet > 0 ? c.income : selectedNet < 0 ? c.expense : c.text },
-                tabularNums,
               ]}
             >
               {signed(selectedNet)}
@@ -581,14 +692,15 @@ export default function ReportsScreen() {
         {hasMonthData ? (
           <Card style={[styles.card, { boxShadow: cardShadow }]}>
             <CardTitle title={t('reports.topCategories')} color={c.text} />
-            {byCategory.slice(0, 5).map((row) => (
-              <View key={row.category.id} style={styles.catRow}>
+            {byCategory.slice(0, 5).map((row, index) => (
+              // The prototype's first row sits 14 under the heading, the rest 13 apart.
+              <View key={row.category.id} style={[styles.catRow, index === 0 && styles.catRowFirst]}>
                 <View style={styles.catRowLine}>
                   <View style={[styles.catDot, { backgroundColor: row.category.color }]} />
-                  <Text numberOfLines={1} style={[styles.catName, { color: c.text }]}>
+                  <Text numberOfLines={1} style={[theme.type.body.rowTitle, styles.catName, { color: c.text }]}>
                     {categoryLabel(row.category)}
                   </Text>
-                  <Text style={[styles.catAmount, { color: c.text }, tabularNums]}>{money(row.amount)}</Text>
+                  <Text style={[theme.type.body.rowAmount, { color: c.text }]}>{money(row.amount)}</Text>
                 </View>
                 <View style={[styles.catTrack, { backgroundColor: hairline }]}>
                   <View
@@ -598,7 +710,7 @@ export default function ReportsScreen() {
                     ]}
                   />
                 </View>
-                <Text style={[styles.catPct, { color: c.textSecondary }]}>
+                <Text style={[theme.type.body.percentChip, tabularNums, styles.catPct, { color: c.textSecondary }]}>
                   {t('reports.ofTotal', { percent: Math.round(row.share * 100) })}
                 </Text>
               </View>
@@ -613,19 +725,19 @@ export default function ReportsScreen() {
             <View style={styles.ieLegend}>
               <View style={styles.ieLegendItem}>
                 <View style={[styles.ieDot, { backgroundColor: c.income }]} />
-                <Text numberOfLines={1} style={[styles.ieLegendText, { color: c.textSecondary }]}>
+                <Text numberOfLines={1} style={[theme.type.body.small, styles.ieLegendText, { color: c.textSecondary }]}>
                   {t('reports.incomeLabel')}
                 </Text>
               </View>
               <View style={styles.ieLegendItem}>
                 <View style={[styles.ieDot, { backgroundColor: c.expense }]} />
-                <Text numberOfLines={1} style={[styles.ieLegendText, { color: c.textSecondary }]}>
+                <Text numberOfLines={1} style={[theme.type.body.small, styles.ieLegendText, { color: c.textSecondary }]}>
                   {t('reports.expenseLabel')}
                 </Text>
               </View>
             </View>
           </View>
-          <Text style={[styles.cardCaption, { color: c.textSecondary }]}>{t('reports.lastMonths')}</Text>
+          <Text style={[theme.type.body.small, styles.cardCaption, { color: c.textSecondary }]}>{t('reports.lastMonths')}</Text>
           <IncomeExpenseChart
             series={monthly}
             labels={monthly.map((m) => shortMonth(m.month, locale))}
@@ -645,42 +757,22 @@ export default function ReportsScreen() {
         {/* — spending trend — */}
         <Card style={[styles.card, { boxShadow: cardShadow }]}>
           <CardTitle title={t('reports.trend')} color={c.text} />
-          <Text style={[styles.cardCaption, { color: c.textSecondary }]}>{t('reports.lastMonths')}</Text>
+          <Text style={[theme.type.body.small, styles.cardCaption, { color: c.textSecondary }]}>{t('reports.lastMonths')}</Text>
           {hasWindowData ? (
-            <View style={styles.trendRow}>
-              <View style={[styles.trendAxis, { height: TREND_HEIGHT }]}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
-                  style={[styles.trendAxisLabel, { color: c.textSecondary }]}
-                >
-                  {money(trendTop)}
+            <View style={styles.trendChartWrap}>
+              <TrendChart
+                values={trendValues}
+                color={c.accent}
+                format={chartFormat}
+                accessibilityLabel={trendSummary}
+                scaleMax={trendTop}
+              />
+              <View style={[styles.trendChip, { backgroundColor: surface2, borderColor: hairline }]}>
+                <Text numberOfLines={1} style={[theme.type.body.trendChip, tabularNums, { color: c.text }]}>
+                  {/* The figure is the prototype's 800 run; the month stays at 700. */}
+                  <Text style={theme.type.body.trendChipValue}>{money(monthExpense)}</Text>
+                  {` · ${shortMonth(monthKey, locale)}`}
                 </Text>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
-                  style={[styles.trendAxisLabel, { color: c.textSecondary }]}
-                >
-                  {money(0)}
-                </Text>
-              </View>
-              <View style={styles.trendChartWrap}>
-                <View style={[styles.trendGrid, { top: 8, backgroundColor: c.border }]} />
-                <View style={[styles.trendGrid, { bottom: 8, backgroundColor: c.border }]} />
-                <TrendChart
-                  values={trendValues}
-                  color={c.accent}
-                  height={TREND_HEIGHT}
-                  accessibilityLabel={trendSummary}
-                  scaleMax={trendTop}
-                />
-                <View style={[styles.trendChip, { backgroundColor: surface2, borderColor: hairline }]}>
-                  <Text numberOfLines={1} style={[styles.trendChipText, { color: c.text }, tabularNums]}>
-                    {money(monthExpense)} · {shortMonth(monthKey, locale)}
-                  </Text>
-                </View>
               </View>
             </View>
           ) : (
@@ -701,19 +793,19 @@ export default function ReportsScreen() {
                   key={tx.id}
                   style={[
                     styles.tx,
-                    !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+                    !isLast && { borderBottomWidth: 1, borderBottomColor: c.border },
                   ]}
                 >
-                  {category ? <CategoryIcon icon={category.icon} color={category.color} /> : null}
+                  {category ? <CategoryIcon icon={category.icon} color={category.color} badgeSize={38} /> : null}
                   <View style={styles.flex}>
-                    <Text numberOfLines={1} style={[styles.txTitle, { color: c.text }]}>
+                    <Text numberOfLines={1} style={[theme.type.body.rowTitle, { color: c.text }]}>
                       {tx.note || (category ? categoryLabel(category) : '')}
                     </Text>
-                    <Text style={[styles.txSub, { color: c.textSecondary }]}>
+                    <Text style={[theme.type.body.rowSubtitle, styles.txSub, { color: c.textSecondary }]}>
                       {category ? categoryLabel(category) : ''} · {tx.date}
                     </Text>
                   </View>
-                  <Text style={[styles.txAmount, { color: c.expense }, tabularNums]}>{signed(-tx.amount)}</Text>
+                  <Text style={[theme.type.body.rowAmount, { color: c.expense }]}>{signed(-tx.amount)}</Text>
                 </View>
               );
             })}
@@ -746,7 +838,6 @@ const styles = StyleSheet.create({
   auroraA: { height: 300, top: -70, transform: [{ rotate: '-12deg' }] },
   auroraB: { height: 250, bottom: -60, transform: [{ rotate: '9deg' }] },
   bandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  bandTitle: { fontSize: 30, fontWeight: '800', letterSpacing: -1 },
   currencyChip: {
     borderWidth: 1,
     borderRadius: 9999,
@@ -754,7 +845,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 4,
   },
-  currencyChipText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
 
   // — month selector card (straddles the band's bottom edge) —
   monthCard: {
@@ -762,13 +852,14 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
     borderRadius: 22,
     borderCurve: 'continuous',
+    borderWidth: 1,
     paddingVertical: 4,
     paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
   },
   monthButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  monthLabel: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
+  monthLabel: { flex: 1, textAlign: 'center' },
 
   // — cashflow strip —
   cash: { flexDirection: 'row', gap: 8, marginHorizontal: 18, marginTop: 10 },
@@ -776,12 +867,13 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
-  cashChipLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
-  cashChipValue: { fontSize: 15, fontWeight: '800', letterSpacing: -0.3, marginTop: 2 },
+  // The dictionary strings are "In" / "Out" / "Net"; the prototype sets them in caps.
+  cashChipLabel: { textTransform: 'uppercase' },
+  cashChipValue: { marginTop: 2 },
 
   // — cards —
   card: {
@@ -789,12 +881,14 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderRadius: 24,
     borderCurve: 'continuous',
+    borderWidth: 1,
     paddingVertical: 18,
     paddingHorizontal: 20,
   },
   lastCard: { marginBottom: 26 },
-  cardTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.1 },
-  cardCaption: { fontSize: 13, marginTop: 3 },
+  // The shared sectionTitle role; only Reports tracks its heading by -0.1.
+  cardTitle: { letterSpacing: -0.1 },
+  cardCaption: { marginTop: 3 },
 
   // — solid pie (rotated halves) —
   pieWrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 10 },
@@ -854,8 +948,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pieCenterLabel: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  pieCenterCaption: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  pieCenterCaption: { marginTop: 2 },
   pieChip: {
     marginTop: 9,
     maxWidth: '100%',
@@ -864,14 +957,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 3,
   },
-  pieChipText: { fontSize: 11, fontWeight: '700' },
 
   // — top categories progress rows —
   catRow: { marginTop: 13 },
+  catRowFirst: { marginTop: 14 },
   catRowLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   catDot: { width: 10, height: 10, borderRadius: 9999, borderCurve: 'continuous' },
-  catName: { flex: 1, fontSize: 15, fontWeight: '600' },
-  catAmount: { fontSize: 15, fontWeight: '700' },
+  catName: { flex: 1 },
   catTrack: {
     height: 6,
     borderRadius: 9999,
@@ -881,52 +973,60 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   catTrackFill: { height: '100%', borderRadius: 9999, borderCurve: 'continuous' },
-  catPct: { fontSize: 11, fontWeight: '600', marginTop: 5, marginLeft: 20, textAlign: 'right' },
+  catPct: { marginTop: 5, marginLeft: 20, textAlign: 'right' },
 
   // — income vs expenses bars —
-  ieHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' },
+  ieHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 14 },
   ieLegend: { flexDirection: 'row', gap: 14 },
   ieLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ieDot: { width: 9, height: 9, borderRadius: 9999, borderCurve: 'continuous' },
-  ieLegendText: { fontSize: 13, flexShrink: 1 },
+  ieLegendText: { flexShrink: 1 },
   barChart: { marginTop: 14 },
-  gridLine: { position: 'absolute', left: 50, right: 0, height: StyleSheet.hairlineWidth },
-  gridLabel: { position: 'absolute', left: 0, width: 46, fontSize: 9, fontWeight: '600', lineHeight: 9 },
-  barArea: { position: 'absolute', left: 50, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  gridLine: { position: 'absolute', left: CHART_PLOT_INSET, right: 0, height: 1 },
+  gridLabel: { position: 'absolute', left: 0, width: CHART_LABEL_WIDTH },
+  barArea: { position: 'absolute', left: CHART_PLOT_INSET, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   barGroup: { flex: 1, alignItems: 'center' },
   barPair: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   barCol: { alignItems: 'center' },
-  barValue: { fontSize: 9, fontWeight: '700', marginBottom: 3 },
+  barValue: { marginBottom: 3 },
   bar: { width: 9, borderTopLeftRadius: 3, borderTopRightRadius: 3, borderCurve: 'continuous' },
-  axis: { height: StyleSheet.hairlineWidth, marginTop: 4 },
-  axisRow: { flexDirection: 'row', marginLeft: 50, marginTop: 6 },
-  axisLabel: { flex: 1, textAlign: 'center', fontSize: 9, fontWeight: '600' },
-  axisLabelNow: { fontWeight: '800' },
+  axis: { height: 1, marginTop: 4 },
+  axisRow: { flexDirection: 'row', marginLeft: CHART_PLOT_INSET, marginTop: 6 },
+  axisLabel: { flex: 1, textAlign: 'center' },
 
   // — spending trend —
-  trendRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  trendAxis: { width: 58, justifyContent: 'space-between', alignItems: 'flex-end', paddingRight: 6, paddingVertical: 8 },
-  trendAxisLabel: { fontSize: 9, fontWeight: '600', ...tabularNums },
-  trendChartWrap: { flex: 1, marginTop: 16 },
-  trendGrid: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  trendChartWrap: { marginTop: 16, marginBottom: 6 },
+  trendAxisLabel: { position: 'absolute', left: 0, width: CHART_LABEL_WIDTH },
+  trendGrid: { position: 'absolute', height: 1 },
+  // Clip box for the area fill: from the top gridline down to the baseline.
+  trendFillClip: { position: 'absolute', overflow: 'hidden' },
+  // One segment's column of that box, so a fill rect never reaches under its neighbour's line.
+  trendAreaClip: { position: 'absolute', overflow: 'hidden' },
+  trendArea: { position: 'absolute', transformOrigin: '0% 0%' },
+  trendFillFade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   trendChip: {
     position: 'absolute',
-    top: -8,
-    right: 36,
+    top: -2,
+    right: 40,
     borderRadius: 9999,
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
-  trendChipText: { fontSize: 11, fontWeight: '700' },
   lineSegment: { position: 'absolute' },
-  lineDot: { position: 'absolute', width: 6, height: 6, borderRadius: 3, borderCurve: 'continuous', borderWidth: 1 },
+  lineHalo: { position: 'absolute', borderRadius: 9999, borderCurve: 'continuous' },
+  lineDot: {
+    position: 'absolute',
+    width: TREND_DOT_SIZE,
+    height: TREND_DOT_SIZE,
+    borderRadius: 9999,
+    borderCurve: 'continuous',
+    borderWidth: 2,
+  },
 
   // — biggest transactions (grouped surface) —
   txs: { marginTop: 8 },
   tx: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
-  txTitle: { fontSize: 15, fontWeight: '600' },
-  txSub: { fontSize: 12, marginTop: 1 },
-  txAmount: { fontSize: 15, fontWeight: '700' },
+  txSub: { marginTop: 1 },
 });
