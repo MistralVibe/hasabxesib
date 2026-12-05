@@ -157,6 +157,7 @@ export const ru: Dictionary = {
     nextOn: 'Далее: {date}',
     skip: 'Пропустить',
     skipped: 'Пропущено',
+    undo: 'Отменить',
     postNow: 'Провести сейчас',
     posted: 'Проведено',
     frequency: 'Периодичность',

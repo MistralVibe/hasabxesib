@@ -155,6 +155,7 @@ export const en = {
     nextOn: 'Next: {date}',
     skip: 'Skip',
     skipped: 'Skipped',
+    undo: 'Undo',
     postNow: 'Post now',
     posted: 'Posted',
     frequency: 'Frequency',

@@ -5,7 +5,9 @@ import {
 import * as repo from '@/db/repositories';
 import { computeBalance, totalBalance, validateTransfer } from '@/domain/accounts';
 import { validateTransaction, TransactionInput, ValidationErrorKey } from '@/domain/transactions';
-import { materializeDue, skipOccurrence as skipOccurrenceDomain } from '@/domain/recurring';
+import {
+  materializeDue, skipOccurrence as skipOccurrenceDomain, unskipOccurrence as unskipOccurrenceDomain,
+} from '@/domain/recurring';
 import { startOfDayISO } from '@/domain/dates';
 
 interface DataState {
@@ -43,6 +45,8 @@ interface DataState {
   updateRecurringRule: (id: string, patch: Partial<RecurringRule>) => void;
   removeRecurringRule: (id: string) => void;
   skipRecurringOccurrence: (ruleId: string, dateISO: string) => void;
+  /** Undo a skip: the date is due again. */
+  unskipRecurringOccurrence: (ruleId: string, dateISO: string) => void;
 
   /** Auto-post overdue recurring rules; call on app start. Returns number posted. */
   materializeRecurring: () => number;
@@ -171,6 +175,13 @@ export const useDataStore = create<DataState>((set, get) => ({
     const rule = recurringRules.find((r) => r.id === ruleId);
     if (!rule) return;
     const updated = skipOccurrenceDomain(rule, dateISO);
+    get().updateRecurringRule(ruleId, { skippedDates: updated.skippedDates });
+  },
+  unskipRecurringOccurrence: (ruleId, dateISO) => {
+    const { recurringRules } = get();
+    const rule = recurringRules.find((r) => r.id === ruleId);
+    if (!rule) return;
+    const updated = unskipOccurrenceDomain(rule, dateISO);
     get().updateRecurringRule(ruleId, { skippedDates: updated.skippedDates });
   },
 

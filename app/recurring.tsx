@@ -21,7 +21,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { parseAmountInput, toMinor, minorToInputString } from '@/domain/money';
 import { nextDueAfter, parseISODate, startOfDayISO, toISODate } from '@/domain/dates';
-import { upcomingOccurrences } from '@/domain/recurring';
+import { nextUnskippedDueDate, QueueEntry, upcomingQueue } from '@/domain/recurring';
 import { RecurringFrequency, RecurringRule, TransactionType } from '@/domain/types';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
@@ -62,9 +62,26 @@ type FieldErrors = {
   date?: string;
 };
 
-/** A rule's not-yet-posted occurrences, starting from its next due date. */
-function queueFor(rule: RecurringRule, today: string): string[] {
-  return upcomingOccurrences(rule, today, QUEUE_SIZE);
+/** A rule's scheduled queue: its next due dates, with the dates skipped inside that window kept in place. */
+function queueFor(rule: RecurringRule, today: string): QueueEntry[] {
+  return upcomingQueue(rule, today, QUEUE_SIZE);
+}
+
+/** A queue row's text link: "Skip" on a due date, "Undo" on a skipped one. */
+function QueueLink({ label, date, onPress }: { label: string; date: string; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${date}`}
+      hitSlop={TEXT_HIT_SLOP}
+      style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+    >
+      {/* 13 / 700, the weight the prototype gives its selected small chips */}
+      <Text style={[theme.type.body.labelBold, { color: theme.colors.accent }]}>{label}</Text>
+    </Pressable>
+  );
 }
 
 function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: () => void }) {
@@ -392,10 +409,10 @@ export default function RecurringScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const { signed } = useFormatters();
-  const { recurringRules, categories, accounts, skipRecurringOccurrence } = useDataStore(
+  const { recurringRules, categories, accounts, skipRecurringOccurrence, unskipRecurringOccurrence } = useDataStore(
     useShallow((s) => ({
       recurringRules: s.recurringRules, categories: s.categories, accounts: s.accounts,
-      skipRecurringOccurrence: s.skipRecurringOccurrence,
+      skipRecurringOccurrence: s.skipRecurringOccurrence, unskipRecurringOccurrence: s.unskipRecurringOccurrence,
     })),
   );
 
@@ -488,7 +505,7 @@ export default function RecurringScreen() {
                             {t(FREQUENCY_LABEL_KEY[rule.frequency])}
                             {account ? ` · ${account.name}` : ''}
                             {' · '}
-                            {t('recurring.nextOn', { date: rule.nextDueDate })}
+                            {t('recurring.nextOn', { date: nextUnskippedDueDate(rule) })}
                           </Text>
                         </View>
                         <Text style={[theme.type.body.rowAmountLg, { color: rule.type === 'income' ? c.income : c.expense }]}>
@@ -503,7 +520,7 @@ export default function RecurringScreen() {
                         {queue.length === 0 ? (
                           <Text style={[theme.type.body.small, { color: c.textSecondary }]}>{t('recurring.emptyUpcoming')}</Text>
                         ) : (
-                          queue.map((date, i) => (
+                          queue.map(({ date, skipped }, i) => (
                             <View
                               key={date}
                               style={[
@@ -511,21 +528,27 @@ export default function RecurringScreen() {
                                 i > 0 && { borderTopWidth: 1, borderTopColor: c.border },
                               ]}
                             >
-                              <Text style={[theme.type.body.rowSubtitleMd, tabularNums, { color: c.textSecondary }]}>
-                                {t('recurring.dueOn', { date })}
-                              </Text>
-                              <Pressable
-                                onPress={() => skipRecurringOccurrence(rule.id, date)}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${t('recurring.skip')} ${date}`}
-                                hitSlop={TEXT_HIT_SLOP}
-                                style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
+                              {/* Announced when a row turns to "Skipped" and back, so the skip is heard as well as seen. */}
+                              <Text
+                                accessibilityLiveRegion="polite"
+                                style={[theme.type.body.rowSubtitleMd, tabularNums, { color: c.textSecondary }]}
                               >
-                                {/* 13 / 700, the weight the prototype gives its selected small chips */}
-                                <Text style={[theme.type.body.labelBold, { color: c.accent }]}>
-                                  {t('recurring.skip')}
-                                </Text>
-                              </Pressable>
+                                {t('recurring.dueOn', { date })}
+                                {skipped ? ` · ${t('recurring.skipped')}` : ''}
+                              </Text>
+                              {skipped ? (
+                                <QueueLink
+                                  label={t('recurring.undo')}
+                                  date={date}
+                                  onPress={() => unskipRecurringOccurrence(rule.id, date)}
+                                />
+                              ) : (
+                                <QueueLink
+                                  label={t('recurring.skip')}
+                                  date={date}
+                                  onPress={() => skipRecurringOccurrence(rule.id, date)}
+                                />
+                              )}
                             </View>
                           ))
                         )}
