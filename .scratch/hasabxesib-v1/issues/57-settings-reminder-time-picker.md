@@ -167,3 +167,9 @@ by the old text field now shows on the chip as "07:30" (`formatTime(parseTime(v)
 jest still covers the pure module only: which source the sheet reads at OK is
 component logic that needs the native scroll events, so it is part of the
 phone check (step 3, then tap OK while a wheel is still moving).
+
+**Follow-up (user decision, 2026-12-05):** a picked time shown as the chip's
+own label ("13:00") read like a fourth preset, and the word "Custom" vanished.
+The chip now reads "Custom · 13:00" (Russian "Другое · 13:00") while a custom
+time is set, and "Custom" when none is; it stays selected while the custom
+time is active and tapping it reopens the picker.

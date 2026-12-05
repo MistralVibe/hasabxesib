@@ -360,8 +360,12 @@ export default function SettingsScreen() {
               {optionRow(
                 [
                   ...REMINDER_PRESETS.map((preset) => ({ value: preset, label: preset })),
-                  // A set custom time is the chip's own label ("07:30"); otherwise "Custom".
-                  { value: 'custom', label: customTimeLabel ?? t('settings.reminderTimeCustom') },
+                  // A set custom time reads "Custom · 07:30" (user decision, 2026-12-05): the word stays
+                  // so the chip is not mistaken for a preset and the way to change it stays visible.
+                  {
+                    value: 'custom',
+                    label: customTimeLabel ? `${t('settings.reminderTimeCustom')} · ${customTimeLabel}` : t('settings.reminderTimeCustom'),
+                  },
                 ],
                 customTimeSelected ? 'custom' : settings.reminderTime,
                 (v) => {
