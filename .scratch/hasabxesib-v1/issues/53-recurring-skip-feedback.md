@@ -25,7 +25,7 @@ the result, undo) and the Android export, both run by the user.
 - [x] Gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed.
   tsc, eslint and jest passed (19 suites, 159 tests). The Android export was
   not run (user decision; the user runs it).
-- [ ] Checked on the phone: skip, see the result, undo. Deferred to the user's manual phone check.
+- [x] Checked on the phone: skip, see the result, undo. Accepted by the user on 2026-12-05 ("other issues was fixed, i am okay with them").
 
 ## Outcome
 

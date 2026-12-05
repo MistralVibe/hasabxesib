@@ -22,7 +22,7 @@ Found on the phone during the Phase 6 device pass (2026-12-05).
 - [x] The chip sizes (height 44, 16 side padding) do not change. (`styles.chip` is untouched: `minHeight: 44`, `paddingHorizontal: 16`.)
 - [x] The fix does not copy the chip styles; it removes the margin from the account chips' own text style.
 - [x] Gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed. (`npx tsc --noEmit`, `npx eslint .` and `npx jest` passed on 2026-12-05, 19 suites / 159 tests. The Android export was not run: user decision, the user runs it.)
-- [ ] Checked on the phone in dark and light theme, in English and Russian. Deferred to the user's manual phone check.
+- [x] Checked on the phone in dark and light theme, in English and Russian. Accepted by the user on 2026-12-05 ("other issues was fixed, i am okay with them").
 
 ## Outcome
 

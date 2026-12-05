@@ -165,6 +165,27 @@ the phone.
 
 Check at `2a41561`: types and lint clean, 165 tests in 20 suites pass.
 
+### Phone pass of the user and the two follow-ups (2026-12-05)
+
+The user accepted tickets 53, 54 and 55 on the phone and reported two findings.
+
+33. **The keyboard scroll corrects itself (`6047f49`).** The first version
+    scrolled once, 50 ms after the keyboard event. On Android the window is
+    still shrinking to the keyboard at that moment, so the scroll view
+    clamped the scroll to the range of its old frame and nothing scrolled
+    again afterwards (the note input showed only its top border). The hook
+    now re-measures after each scroll, up to three scrolls, and stops as
+    soon as the input is clear.
+34. **The reminder time is a wheel picker, built in the app (`b3a2e56`,
+    `cc934c5`).** The user asked for an iOS-style time picker and no text
+    input. It is two snapping lists in the calendar sheet's style, with no
+    new dependency; a datetimepicker was not added because of the install
+    risk on this network and because the native pickers do not follow the
+    app's design tokens. The wheels are 24-hour because the setting is
+    stored as "HH:MM". After a pick, the "Custom" chip shows the time.
+
+Check at `cc934c5`: types and lint clean, 186 tests in 21 suites pass.
+
 Follow-ups from the review, left for the user (judgement calls, none changed):
 the keyboard listener and settle timer are duplicated between
 `useKeyboardInset` and the new hook; `skipRecurringOccurrence` and

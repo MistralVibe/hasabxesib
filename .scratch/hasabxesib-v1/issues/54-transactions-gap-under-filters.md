@@ -24,7 +24,7 @@ the reviewer: the prototype's own gap above the list is 18, not 14 (see
 - [x] Gates green (`npx tsc --noEmit && npx eslint . && npx jest`, then `CI=1 npx expo export --platform android`); committed to main, never pushed.
   tsc, eslint and jest passed (19 suites, 160 tests). The Android export was
   not run (user decision; the user runs it).
-- [ ] Checked on the phone in dark and light theme. Deferred to the user's manual phone check.
+- [x] Checked on the phone in dark and light theme. Accepted by the user on 2026-12-05 ("other issues was fixed, i am okay with them").
 
 ## Outcome
 
