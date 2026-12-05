@@ -1,6 +1,7 @@
 import {
   circleWidthAt,
   PIE_OTHER_KEY,
+  percentOf,
   pieArcs,
   pieCenterRowWidths,
   pieContainerHeight,
@@ -13,6 +14,23 @@ import {
   PieSlice,
   PieSpendSlice,
 } from '../pie';
+
+describe('percentOf', () => {
+  it('reads a share of the whole as its whole per cent', () => {
+    expect(percentOf(0.42)).toBe(42);
+    expect(percentOf(0.125)).toBe(13);
+    expect(percentOf(1)).toBe(100);
+    expect(percentOf(0)).toBe(0);
+  });
+
+  it('rounds to the nearest per cent, as the legends and labels show it', () => {
+    expect(percentOf(0.004)).toBe(0);
+    expect(percentOf(0.005)).toBe(1);
+    expect(percentOf(0.3344)).toBe(33);
+    expect(percentOf(0.3346)).toBe(33);
+    expect(percentOf(0.335)).toBe(34);
+  });
+});
 
 describe('pieArcs', () => {
   it('normalises shares and closes the pie exactly: arcs tile [0, 360] with no gaps', () => {

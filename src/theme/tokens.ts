@@ -113,6 +113,16 @@ export interface ThemeTokens {
   };
 }
 
+/**
+ * The icon's own Dusk navy — the colour of `assets/android-icon-background.png`
+ * and of the expo-splash-screen plugin's `backgroundColor` in app.json, which
+ * cannot import it. The splash screen paints it and `appConfig.test.ts`
+ * asserts app.json still agrees, so the icon, the launch frame and the app's
+ * first view are the same colour. It is not a theme colour: the dark theme's
+ * background (#0A0E17) is darker than the mark's.
+ */
+export const ICON_NAVY = '#0F172A';
+
 const lightColors: ThemeTokens['colors'] = {
   background: '#F4F6FB',
   surface: '#FFFFFF',

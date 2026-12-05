@@ -9,7 +9,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
-import { buildTheme } from '@/theme/tokens';
+import { buildTheme, ICON_NAVY } from '@/theme/tokens';
+import { FontState, SPLASH_HOLD_MS, splashHandedOver } from '@/domain/splash';
 import { useAppFonts } from '@/theme/fonts';
 import { I18nProvider, useI18n } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -25,35 +26,16 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 // frame of another colour shows between the two.
 void SplashScreen.preventAutoHideAsync();
 
-/** How long the splash stays up, after its first frame, for the phrase to be read. */
-const SPLASH_HOLD_MS = 1200;
 /** The phrase's fade-in and the splash's fade-out; the core animated API, no library. */
 const SPLASH_FADE_MS = 200;
 /**
- * The splash is the icon's own Dusk navy in both app themes (the icon's colour,
- * used once here), so its phrase takes the dark theme's secondary text colour —
+ * The splash is the icon's own Dusk navy in both app themes (`ICON_NAVY`, the
+ * icon's colour), so its phrase takes the dark theme's secondary text colour —
  * a token that reads on that navy, unlike the light theme's.
  */
-const SPLASH_BACKGROUND = '#0F172A';
 const SPLASH_PHRASE_COLOR = buildTheme('dark').colors.textSecondary;
 /** The mark of ticket 07 on transparency, drawn here at the screen's width. */
 const splashIcon: ImageSourcePropType = require('../assets/splash-icon.png');
-
-/** The font state the splash waits for: `useAppFonts`'s pair, named. */
-type FontState = { loaded: boolean; error: Error | null };
-
-/**
- * The splash's hand-over rule: the app's content may render once the fonts are
- * ready — loaded, or failed and falling back to the system font — and the
- * splash has had `holdMs` to be read. Pure, so the rule is checked off-device.
- */
-export function splashHandedOver(
-  fonts: FontState,
-  elapsedMs: number,
-  holdMs: number = SPLASH_HOLD_MS,
-): boolean {
-  return (fonts.loaded || fonts.error !== null) && elapsedMs >= holdMs;
-}
 
 /**
  * The splash's face: the icon's navy, the mark as a square the width of the
@@ -87,7 +69,7 @@ function SplashView({ fonts }: { fonts: FontState }) {
   }, [fontsReady, phraseOpacity]);
 
   return (
-    <View style={[styles.splash, { backgroundColor: SPLASH_BACKGROUND }]}>
+    <View style={[styles.splash, { backgroundColor: ICON_NAVY }]}>
       {/* The splash is navy in both app themes, so its status-bar icons are light. */}
       <StatusBar style="light" />
       <Image source={splashIcon} style={{ width, height: width }} resizeMode="contain" />

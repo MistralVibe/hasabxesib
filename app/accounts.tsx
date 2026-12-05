@@ -5,7 +5,6 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -16,6 +15,7 @@ import { toMinor, minorToInputString, formatAmount } from '@/domain/money';
 import { startOfDayISO } from '@/domain/dates';
 import { Account } from '@/domain/types';
 import { Button } from '@/components/ui/Button';
+import { GhostPill, GradientPill } from '@/components/ui/Pill';
 import { DateField } from '@/components/ui/DateField';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { tabularNums } from '@/components/ui/tabular';
@@ -38,36 +38,6 @@ type FormErrors = {
 const ACCOUNT_TYPES = ['cash', 'card', 'bank'] as const;
 const ACCOUNT_ICONS: Record<string, string> = { cash: 'cash', card: 'card', bank: 'business' };
 const ACCOUNT_COLORS = ['#4ADE80', '#818CF8', '#F59E0B', '#EC4879', '#14B8A6'];
-
-/** Primary action pill — accent→accent2 gradient (prototype .pill.grad). */
-function GradientPill({
-  title, onPress, disabled = false, style,
-}: { title: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
-  const { theme } = useTheme();
-  const c = theme.colors;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        styles.flex,
-        { opacity: disabled ? 0.5 : pressed ? PRESSED_OPACITY : 1 },
-        style,
-      ]}
-    >
-      <LinearGradient
-        colors={[c.accent, c.accent2]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.pill, { boxShadow: `0px 8px 22px ${c.accent}61` }]}
-      >
-        <Text style={[theme.type.body.buttonLabel, { color: '#FFFFFF' }]}>{title}</Text>
-      </LinearGradient>
-    </Pressable>
-  );
-}
 
 /** Quiet secondary pill — surface + 1px edge (prototype .pill.surf). */
 function SurfacePill({
@@ -93,23 +63,6 @@ function SurfacePill({
       ]}
     >
       <Text style={[theme.type.body.buttonLabel, { color: c.text }]}>{title}</Text>
-    </Pressable>
-  );
-}
-
-/** Tertiary pill — borderless, muted text (prototype .pill.ghost). */
-function GhostPill({
-  title, onPress, style,
-}: { title: string; onPress: () => void; style?: StyleProp<ViewStyle> }) {
-  const { theme } = useTheme();
-  const c = theme.colors;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.pill, { opacity: pressed ? PRESSED_OPACITY : 1 }, style]}
-    >
-      <Text style={[theme.type.body.buttonLabel, { color: c.textSecondary }]}>{title}</Text>
     </Pressable>
   );
 }

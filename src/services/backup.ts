@@ -2,9 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as LegacyFS from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { buildTransactionsCsv, parseBackup, serializeBackup, BackupData } from '@/domain/export';
-import {
-  backupDateFromFileName, isBackupFileName, outdatedBackupFiles,
-} from '@/domain/backupFiles';
+import { backupFilesIn, BackupFileEntry } from '@/domain/backupFiles';
 import {
   deleteAllTransactionsAndTransfers, listAccounts, listBudgets, listCategories, listRecurringRules,
   listTransactions, listTransfers, replaceAllData, setSetting,
@@ -19,6 +17,9 @@ import { decodeBase64 } from '@/utils/base64';
 // copy. The name rules live in src/domain/backupFiles.ts; this module owns the
 // sequence and the file system.
 
+/** What a backup file holds once it is parsed: the data, without the file's header. */
+type ParsedBackup = Omit<BackupData, 'version' | 'exportedAt'>;
+
 export async function exportCsv(currency: string): Promise<string | null> {
   const csv = buildTransactionsCsv(listTransactions(), listAccounts(), listCategories(), currency);
   const file = new File(Paths.cache, `hasabxesib-transactions-${Date.now()}.csv`);
@@ -29,7 +30,7 @@ export async function exportCsv(currency: string): Promise<string | null> {
   return file.uri;
 }
 
-export async function exportJsonBackup(): Promise<string | null> {
+export async function exportJsonBackup(dialogTitle: string): Promise<string | null> {
   const data = {
     accounts: listAccounts(),
     categories: listCategories(),
@@ -42,7 +43,7 @@ export async function exportJsonBackup(): Promise<string | null> {
   const file = new File(Paths.cache, `hasabxesib-backup-${Date.now()}.json`);
   await file.write(json);
   if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: 'HasabXesib backup' });
+    await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle });
   }
   return file.uri;
 }
@@ -50,7 +51,7 @@ export async function exportJsonBackup(): Promise<string | null> {
 export async function importJsonBackup(asset: {
   base64?: string | null;
   uri?: string | null;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<ImportOutcome> {
   try {
     let json: string;
     if (asset.base64) {
@@ -63,13 +64,18 @@ export async function importJsonBackup(asset: {
       // iOS: file:// tmp copy from the picker, readable directly.
       json = await LegacyFS.readAsStringAsync(asset.uri);
     } else {
-      throw new Error('Picked file has no readable content');
+      throw new BackupFailure('backupUnreadable');
     }
-    const data = parseBackup(json);
+    let data: ParsedBackup;
+    try {
+      data = parseBackup(json);
+    } catch {
+      throw new BackupFailure('importInvalid');
+    }
     replaceAllData(data);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: errorMessage(e) };
+    return { ok: false, error: backupErrorKey(e, 'importFailed') };
   }
 }
 
@@ -83,16 +89,47 @@ export interface BackupFileInfo {
   date: Date;
 }
 
+/** What a replacement reports back: done, or why not (a key, never English text). */
+export type ImportOutcome = { ok: true } | { ok: false; error: BackupErrorKey };
+
+/**
+ * Why an import, a restore, or the backup before a removal failed: a dictionary
+ * key under `errors.*`, which the screen renders as `t('errors.' + key)` — the
+ * same rule validation errors follow (`ValidationErrorKey`). This module never
+ * carries user-facing text.
+ */
+export type BackupErrorKey =
+  /** The picked file has no readable content, or reading it failed. */
+  | 'backupUnreadable'
+  /** The app's documents folder is not available on this platform. */
+  | 'backupFolderUnavailable'
+  /** The backup file could not be written, or did not survive its check. */
+  | 'backupWriteFailed'
+  /** The documents folder holds no backup to restore. */
+  | 'backupNotFound'
+  /** The picked file is not a backup this app wrote. */
+  | 'importInvalid'
+  /** Anything unforeseen (the database, the share sheet): nothing was changed. */
+  | 'importFailed';
+
+/** A failure that already knows how the user is told about it. */
+class BackupFailure extends Error {
+  constructor(readonly key: BackupErrorKey) {
+    super(key);
+  }
+}
+
+/** The key a failure is reported with: its own, or the caller's fallback for the unforeseen. */
+function backupErrorKey(e: unknown, fallback: BackupErrorKey): BackupErrorKey {
+  return e instanceof BackupFailure ? e.key : fallback;
+}
+
 /** What a removal reports back to the screen: where the backup is, and what went. */
 export type RemoveAllOutcome =
   | { ok: true; fileName: string; uri: string; transactions: number; transfers: number }
-  | { ok: false; error: string };
+  | { ok: false; error: BackupErrorKey };
 
-export type RestoreOutcome = { ok: true } | { ok: false; error: string };
-
-function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
+export type RestoreOutcome = { ok: true } | { ok: false; error: BackupErrorKey };
 
 /** The documents folder, or null where the platform has none (the web smoke target). */
 function documentsDirectory(): Directory | null {
@@ -103,10 +140,10 @@ function documentsDirectory(): Directory | null {
   }
 }
 
-/** The names of the app's backups in a folder; empty when the folder cannot be read. */
-function backupFileNames(directory: Directory): string[] {
+/** The app's backups in a folder, each name parsed once; empty when the folder cannot be read. */
+function backupFiles(directory: Directory): BackupFileEntry[] {
   try {
-    return directory.list().map((entry) => entry.name).filter(isBackupFileName);
+    return backupFilesIn(directory.list().map((entry) => entry.name));
   } catch {
     return [];
   }
@@ -118,9 +155,7 @@ export function latestBackupFile(): BackupFileInfo | null {
   if (!directory) return null;
   try {
     let latest: BackupFileInfo | null = null;
-    for (const name of backupFileNames(directory)) {
-      const date = backupDateFromFileName(name);
-      if (!date) continue;
+    for (const { name, date } of backupFiles(directory)) {
       if (latest && date.getTime() <= latest.date.getTime()) continue;
       latest = { name, uri: new File(directory, name).uri, date };
     }
@@ -153,7 +188,7 @@ export async function removeAllTransactionsWithBackup(backupName: string): Promi
   const exportedAt = new Date();
   try {
     const directory = documentsDirectory();
-    if (!directory) throw new Error('The documents folder is not available');
+    if (!directory) throw new BackupFailure('backupFolderUnavailable');
     // 1. What will be removed, and what the backup holds.
     const data = {
       accounts: listAccounts(),
@@ -174,7 +209,7 @@ export async function removeAllTransactionsWithBackup(backupName: string): Promi
       } catch {
         // Nothing written to clean up.
       }
-      throw new Error('The backup file could not be written');
+      throw new BackupFailure('backupWriteFailed');
     }
     removeOlderBackups(directory, backupName);
     // 3. The removal itself, in one database transaction.
@@ -189,13 +224,17 @@ export async function removeAllTransactionsWithBackup(backupName: string): Promi
       transfers: data.transfers.length,
     };
   } catch (e) {
-    return { ok: false, error: errorMessage(e) };
+    // Every failure here leaves the data alone, and the screen shows its own
+    // text for it (`settings.removeAllFailed`), so the unforeseen shares the
+    // backup's key.
+    return { ok: false, error: backupErrorKey(e, 'backupWriteFailed') };
   }
 }
 
 /** Delete every backup but the one just written. A stale file that resists deletion must not stop the removal. */
 function removeOlderBackups(directory: Directory, keep: string): void {
-  for (const name of outdatedBackupFiles(backupFileNames(directory), keep)) {
+  for (const { name } of backupFiles(directory)) {
+    if (name === keep) continue;
     try {
       new File(directory, name).delete();
     } catch {
@@ -208,13 +247,19 @@ function removeOlderBackups(directory: Directory, keep: string): void {
 export async function restoreLatestBackup(): Promise<RestoreOutcome> {
   try {
     const latest = latestBackupFile();
-    if (!latest) throw new Error('No backup found in the documents folder');
+    if (!latest) throw new BackupFailure('backupNotFound');
     const file = new File(latest.uri);
     const json = await file.text();
-    replaceAllData(parseBackup(json));
+    let data: ParsedBackup;
+    try {
+      data = parseBackup(json);
+    } catch {
+      throw new BackupFailure('importInvalid');
+    }
+    replaceAllData(data);
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: errorMessage(e) };
+    return { ok: false, error: backupErrorKey(e, 'importFailed') };
   }
 }
 
@@ -228,9 +273,9 @@ export async function canShareFiles(): Promise<boolean> {
 }
 
 /** Open the share sheet on a backup file, as the exports do. A dismissed or broken sheet is not an error. */
-export async function shareFileCopy(uri: string): Promise<void> {
+export async function shareFileCopy(uri: string, dialogTitle: string): Promise<void> {
   try {
-    await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'HasabXesib backup' });
+    await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle });
   } catch {
     // Nothing to report: the file is already in the app's documents folder.
   }

@@ -59,19 +59,26 @@ export function backupDateFromFileName(name: string): Date | null {
 }
 
 /**
- * Whether a file name is one of the app's backups. Stricter than the prefix
- * alone: the date and time it encodes must be real, so this answers the same
- * question as `backupDateFromFileName(name) !== null`.
+ * One of the app's backups: its file name and the local date and time the name
+ * encodes.
  */
-export function isBackupFileName(name: string): boolean {
-  return backupDateFromFileName(name) !== null;
+export interface BackupFileEntry {
+  name: string;
+  date: Date;
 }
 
 /**
- * The files to delete once `keep` has been written: every other backup in the
- * folder, so only the latest one stays. Unrelated files are never listed.
- * Input order is preserved.
+ * A folder's names that are this app's backups, each parsed once: unrelated
+ * files (and names whose date or time never happens) are left out, and the
+ * order is preserved. Every caller that needs both the name and the date —
+ * the newest backup, the older ones to delete once a new one is written —
+ * reads them from this one parse.
  */
-export function outdatedBackupFiles(names: readonly string[], keep: string): string[] {
-  return names.filter((name) => name !== keep && isBackupFileName(name));
+export function backupFilesIn(names: readonly string[]): BackupFileEntry[] {
+  const files: BackupFileEntry[] = [];
+  for (const name of names) {
+    const date = backupDateFromFileName(name);
+    if (date) files.push({ name, date });
+  }
+  return files;
 }

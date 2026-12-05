@@ -6,7 +6,6 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useShallow } from 'zustand/react/shallow';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useI18n, type TranslationPath } from '@/i18n';
@@ -21,6 +20,7 @@ import { Category, TransactionType } from '@/domain/types';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Button } from '@/components/ui/Button';
+import { GhostPill, GradientPill } from '@/components/ui/Pill';
 import { CHIP_HIT_SLOP, DOT_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
@@ -122,60 +122,6 @@ export function categoryGroups(categories: Category[]): { type: TransactionType;
   }));
 }
 
-// — pills: the Accounts screen's action pills, the same two shapes —
-
-/** Primary action pill — accent→accent2 gradient (prototype .pill.grad). */
-function GradientPill({
-  title, onPress, disabled = false, style,
-}: { title: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
-  const { theme } = useTheme();
-  const c = theme.colors;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        styles.flex,
-        { opacity: disabled ? 0.5 : pressed ? PRESSED_OPACITY : 1 },
-        style,
-      ]}
-    >
-      <LinearGradient
-        colors={[c.accent, c.accent2]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[
-          styles.pill,
-          { borderRadius: theme.radii.full, borderCurve: 'continuous', boxShadow: `0px 8px 22px ${c.accent}61` },
-        ]}
-      >
-        <Text style={[theme.type.body.buttonLabel, { color: '#FFFFFF' }]}>{title}</Text>
-      </LinearGradient>
-    </Pressable>
-  );
-}
-
-/** Tertiary pill — borderless, muted text (prototype .pill.ghost). */
-function GhostPill({
-  title, onPress, style,
-}: { title: string; onPress: () => void; style?: StyleProp<ViewStyle> }) {
-  const { theme } = useTheme();
-  const c = theme.colors;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => [styles.pill, styles.flex, { opacity: pressed ? PRESSED_OPACITY : 1 }, style]}
-    >
-      <Text style={[theme.type.body.buttonLabel, { color: c.textSecondary }]}>{title}</Text>
-    </Pressable>
-  );
-}
-
 /**
  * The move sheet: what uses the category and the categories of the same type it
  * can move them to. Choosing a chip enables the confirm button; Cancel closes
@@ -198,7 +144,7 @@ function MoveSheet({
   const c = theme.colors;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={[styles.overlay, { backgroundColor: c.overlay }]} onPress={onCancel}>
+      <Pressable style={[styles.overlay, { backgroundColor: c.overlay, padding: theme.spacing.lg }]} onPress={onCancel}>
         <Pressable
           style={[
             styles.sheet,
@@ -230,6 +176,7 @@ function MoveSheet({
                       backgroundColor: selected ? `${cat.color}22` : c.surface,
                       borderRadius: theme.radii.full,
                       borderCurve: 'continuous',
+                      paddingHorizontal: theme.spacing.md,
                       opacity: pressed ? PRESSED_OPACITY : 1,
                     },
                   ]}
@@ -467,6 +414,7 @@ export default function CategoriesScreen() {
                       accessibilityLabel={categoryLabel(category)}
                       style={({ pressed }) => [
                         styles.row,
+                        { paddingHorizontal: theme.spacing.md },
                         index < group.items.length - 1 && { borderBottomWidth: 1, borderBottomColor: c.border },
                         pressed && { opacity: PRESSED_OPACITY },
                       ]}
@@ -506,6 +454,7 @@ export default function CategoriesScreen() {
                     backgroundColor: c.surfaceElevated,
                     borderRadius: theme.radii.field,
                     borderCurve: 'continuous',
+                    paddingHorizontal: theme.spacing.md,
                   },
                 ]}
               />
@@ -665,13 +614,12 @@ const styles = StyleSheet.create({
   // — the list: two grouped surfaces with 1px row separators (the Accounts rows) —
   groupCaption: { textTransform: 'uppercase' },
   group: { borderWidth: 1, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
 
   // — the editor: a caption over its control, then the next block —
 
   field: {
     height: 50,
-    paddingHorizontal: 16,
     borderWidth: 1,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -681,21 +629,15 @@ const styles = StyleSheet.create({
   // — actions: cancel and save side by side, delete under them, caption last —
   actions: { marginTop: 'auto' },
   pillRow: { flexDirection: 'row' },
-  pill: {
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   deleteCaption: { textAlign: 'center' },
 
   // — the move sheet (the TimePicker sheet's frame) —
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sheet: { width: '100%', maxWidth: 380, padding: 20, borderWidth: 1 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    paddingHorizontal: 16,
     paddingVertical: 12,
     borderWidth: 1,
   },

@@ -73,6 +73,14 @@ interface DataState {
   restoreLastBackup: () => Promise<RestoreOutcome>;
 }
 
+/**
+ * Cancel a budget's alert once the budget is gone. The dynamic import keeps the
+ * notifications module out of the store's own graph until a budget actually goes.
+ */
+function cancelBudgetAlertSoon(budgetId: string): void {
+  void import('@/services/budgetAlerts').then((m) => m.cancelBudgetAlert(budgetId));
+}
+
 export const useDataStore = create<DataState>((set, get) => ({
   accounts: [],
   categories: [],
@@ -186,20 +194,14 @@ export const useDataStore = create<DataState>((set, get) => ({
     if (plan.kind !== 'unused') return { plan, deleted: false };
     const { deletedBudgetId } = repo.deleteCategory(id);
     get().reload();
-    if (deletedBudgetId) {
-      const budgetId = deletedBudgetId;
-      void import('@/services/budgetAlerts').then((m) => m.cancelBudgetAlert(budgetId));
-    }
+    if (deletedBudgetId) cancelBudgetAlertSoon(deletedBudgetId);
     return { plan, deleted: true };
   },
   moveCategoryAndDelete: (fromId, toId) => {
     const result = repo.moveCategoryActivityAndDelete(fromId, toId);
     if (!result.ok) return result;
     get().reload();
-    if (result.deletedBudgetId) {
-      const budgetId = result.deletedBudgetId;
-      void import('@/services/budgetAlerts').then((m) => m.cancelBudgetAlert(budgetId));
-    }
+    if (result.deletedBudgetId) cancelBudgetAlertSoon(result.deletedBudgetId);
     return { ok: true };
   },
 
@@ -210,7 +212,7 @@ export const useDataStore = create<DataState>((set, get) => ({
   removeBudget: (id) => {
     repo.deleteBudget(id);
     set((s) => ({ budgets: s.budgets.filter((x) => x.id !== id) }));
-    void import('@/services/budgetAlerts').then((m) => m.cancelBudgetAlert(id));
+    cancelBudgetAlertSoon(id);
   },
 
   addRecurringRule: (r) => {

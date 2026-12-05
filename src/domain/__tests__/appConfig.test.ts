@@ -1,10 +1,13 @@
 /**
  * What the shipped app says about itself (ticket 08): the version the About
  * card shows and the navy the splash screen shares with the adaptive icon.
- * app.json is read as data — no expo runtime, no build, no device.
+ * app.json is read as data — no expo runtime, no build, no device — and the
+ * navy is compared with the one constant the app paints (`ICON_NAVY` in
+ * `src/theme/tokens.ts`), which app.json cannot import.
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { ICON_NAVY } from '@/theme/tokens';
 
 const ROOT = process.cwd();
 
@@ -34,10 +37,11 @@ describe('app config', () => {
 
   it('paints the splash screen the adaptive icon\'s navy', () => {
     // The native splash is configured by the expo-splash-screen plugin (SDK 58 no
-    // longer reads a top-level `splash` key); its background is the same #0F172A
-    // as android-icon-background.png, so the launch frame and the icon agree.
-    expect(expo.android?.adaptiveIcon?.backgroundColor).toBe('#0F172A');
-    expect(splashProps()?.backgroundColor).toBe('#0F172A');
+    // longer reads a top-level `splash` key); its background is the icon's own
+    // Dusk navy — `ICON_NAVY`, the colour of android-icon-background.png and of
+    // the splash view — so the launch frame and the icon agree.
+    expect(expo.android?.adaptiveIcon?.backgroundColor).toBe(ICON_NAVY);
+    expect(splashProps()?.backgroundColor).toBe(ICON_NAVY);
   });
 
   it('changes no splash setting besides the background colour', () => {

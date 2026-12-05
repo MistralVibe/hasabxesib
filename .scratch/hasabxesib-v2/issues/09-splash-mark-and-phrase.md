@@ -156,8 +156,10 @@ clean. `npx jest` — 27 suites, 320 tests, all pass. No `expo` command was run
    status bar returns to the theme's own icons.
 4. The length of the splash: about 1.2 s plus the 0.2 s fade, longer when the
    fonts load slowly. Say if it should be shorter or longer
-   (`SPLASH_HOLD_MS` in `app/_layout.tsx`).
+   (`SPLASH_HOLD_MS` in `src/domain/splash.ts`).
 5. With the app lock on: the lock sheet still asks after the splash, and the
    unlock button works as before.
 6. Settings → Categories opens as a modal like Accounts and Recurring, and
    closes with the back button and the swipe.
+7. A failed font load: the app appears after the same delay with the system
+   font, no phrase in the system font.

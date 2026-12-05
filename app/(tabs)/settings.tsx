@@ -158,7 +158,7 @@ export default function SettingsScreen() {
   const doExportJson = async () => {
     setBusy('json');
     try {
-      await exportJsonBackup();
+      await exportJsonBackup(t('settings.backupShareTitle'));
     } catch {
       Alert.alert(t('common.error'), t('errors.exportFailed'));
     } finally {
@@ -187,7 +187,7 @@ export default function SettingsScreen() {
             reload();
             Alert.alert(t('settings.importDoneTitle'), t('settings.importDoneBody'));
           } else {
-            Alert.alert(t('common.error'), `${t('errors.importFailed')}: ${r.error}`);
+            Alert.alert(t('common.error'), t(`errors.${r.error}`));
           }
         },
       },
@@ -237,7 +237,10 @@ export default function SettingsScreen() {
       const buttons: { text: string; onPress?: () => void }[] = [];
       if (await canShareFiles()) {
         const uri = outcome.uri;
-        buttons.push({ text: t('settings.shareCopy'), onPress: () => { void shareFileCopy(uri); } });
+        buttons.push({
+          text: t('settings.shareCopy'),
+          onPress: () => { void shareFileCopy(uri, t('settings.backupShareTitle')); },
+        });
       }
       buttons.push({ text: t('common.ok') });
       Alert.alert(
@@ -271,7 +274,7 @@ export default function SettingsScreen() {
         setBackupFile(latestBackupFile());
         Alert.alert(t('settings.importDoneTitle'), t('settings.importDoneBody'));
       } else {
-        Alert.alert(t('common.error'), `${t('errors.importFailed')}: ${outcome.error}`);
+        Alert.alert(t('common.error'), t(`errors.${outcome.error}`));
       }
     } finally {
       setBusy('');

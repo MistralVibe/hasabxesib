@@ -3,8 +3,7 @@ import {
   BACKUP_FILE_PREFIX,
   backupDateFromFileName,
   backupFileName,
-  isBackupFileName,
-  outdatedBackupFiles,
+  backupFilesIn,
 } from '../backupFiles';
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -50,13 +49,16 @@ describe('backupFileName', () => {
   });
 });
 
-describe('isBackupFileName', () => {
-  it('recognises the names the app writes', () => {
-    expect(isBackupFileName(backupFileName(new Date(2026, 11, 5, 14, 30)))).toBe(true);
-    expect(isBackupFileName('hasabxesib-backup-1999-01-01-0000.json')).toBe(true);
+describe('backupFilesIn', () => {
+  it('recognises the names the app writes, with the date each one encodes', () => {
+    const written = new Date(2026, 11, 5, 14, 30);
+    expect(backupFilesIn([backupFileName(written), 'hasabxesib-backup-1999-01-01-0000.json'])).toEqual([
+      { name: 'hasabxesib-backup-2026-12-05-1430.json', date: written },
+      { name: 'hasabxesib-backup-1999-01-01-0000.json', date: new Date(1999, 0, 1, 0, 0) },
+    ]);
   });
 
-  it('rejects other files and near misses', () => {
+  it('leaves out other files and near misses', () => {
     const notBackups = [
       '',
       'hasabxesib-backup.json',
@@ -70,15 +72,30 @@ describe('isBackupFileName', () => {
       'hasabxesib-transactions-1765000000000.csv',
       'notes.txt',
     ];
-    for (const name of notBackups) expect([name, isBackupFileName(name)]).toEqual([name, false]);
+    expect(backupFilesIn(notBackups)).toEqual([]);
   });
 
-  it('rejects a name whose date or time never happens', () => {
-    expect(isBackupFileName('hasabxesib-backup-2026-02-30-1430.json')).toBe(false);
-    expect(isBackupFileName('hasabxesib-backup-2026-13-01-1430.json')).toBe(false);
-    expect(isBackupFileName('hasabxesib-backup-2026-00-10-1430.json')).toBe(false);
-    expect(isBackupFileName('hasabxesib-backup-2026-12-05-2400.json')).toBe(false);
-    expect(isBackupFileName('hasabxesib-backup-2026-12-05-1460.json')).toBe(false);
+  it('leaves out a name whose date or time never happens', () => {
+    const impossible = [
+      'hasabxesib-backup-2026-02-30-1430.json',
+      'hasabxesib-backup-2026-13-01-1430.json',
+      'hasabxesib-backup-2026-00-10-1430.json',
+      'hasabxesib-backup-2026-12-05-2400.json',
+      'hasabxesib-backup-2026-12-05-1460.json',
+    ];
+    expect(backupFilesIn(impossible)).toEqual([]);
+  });
+
+  it('keeps the folder’s order and leaves the names it is given untouched', () => {
+    const newest = 'hasabxesib-backup-2026-12-05-1430.json';
+    const older = 'hasabxesib-backup-2026-12-05-1200.json';
+    const names = ['notes.txt', newest, older, 'hasabxesib-backup-2026-02-30-1430.json'];
+    expect(backupFilesIn(names).map((file) => file.name)).toEqual([newest, older]);
+    expect(names).toEqual(['notes.txt', newest, older, 'hasabxesib-backup-2026-02-30-1430.json']);
+  });
+
+  it('is empty for an empty folder', () => {
+    expect(backupFilesIn([])).toEqual([]);
   });
 });
 
@@ -101,39 +118,14 @@ describe('backupDateFromFileName', () => {
     expect(backupDateFromFileName('hasabxesib-backup-2026-12-05-2400.json')).toBeNull();
   });
 
-  it('agrees with isBackupFileName on every name', () => {
+  it('agrees with backupFilesIn on every name', () => {
     const names = [
       backupFileName(new Date(2026, 11, 5, 14, 30)),
       'hasabxesib-backup-2026-02-30-1430.json',
       'hasabxesib-transactions-1765000000000.csv',
     ];
-    for (const name of names) expect(isBackupFileName(name)).toBe(backupDateFromFileName(name) !== null);
-  });
-});
-
-describe('outdatedBackupFiles', () => {
-  const newest = 'hasabxesib-backup-2026-12-05-1430.json';
-  const older = 'hasabxesib-backup-2026-12-05-1200.json';
-  const oldest = 'hasabxesib-backup-2026-11-30-0900.json';
-
-  it('lists every backup except the one just written', () => {
-    expect(outdatedBackupFiles([oldest, older, newest], newest)).toEqual([oldest, older]);
-    expect(outdatedBackupFiles([newest, oldest, older], newest)).toEqual([oldest, older]);
-  });
-
-  it('never lists a file that is not a backup', () => {
-    const folder = ['notes.txt', 'hasabxesib-transactions-1765000000000.csv', 'hasabxesib-backup-2026-02-30-1430.json', older, newest];
-    expect(outdatedBackupFiles(folder, newest)).toEqual([older]);
-  });
-
-  it('is empty when the new backup is the only one', () => {
-    expect(outdatedBackupFiles([newest], newest)).toEqual([]);
-    expect(outdatedBackupFiles([], newest)).toEqual([]);
-  });
-
-  it('leaves the folder listing it was given untouched', () => {
-    const folder = [oldest, older, newest];
-    outdatedBackupFiles(folder, newest);
-    expect(folder).toEqual([oldest, older, newest]);
+    for (const name of names) {
+      expect(backupFilesIn([name]).length === 1).toBe(backupDateFromFileName(name) !== null);
+    }
   });
 });

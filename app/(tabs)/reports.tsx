@@ -26,7 +26,10 @@ import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangeRatio, spendingTrend } from '@/domain/reports';
-import { PIE_OTHER_KEY, pieArcs, pieCenterRowWidths, pieContainerHeight, pieDirection, piePillPlacement, pieSlices, pieSliceAt, pieSliceRanges } from '@/domain/pie';
+import {
+  PIE_OTHER_KEY, percentOf, pieArcs, pieCenterRowWidths, pieContainerHeight, pieDirection, piePillPlacement,
+  pieSlices, pieSliceAt, pieSliceRanges,
+} from '@/domain/pie';
 import type { PieBox, PieCenterRow, PieChip, PieSpendSlice } from '@/domain/pie';
 import { TREND_BASELINE, TREND_HEADROOM, TREND_HEIGHT, TREND_PLOT_HEIGHT, trendAreaRect, trendGridValues, trendNearestIndex, trendPoints, trendY, withAlpha } from '@/domain/trendChart';
 import type { TrendAreaRect } from '@/domain/trendChart';
@@ -375,6 +378,8 @@ function SpendingPie({
               borderColor: selected.color,
               borderRadius: theme.radii.full,
               borderCurve: 'continuous',
+              paddingHorizontal: theme.spacing.sm,
+              paddingVertical: theme.spacing.xs,
             },
           ]}
         >
@@ -946,7 +951,7 @@ export default function ReportsScreen() {
       ? categoryLabel(selectedCategory)
       : t('reports.other')
     : null;
-  const selectedPercent = selectedSliceData ? Math.round(selectedSliceData.share * 100) : 0;
+  const selectedPercent = selectedSliceData ? percentOf(selectedSliceData.share) : 0;
 
   // Screen-reader summaries: the pie and the trend are pure Views, so each one
   // carries a spoken description of what it draws and the numbers behind it.
@@ -964,7 +969,7 @@ export default function ReportsScreen() {
         ? t('reports.a11yByCategory', {
             total: money(monthExpense),
             category: categoryLabel(topRow.category),
-            percent: Math.round(topRow.share * 100),
+            percent: percentOf(topRow.share),
           })
         : t('reports.a11yByCategoryEmpty');
   const trendSummary = hasWindowData
@@ -1114,7 +1119,7 @@ export default function ReportsScreen() {
             <CardTitle title={t('reports.topCategories')} color={c.text} />
             {byCategory.slice(0, 5).map((row, index) => {
               const isSelected = selectedSliceData?.key === row.category.id;
-              const percent = Math.round(row.share * 100);
+              const percent = percentOf(row.share);
               return (
                 // The prototype's first row sits 14 under the heading, the rest 13 apart.
                 // Each row is the screen reader's way into its slice, and picks it on a tap.
@@ -1374,8 +1379,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
   },
   piePillDot: { width: PIE_PILL_DOT, height: PIE_PILL_DOT },
   piePillText: { flexShrink: 1 },

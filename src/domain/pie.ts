@@ -61,6 +61,14 @@ export interface PieChip {
 const MIN_ARC_DEG = 0.05;
 
 /**
+ * A share of the whole as the whole per cent the legends, the labels and the
+ * spoken summaries show: 0.4234 reads as 42.
+ */
+export function percentOf(share: number): number {
+  return Math.round(share * 100);
+}
+
+/**
  * The month's category spend as the pie draws it: the `maxCategories` biggest
  * rows when there are more than that, plus one "Other" slice for the sum of
  * the rest (in `otherColor`), so the pie adds up to the whole month. A month
