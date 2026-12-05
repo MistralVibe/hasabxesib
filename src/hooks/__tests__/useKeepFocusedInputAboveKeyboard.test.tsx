@@ -1,8 +1,9 @@
 import React, { act } from 'react';
 // @ts-expect-error react-test-renderer ships no types; the test uses create and unmount only.
 import { create } from 'react-test-renderer';
-import { Keyboard, Platform, TextInput } from 'react-native';
+import { Dimensions, Keyboard, Platform, TextInput } from 'react-native';
 import { INPUT_KEYBOARD_GAP, scrollOffsetAboveKeyboard, useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
+import { keyboardTopInWindow } from '@/hooks/useKeyboardInset';
 
 // A scroll view starting 100 below the top of the window, with the focused input 700
 // into its content and 50 tall. The current offset is scrollViewY + contentY - inputY.
@@ -316,6 +317,64 @@ describe('useKeepFocusedInputAboveKeyboard: the field around the input', () => {
     act(() => jest.advanceTimersByTime(50));
     expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: offsetFor(PHONE.inputContentY, PHONE.inputHeight), animated: true });
     expect(hook.fieldRef.measureInWindow).toHaveBeenCalledTimes(fieldMeasures);
+    hook.unmount();
+  });
+});
+
+describe('keyboardTopInWindow: the keyboard edge in the coordinates of measureInWindow', () => {
+  const originalOS = Platform.OS;
+  afterEach(() => {
+    (Platform as unknown as { OS: string }).OS = originalOS;
+  });
+
+  it('uses the event value as it is on iOS, where the window is the screen', () => {
+    (Platform as unknown as { OS: string }).OS = 'ios';
+    expect(keyboardTopInWindow(475.05, 876.5, 841.52)).toBe(475.05);
+  });
+
+  it("moves the keyboard's top up by the height the screen has over the window on Android", () => {
+    // The phone finding of 2026-12-05: the event's screenY (475.05) counts from the top
+    // of the screen, the measured frames from the top of the app window 35 below it.
+    (Platform as unknown as { OS: string }).OS = 'android';
+    expect(keyboardTopInWindow(475.05, 876.5, 841.52)).toBeCloseTo(440.07, 5);
+  });
+
+  it('leaves the value alone on Android when the window fills the screen', () => {
+    (Platform as unknown as { OS: string }).OS = 'android';
+    expect(keyboardTopInWindow(475.05, 841.52, 841.52)).toBe(475.05);
+  });
+
+  it("never moves the keyboard's top down when the window reports taller than the screen", () => {
+    (Platform as unknown as { OS: string }).OS = 'android';
+    expect(keyboardTopInWindow(475.05, 800, 841.52)).toBe(475.05);
+  });
+});
+
+describe('useKeepFocusedInputAboveKeyboard: the keyboard edge on a phone whose window starts below the status bar', () => {
+  const originalOS = Platform.OS;
+  const realGet = Dimensions.get.bind(Dimensions);
+  beforeEach(() => {
+    jest.useFakeTimers();
+    (Platform as unknown as { OS: string }).OS = 'android';
+    // The phone of the finding: a screen 876.5 tall, an app window of 841.52 that starts below its top.
+    const window = { ...realGet('window'), height: 841.52 };
+    jest.spyOn(Dimensions, 'get').mockImplementation(((name: 'screen' | 'window') =>
+      name === 'screen' ? { ...window, height: 876.5 } : window) as never);
+  });
+  afterEach(() => {
+    (Platform as unknown as { OS: string }).OS = originalOS;
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it('clears the field of the keyboard as the phone shows it, not of the lower edge the event reports', () => {
+    const hook = mountHook();
+    hook.show(475.05);
+    act(() => jest.advanceTimersByTime(50));
+    // limit = 475.05 - (876.5 - 841.52): the keyboard's top in window coordinates
+    const lastScroll = hook.scrollTo.mock.calls[hook.scrollTo.mock.calls.length - 1][0];
+    expect(lastScroll.animated).toBe(true);
+    expect(lastScroll.y).toBeCloseTo(CLEAR_OF_LIMIT_BASE - 440.07, 5);
     hook.unmount();
   });
 });

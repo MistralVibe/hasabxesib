@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Dimensions, Keyboard, Platform, TextInput, type HostInstance, type ScrollViewInstance } from 'react-native';
 import type { FlashListRef } from '@shopify/flash-list';
+import { keyboardTopInWindow } from '@/hooks/useKeyboardInset';
 
 /**
  * What the hook needs from a scroll container: a ScrollView's ref (the screen's own,
@@ -131,7 +132,7 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
             // attempt so a phone finding can be traced to one value. Remove once the phone check passes.
             if (__DEV__) {
               console.log(
-                `[keep-input] attempt ${CORRECTION_DELAYS_MS.length - delays.length + 1} target=${frame === focused ? 'input' : 'field'} inputY=${inputY} inputH=${inputHeight} scrollY=${scrollViewY} scrollH=${scrollViewHeight} contentY=${contentY} kbTop=${top} windowH=${Dimensions.get('window').height} limit=${limit} offset=${offset}`,
+                `[keep-input] attempt ${CORRECTION_DELAYS_MS.length - delays.length + 1} target=${frame === focused ? 'input' : 'field'} inputY=${inputY} inputH=${inputHeight} scrollY=${scrollViewY} scrollH=${scrollViewHeight} contentY=${contentY} kbTop=${top} screenH=${Dimensions.get('screen').height} windowH=${Dimensions.get('window').height} limit=${limit} offset=${offset}`,
               );
             }
             if (offset === null) return;
@@ -156,7 +157,7 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
     const showSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardDidChangeFrame' : 'keyboardDidShow',
       (event) => {
-        const top = event.endCoordinates.screenY;
+        const top = keyboardTopInWindow(event.endCoordinates.screenY);
         // iOS also reports the frame the keyboard leaves to when it hides, at or below
         // the window's bottom edge; that is not a keyboard to clear.
         if (Platform.OS === 'ios' && top >= Dimensions.get('window').height) return;
@@ -188,7 +189,8 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
   // mounted under it), so fall back to the keyboard's last reported metrics.
   return useCallback((frame?: Measurable | null) => {
     field.current = frame ?? null;
-    const top = keyboardTop.current ?? Keyboard.metrics()?.screenY;
+    const metrics = Keyboard.metrics();
+    const top = keyboardTop.current ?? (metrics ? keyboardTopInWindow(metrics.screenY) : undefined);
     if (top != null) scrollIntoView(top);
   }, [scrollIntoView]);
 }

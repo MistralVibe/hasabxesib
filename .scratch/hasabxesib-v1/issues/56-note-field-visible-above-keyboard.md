@@ -226,3 +226,23 @@ whole bordered row, bottom edge included, sits above the keyboard; then the
 amount field (nothing moves), then the note again. The log lines should read
 `target=field` for the note and `target=input` for the amount, with
 `inputH=54` (the row) for the note.
+
+**Third phone finding (2026-12-05), fixed by the orchestrator:** with the field
+measured, the log read `target=field inputH=53.7 ... kbTop=475.05 windowH=841.52
+limit=475.05 offset=265.90` and then `inputY=413.33`: the scroll had reached
+its target exactly, yet the user saw the field cut across its middle. The
+keyboard's reported top edge and the measured frames are in two different
+coordinate spaces on that phone: React Native reports the Android keyboard's
+`screenY` from the top of the screen, while `measureInWindow` counts from the
+top of the app window, which starts below the status bar. The hook (and
+`useKeyboardInset`, for the padding under the keyboard) now moves the keyboard's
+top up by the height the screen has over the window (`keyboardTopInWindow` in
+`src/hooks/useKeyboardInset.ts`); on iOS, where the window is the screen, the
+value is unchanged. The first two findings follow from the same offset: with
+the text line measured as well, only the field's top border cleared the
+keyboard. Tests cover the conversion and the hook on such a phone.
+
+**Phone check for this round:** the note field's whole bordered row, bottom
+edge included, sits above the keyboard; the log's `kbTop` is lower than the
+event's 475.05 by about the status-bar height, and `screenH` is larger than
+`windowH`.
