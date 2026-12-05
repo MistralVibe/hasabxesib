@@ -1,29 +1,33 @@
 /**
  * HasabXesib's app icon: one drawing, every size (v2 ticket 07).
  *
- * The drawing is the prototype's `pie1` mark
+ * The drawing is the prototype's `card45` mark
  * (.scratch/hasabxesib-v2/prototypes/icon-candidates.html), on a 108-unit
  * canvas centred at (54, 54):
  *
  *  - a ring sector from 15° to 255° clockwise from 12 o'clock (two thirds of a
  *    circle), inner radius 16 and outer radius 27, in the Dusk gradient
  *    (indigo, violet, pink) with square ends;
- *  - one dollar sign in the gap at the top left, at radius 22 and angle 315°,
- *    font size 28 in the app's own Inter Extra Bold (loaded straight from
- *    node_modules, so nothing is transcribed by hand). Its ink stays inside
- *    the safe zone (33 from the centre) and clear of the ring.
+ *  - a grey credit card in the gap at the top left: a rounded rectangle 27 by
+ *    17 units with corner radius 3, filled with #94A3B8, its centre at radius
+ *    22 and angle 315° and turned 45° to the left about that centre, so its
+ *    long side follows the circle the way a slice would. A band 4 units tall,
+ *    from 5.5 to 1.5 units above its centre line, is CUT OUT of it as a hole:
+ *    the ground shows through on the icon and the favicon, transparency on the
+ *    Android layers and the splash. Its ink stays inside the safe zone (33
+ *    from the centre) and clear of the ring.
  *
  * One run:
  *
  *   node .scratch/hasabxesib-v2/tools/app-icon.mts
  *
  * renders the six PNGs the app uses into assets/, rewrites app-icon.svg (the
- * same drawing as a portable vector file, the dollar sign as outlines so no
- * font is needed to open it), then decodes every PNG it wrote and checks it
- * pixel by pixel: dimensions, alpha, the ring at the expected angles, the gap
- * at the top left, the sign's size, place and clearance, that the mark is two
- * separate pieces, and — for the monochrome layer — that every drawn pixel is
- * white.
+ * same drawing as a portable vector file), then decodes every PNG it wrote and
+ * checks it pixel by pixel: dimensions and colour type, the ring at the
+ * expected angles, the gap, the card's box, its angles and radius, its
+ * clearance from the ring, the stripe cut through it (the ground on the icon,
+ * nothing on the layers), that the monochrome layer is white where the mark is,
+ * and that a second render writes the same bytes.
  *
  * Node's built-in modules only: no dependency, no system tool. Node 22.18 or
  * newer runs the TypeScript file as it is. Run it again whenever the drawing
@@ -45,12 +49,32 @@ const CENTRE = CANVAS / 2;
 /** The ring sector: two thirds of a circle, 11 units thick, square ends. */
 const RING = { inner: 16, outer: 27, from: 15, to: 255, step: 0.25 } as const;
 
-/** The dollar sign: in the gap, at 22 units and 315° (top left), font size 28. */
-const SIGN = { angle: 315, radius: 22, size: 28 } as const;
+/**
+ * The credit card, in the gap: its centre at 22 units and 315° (the point the
+ * dollar sign used), turned 45° to the left, its stripe `from`..`to` units
+ * above its own centre line (its top edge is at 8.5).
+ */
+const CARD = {
+  angle: 315,
+  radius: 22,
+  width: 27,
+  height: 17,
+  corner: 3,
+  turn: -45,
+  stripe: { from: 5.5, to: 1.5 },
+} as const;
+
+/**
+ * The stripe runs the card's full width; a hair past each edge keeps its
+ * border from coinciding with the card's own. Two coincident crossings cancel
+ * in the non-zero rule, and the rasteriser would then fill nothing at all
+ * across the band. A fiftieth of a unit is a twelfth of a pixel on the icon.
+ */
+const STRIPE_BLEED = 0.02;
 
 /** The mark's colours, as the prototype defines them. */
 const DUSK = '#0F172A'; // the app's navy: the general icon's and the layers' ground
-const SIGN_COLOUR = '#C7D2FE'; // the soft lavender the charts use
+const CARD_COLOUR = '#94A3B8'; // the card's grey
 const STOPS = [
   { at: 0, colour: '#6366F1' }, // indigo
   { at: 0.5, colour: '#8B5CF6' }, // violet
@@ -74,10 +98,6 @@ const SPLASH_RING_DIAMETER = 205; // pixels of a 1024 splash image: 20% of the w
  */
 const GRADIENT_SPACE: 'shape' | 'canvas' = 'shape';
 
-/** The app's Inter Extra Bold, the face the prototype asks for. */
-const FONT = 'node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf';
-const DOLLAR = 0x24;
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const ASSETS = join(ROOT, 'assets');
 const SVG_FILE = join(ROOT, '.scratch/hasabxesib-v2/tools/app-icon.svg');
@@ -87,14 +107,16 @@ const SVG_FILE = join(ROOT, '.scratch/hasabxesib-v2/tools/app-icon.svg');
 type Point = { x: number; y: number };
 type Rgb = { r: number; g: number; b: number };
 type Rgba = Rgb & { a: number };
-type GlyphPoint = Point & { on: boolean };
 type Fill =
   | { kind: 'solid'; colour: Rgb }
   | { kind: 'gradient'; from: Point; to: Point; stops: readonly { at: number; colour: Rgb }[] };
+/** One region of ink: its outlines (a hole winds the other way) and its fill. */
 type Shape = { name: string; contours: Point[][]; fill: Fill };
 /** How the 108-unit canvas lands on an image of `size` pixels. */
 type View = { size: number; markScale: number };
 type Image = { width: number; height: number; channels: 3 | 4; data: Uint8Array };
+/** A point's place on the canvas: its radius and its angle clockwise from 12. */
+type Place = { radius: number; angle: number };
 
 type Recipe = {
   file: string;
@@ -141,282 +163,198 @@ function boundsOf(contours: Point[][]): { min: Point; max: Point } {
   return { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
 }
 
-// ------------------------------------------------------------- the true type
-
-type Glyph = { unitsPerEm: number; contours: GlyphPoint[][]; bounds: { min: Point; max: Point } };
-
-/**
- * Reads one character's outlines out of a TrueType file: the cmap (format 4)
- * for the glyph's number, loca/glyf for its contours, whatever composite
- * components it is built from. Inter's "$" is two overlapping contours, which
- * the non-zero fill rule of the rasteriser merges — as every font renderer does.
- */
-function readGlyph(file: string, codePoint: number): Glyph {
-  const font = readFileSync(join(ROOT, file));
-  const view = new DataView(font.buffer, font.byteOffset, font.byteLength);
-  const tables = new Map<string, { offset: number; length: number }>();
-  const tableCount = view.getUint16(4);
-  for (let i = 0; i < tableCount; i += 1) {
-    const record = 12 + i * 16;
-    const tag = font.toString('latin1', record, record + 4);
-    tables.set(tag, { offset: view.getUint32(record + 8), length: view.getUint32(record + 12) });
-  }
-  const table = (tag: string): { offset: number; length: number } => {
-    const found = tables.get(tag);
-    if (!found) throw new Error(`${file}: no '${tag}' table`);
-    return found;
-  };
-
-  const head = table('head').offset;
-  const unitsPerEm = view.getUint16(head + 18);
-  const longLoca = view.getInt16(head + 50) === 1;
-  const loca = table('loca').offset;
-  const glyf = table('glyf').offset;
-  const glyphStart = (index: number): number =>
-    glyf + (longLoca ? view.getUint32(loca + index * 4) : view.getUint16(loca + index * 2) * 2);
-
-  // cmap: the Windows Unicode BMP subtable (format 4) covers ASCII.
-  const cmap = table('cmap').offset;
-  const subtables = view.getUint16(cmap + 2);
-  let format4 = -1;
-  for (let i = 0; i < subtables; i += 1) {
-    const platform = view.getUint16(cmap + 4 + i * 8);
-    const encoding = view.getUint16(cmap + 6 + i * 8);
-    const offset = cmap + view.getUint32(cmap + 8 + i * 8);
-    if (platform === 3 && encoding === 1 && view.getUint16(offset) === 4) format4 = offset;
-  }
-  if (format4 < 0) throw new Error(`${file}: no cmap format 4 subtable`);
-  const segments = view.getUint16(format4 + 6) / 2;
-  const ends = format4 + 14;
-  const starts = ends + segments * 2 + 2;
-  const deltas = starts + segments * 2;
-  const ranges = deltas + segments * 2;
-
-  let glyphIndex = 0;
-  for (let s = 0; s < segments; s += 1) {
-    const end = view.getUint16(ends + s * 2);
-    const start = view.getUint16(starts + s * 2);
-    if (codePoint < start || codePoint > end) continue;
-    const delta = view.getInt16(deltas + s * 2);
-    const rangeOffset = view.getUint16(ranges + s * 2);
-    if (rangeOffset === 0) {
-      glyphIndex = (codePoint + delta) & 0xffff;
-    } else {
-      const at = ranges + s * 2 + rangeOffset + (codePoint - start) * 2;
-      const raw = view.getUint16(at);
-      glyphIndex = raw === 0 ? 0 : (raw + delta) & 0xffff;
-    }
-    break;
-  }
-  if (glyphIndex === 0) throw new Error(`${file}: no glyph for U+${codePoint.toString(16)}`);
-
-  const contours: GlyphPoint[][] = [];
-  const read = (index: number, dx: number, dy: number): void => {
-    const start = glyphStart(index);
-    if (start === glyphStart(index + 1)) return; // an empty glyph
-    const contourCount = view.getInt16(start);
-    if (contourCount < 0) {
-      // A composite: follow its components, offset (and possibly scaled).
-      let at = start + 10;
-      for (;;) {
-        const flags = view.getUint16(at);
-        const component = view.getUint16(at + 2);
-        at += 4;
-        let ox = 0;
-        let oy = 0;
-        if (flags & 0x0001) {
-          ox = view.getInt16(at);
-          oy = view.getInt16(at + 2);
-          at += 4;
-        } else {
-          ox = view.getInt8(at);
-          oy = view.getInt8(at + 1);
-          at += 2;
-        }
-        if (flags & 0x0008) at += 2;
-        else if (flags & 0x0040) at += 4;
-        else if (flags & 0x0080) at += 8;
-        read(component, dx + ox, dy + oy);
-        if (!(flags & 0x0020)) break;
-      }
-      return;
-    }
-
-    let at = start + 10;
-    const ends: number[] = [];
-    for (let i = 0; i < contourCount; i += 1) {
-      ends.push(view.getUint16(at));
-      at += 2;
-    }
-    const instructionLength = view.getUint16(at);
-    at += 2 + instructionLength;
-    const pointCount = contourCount === 0 ? 0 : ends[contourCount - 1] + 1;
-
-    const flags: number[] = [];
-    while (flags.length < pointCount) {
-      const flag = view.getUint8(at);
-      at += 1;
-      flags.push(flag);
-      if (flag & 0x08) {
-        let repeat = view.getUint8(at);
-        at += 1;
-        while (repeat > 0) {
-          flags.push(flag);
-          repeat -= 1;
-        }
-      }
-    }
-    const xs: number[] = [];
-    let x = 0;
-    for (const flag of flags) {
-      if (flag & 0x02) {
-        const delta = view.getUint8(at);
-        at += 1;
-        x += flag & 0x10 ? delta : -delta;
-      } else if (!(flag & 0x10)) {
-        x += view.getInt16(at);
-        at += 2;
-      }
-      xs.push(x);
-    }
-    const ys: number[] = [];
-    let y = 0;
-    for (const flag of flags) {
-      if (flag & 0x04) {
-        const delta = view.getUint8(at);
-        at += 1;
-        y += flag & 0x20 ? delta : -delta;
-      } else if (!(flag & 0x20)) {
-        y += view.getInt16(at);
-        at += 2;
-      }
-      ys.push(y);
-    }
-    let point = 0;
-    for (let i = 0; i < contourCount; i += 1) {
-      const contour: GlyphPoint[] = [];
-      for (; point <= ends[i]; point += 1) {
-        contour.push({ x: xs[point] + dx, y: ys[point] + dy, on: (flags[point] & 0x01) !== 0 });
-      }
-      contours.push(contour);
-    }
-  };
-  read(glyphIndex, 0, 0);
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const contour of contours) {
-    for (const p of contour) {
-      minX = Math.min(minX, p.x);
-      minY = Math.min(minY, p.y);
-      maxX = Math.max(maxX, p.x);
-      maxY = Math.max(maxY, p.y);
-    }
-  }
-  if (!Number.isFinite(minX)) throw new Error(`${file}: the glyph has no outline`);
-  return { unitsPerEm, contours, bounds: { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } } };
+/** The card's centre on the canvas: the point the dollar sign used. */
+function cardCentre(): Point {
+  return pt(CARD.radius, CARD.angle);
 }
 
-/** Where the sign's own box goes: its ink box centred on its point of the ring. */
-function signPlacement(glyph: Glyph): { scale: number; origin: Point } {
-  const anchor = pt(SIGN.radius, SIGN.angle);
-  const inkCentre = {
-    x: (glyph.bounds.min.x + glyph.bounds.max.x) / 2,
-    y: (glyph.bounds.min.y + glyph.bounds.max.y) / 2,
-  };
-  // Font units are y-up; the canvas is y-down. Inter's ink centre sits at the
-  // em box's centre, which is where the prototype's `dominant-baseline: central`
-  // puts the text, and its ink is symmetric about the advance width.
+/**
+ * A point in the card's own frame — x to the right, y down, (0, 0) at the
+ * card's centre — placed on the canvas: turned `CARD.turn` degrees about the
+ * card's centre, exactly as SVG's `rotate()` turns it (y grows downwards, so a
+ * negative angle turns the card to the left).
+ */
+function cardToCanvas(local: Point): Point {
+  const radians = (CARD.turn * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const centre = cardCentre();
   return {
-    scale: SIGN.size / glyph.unitsPerEm,
-    origin: { x: anchor.x - inkCentre.x * (SIGN.size / glyph.unitsPerEm), y: anchor.y + inkCentre.y * (SIGN.size / glyph.unitsPerEm) },
+    x: centre.x + local.x * cos - local.y * sin,
+    y: centre.y + local.x * sin + local.y * cos,
   };
 }
 
-function fontToCanvas(point: Point, placement: { scale: number; origin: Point }): Point {
-  return { x: placement.origin.x + point.x * placement.scale, y: placement.origin.y - point.y * placement.scale };
+/**
+ * A rounded rectangle in the card's frame, as a polygon clockwise on the
+ * canvas (top edge left to right, then round the corners): the winding the
+ * stripe's hole runs against.
+ */
+function roundedRectContour(width: number, height: number, corner: number, arcSteps = 16): Point[] {
+  const half = { x: width / 2, y: height / 2 };
+  const corners = [
+    { x: half.x - corner, y: -(half.y - corner), from: -90, to: 0 }, // top right
+    { x: half.x - corner, y: half.y - corner, from: 0, to: 90 }, // bottom right
+    { x: -(half.x - corner), y: half.y - corner, from: 90, to: 180 }, // bottom left
+    { x: -(half.x - corner), y: -(half.y - corner), from: 180, to: 270 }, // top left
+  ];
+  const points: Point[] = [];
+  for (const arc of corners) {
+    for (let i = 0; i <= arcSteps; i += 1) {
+      const angle = ((arc.from + (arc.to - arc.from) * (i / arcSteps)) * Math.PI) / 180;
+      points.push({ x: arc.x + corner * Math.cos(angle), y: arc.y + corner * Math.sin(angle) });
+    }
+  }
+  // Each quarter ends where the next one starts: keep one of the two.
+  return points.filter(
+    (point, i) => i === 0 || Math.hypot(point.x - points[i - 1].x, point.y - points[i - 1].y) > 1e-9,
+  );
 }
 
-type Command =
-  | { kind: 'M' | 'L'; to: Point }
-  | { kind: 'Q'; control: Point; to: Point }
-  | { kind: 'Z' };
+/** A straight rectangle in the card's frame, walking counterclockwise on the canvas. */
+function rectContour(x0: number, y0: number, x1: number, y1: number): Point[] {
+  return [
+    { x: x0, y: y0 },
+    { x: x0, y: y1 },
+    { x: x1, y: y1 },
+    { x: x1, y: y0 },
+  ];
+}
+
+/** A radius per corner, clockwise from the top left: a card part's own rounding. */
+type Corners = { tl: number; tr: number; br: number; bl: number };
+
+/** A rectangle in the card's own frame, with the radius each corner carries. */
+type CardRect = { x0: number; y0: number; x1: number; y1: number; corners: Corners };
 
 /**
- * A TrueType contour as SVG-style commands, resolving implied on-curve points
- * (two off-curve points in a row) exactly as the format intends.
+ * The card's own parts: the stripe, and the two pieces it cuts the card into —
+ * the lower piece (the card's body) and the narrow bar above the stripe. The
+ * body's four corners are rounded; each piece keeps the card's two and has
+ * square corners where the stripe cut it.
  */
-function contourCommands(contour: GlyphPoint[]): Command[] {
-  const count = contour.length;
-  if (count === 0) return [];
-  const first = contour.findIndex((point) => point.on);
-  const commands: Command[] = [];
-  // An all-off-curve contour starts at the midpoint of two of its points, the
-  // first of which is then the control point of the opening curve.
-  const start = first < 0 ? { x: (contour[0].x + contour[1].x) / 2, y: (contour[0].y + contour[1].y) / 2 } : contour[first];
-  const origin = first < 0 ? 0 : first;
-  commands.push({ kind: 'M', to: start });
-  let step = 1;
-  while (step <= count) {
-    const current = contour[(origin + step) % count];
-    if (current.on) {
-      commands.push({ kind: 'L', to: current });
-      step += 1;
-    } else {
-      const next = contour[(origin + step + 1) % count];
-      // Two off-curve points in a row imply an on-curve point between them.
-      const end = next.on ? next : { x: (current.x + next.x) / 2, y: (current.y + next.y) / 2, on: true };
-      commands.push({ kind: 'Q', control: current, to: end });
-      step += next.on ? 2 : 1;
-    }
-  }
-  // The walk returns to where it started; 'Z' draws that closing line.
-  commands.push({ kind: 'Z' });
-  return commands;
+function cardParts(): { stripe: CardRect; lower: CardRect; bar: CardRect } {
+  const half = { x: CARD.width / 2, y: CARD.height / 2 };
+  const square = { tl: 0, tr: 0, br: 0, bl: 0 };
+  const top = { ...square, tl: CARD.corner, tr: CARD.corner };
+  const bottom = { ...square, br: CARD.corner, bl: CARD.corner };
+  return {
+    stripe: {
+      x0: -half.x - STRIPE_BLEED,
+      y0: -CARD.stripe.from,
+      x1: half.x + STRIPE_BLEED,
+      y1: -CARD.stripe.to,
+      corners: square,
+    },
+    lower: { x0: -half.x, y0: -CARD.stripe.to, x1: half.x, y1: half.y, corners: bottom },
+    bar: { x0: -half.x, y0: -half.y, x1: half.x, y1: -CARD.stripe.from, corners: top },
+  };
 }
 
-/** A quadratic curve as a polyline, fine enough for 1024 pixels. */
-function flattenQuad(from: Point, control: Point, to: Point): Point[] {
-  const length = Math.hypot(control.x - from.x, control.y - from.y) + Math.hypot(to.x - control.x, to.y - control.y);
-  const steps = Math.min(24, Math.max(1, Math.ceil(length / 0.15)));
-  const points: Point[] = [];
-  for (let i = 1; i <= steps; i += 1) {
-    const t = i / steps;
-    const u = 1 - t;
-    points.push({
-      x: u * u * from.x + 2 * u * t * control.x + t * t * to.x,
-      y: u * u * from.y + 2 * u * t * control.y + t * t * to.y,
-    });
-  }
-  return points;
+/** A canvas point in the card's own frame: the rotation undone. */
+function canvasToCard(point: Point): Point {
+  const radians = (CARD.turn * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const centre = cardCentre();
+  const dx = point.x - centre.x;
+  const dy = point.y - centre.y;
+  return { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
 }
 
-function glyphPolygons(glyph: Glyph, placement: { scale: number; origin: Point }): Point[][] {
-  return glyph.contours.map((contour) => {
-    const commands = contourCommands(contour);
-    const polygon: Point[] = [];
-    let current = { x: 0, y: 0 };
-    for (const command of commands) {
-      if (command.kind === 'M') {
-        current = fontToCanvas(command.to, placement);
-        polygon.push(current);
-      } else if (command.kind === 'L') {
-        current = fontToCanvas(command.to, placement);
-        polygon.push(current);
-      } else if (command.kind === 'Q') {
-        const control = fontToCanvas(command.control, placement);
-        const to = fontToCanvas(command.to, placement);
-        polygon.push(...flattenQuad(current, control, to));
-        current = to;
+/**
+ * The card as the rasteriser fills it: the body's outline clockwise, then the
+ * stripe's counterclockwise, so the non-zero rule cuts the band out of the
+ * card — a hole, not a painted stripe.
+ */
+function cardContours(): Point[][] {
+  const { stripe } = cardParts();
+  const body = roundedRectContour(CARD.width, CARD.height, CARD.corner).map(cardToCanvas);
+  const hole = rectContour(stripe.x0, stripe.y0, stripe.x1, stripe.y1).map(cardToCanvas);
+  return [body, hole];
+}
+
+/** Whether a card-local point lies inside a rectangle with its own corner radii. */
+function insideRect(point: Point, rect: CardRect): boolean {
+  if (point.x < rect.x0 || point.x > rect.x1 || point.y < rect.y0 || point.y > rect.y1) return false;
+  const { tl, tr, br, bl } = rect.corners;
+  if (point.x < rect.x0 + tl && point.y < rect.y0 + tl) {
+    return Math.hypot(point.x - (rect.x0 + tl), point.y - (rect.y0 + tl)) <= tl;
+  }
+  if (point.x > rect.x1 - tr && point.y < rect.y0 + tr) {
+    return Math.hypot(point.x - (rect.x1 - tr), point.y - (rect.y0 + tr)) <= tr;
+  }
+  if (point.x > rect.x1 - br && point.y > rect.y1 - br) {
+    return Math.hypot(point.x - (rect.x1 - br), point.y - (rect.y1 - br)) <= br;
+  }
+  if (point.x < rect.x0 + bl && point.y > rect.y1 - bl) {
+    return Math.hypot(point.x - (rect.x0 + bl), point.y - (rect.y1 + bl)) <= bl;
+  }
+  return true;
+}
+
+function distanceToSegment(point: Point, from: Point, to: Point): number {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const t =
+    lengthSquared === 0
+      ? 0
+      : Math.min(1, Math.max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared));
+  return Math.hypot(point.x - (from.x + t * dx), point.y - (from.y + t * dy));
+}
+
+/** Where a canvas point sits: its radius from the centre, clockwise from 12 o'clock. */
+function place(point: Point): Place {
+  const dx = point.x - CENTRE;
+  const up = CENTRE - point.y;
+  let angle = (Math.atan2(dx, up) * 180) / Math.PI;
+  if (angle < 0) angle += 360;
+  // The gap runs from 255° through 12 o'clock to 15°; lift the angles below
+  // the horizon past 360 so the card's span reads as one range.
+  if (angle < 180) angle += 360;
+  return { radius: Math.hypot(dx, up), angle };
+}
+
+type CardMeasure = { farthest: number; gap: number; from: number; to: number };
+
+/**
+ * The card against the canvas, as the ticket asks it: the farthest point of its
+ * ink from the centre (the safe zone is 33), its angular span, and its closest
+ * approach to the ring — the card and the ring must not touch, so the gap stays
+ * above zero (the ticket wants 4 units). Measured on the same polygons the
+ * rasteriser fills.
+ */
+function cardMeasure(): CardMeasure {
+  const contours = cardContours();
+  const ring = sectorContours()[0];
+  let farthest = 0;
+  let gap = Infinity;
+  let from = Infinity;
+  let to = -Infinity;
+  for (const contour of contours) {
+    for (const point of contour) {
+      const where = place(point);
+      farthest = Math.max(farthest, where.radius);
+      from = Math.min(from, where.angle);
+      to = Math.max(to, where.angle);
+      for (let i = 0; i < ring.length; i += 1) {
+        gap = Math.min(gap, distanceToSegment(point, ring[i], ring[(i + 1) % ring.length]));
       }
     }
-    return polygon;
-  });
+  }
+  // The other direction: the ring's own vertices against the card's edges.
+  for (const vertex of ring) {
+    for (const contour of contours) {
+      for (let i = 0; i < contour.length; i += 1) {
+        gap = Math.min(gap, distanceToSegment(vertex, contour[i], contour[(i + 1) % contour.length]));
+      }
+    }
+  }
+  return { farthest, gap, from, to };
 }
 
-// --------------------------------------------------------------- the drawing
+// ------------------------------------------------------------------- colour
 
 function colourOf(hex: string): Rgb {
   const match = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -425,20 +363,43 @@ function colourOf(hex: string): Rgb {
   return { r: (value >> 16) & 0xff, g: (value >> 8) & 0xff, b: value & 0xff };
 }
 
-function hexOf(colour: Rgb): string {
-  const channel = (value: number): string => Math.round(value).toString(16).padStart(2, '0');
-  return `#${channel(colour.r)}${channel(colour.g)}${channel(colour.b)}`;
+function mix(from: Rgb, to: Rgb, t: number): Rgb {
+  return {
+    r: from.r + (to.r - from.r) * t,
+    g: from.g + (to.g - from.g) * t,
+    b: from.b + (to.b - from.b) * t,
+  };
 }
 
+function gradientAt(fill: Extract<Fill, { kind: 'gradient' }>, point: Point): Rgb {
+  const dx = fill.to.x - fill.from.x;
+  const dy = fill.to.y - fill.from.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const raw =
+    lengthSquared === 0
+      ? 0
+      : ((point.x - fill.from.x) * dx + (point.y - fill.from.y) * dy) / lengthSquared;
+  const t = Math.min(1, Math.max(0, raw));
+  const stops = fill.stops;
+  if (t <= stops[0].at) return stops[0].colour;
+  for (let i = 1; i < stops.length; i += 1) {
+    if (t <= stops[i].at) {
+      const span = stops[i].at - stops[i - 1].at;
+      return mix(stops[i - 1].colour, stops[i].colour, span === 0 ? 0 : (t - stops[i - 1].at) / span);
+    }
+  }
+  return stops[stops.length - 1].colour;
+}
+
+// --------------------------------------------------------------- the drawing
+
 /**
- * The mark, defined once: the ring sector and the dollar sign, in canvas units,
+ * The mark, defined once: the ring sector and the credit card, in canvas units,
  * each with the fill it carries. Both the PNGs and the SVG come from this.
  */
 function markShapes(silhouette: Rgb | null): Shape[] {
   const sector = sectorContours();
   const box = boundsOf(sector);
-  const glyph = readGlyph(FONT, DOLLAR);
-  const placement = signPlacement(glyph);
 
   const gradientStops = STOPS.map((stop) => ({ at: stop.at, colour: colourOf(stop.colour) }));
   const ringFill: Fill =
@@ -456,83 +417,11 @@ function markShapes(silhouette: Rgb | null): Shape[] {
   return [
     { name: 'ring', contours: sector, fill: ringFill },
     {
-      name: 'sign',
-      contours: glyphPolygons(glyph, placement),
-      fill: { kind: 'solid', colour: silhouette ?? colourOf(SIGN_COLOUR) },
+      name: 'card',
+      contours: cardContours(),
+      fill: { kind: 'solid', colour: silhouette ?? colourOf(CARD_COLOUR) },
     },
   ];
-}
-
-/** The sign's box in canvas units — used by the checks and printed as a report. */
-function signBox(silhouette: Rgb | null = null): Shape {
-  const shapes = markShapes(silhouette);
-  return shapes[1];
-}
-
-function distanceToSegment(point: Point, from: Point, to: Point): number {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared));
-  return Math.hypot(point.x - (from.x + t * dx), point.y - (from.y + t * dy));
-}
-
-/**
- * The sign against the canvas, as the ticket asks it: the farthest point of its
- * ink from the centre (the safe zone is 33), and its closest approach to the
- * ring — the two must not touch, so the gap has to stay above zero. Both are
- * measured on the same polygons the rasteriser fills.
- */
-function signClearance(): { farthest: number; gap: number } {
-  const shapes = markShapes(null);
-  const ring = shapes[0].contours[0];
-  const sign = shapes[1].contours;
-  let farthest = 0;
-  let gap = Infinity;
-  for (const contour of sign) {
-    for (const point of contour) {
-      farthest = Math.max(farthest, Math.hypot(point.x - CENTRE, point.y - CENTRE));
-      for (let i = 0; i < ring.length; i += 1) {
-        gap = Math.min(gap, distanceToSegment(point, ring[i], ring[(i + 1) % ring.length]));
-      }
-    }
-  }
-  // The other direction: the ring's own vertices against the sign's edges.
-  for (const vertex of ring) {
-    for (const contour of sign) {
-      for (let i = 0; i < contour.length; i += 1) {
-        gap = Math.min(gap, distanceToSegment(vertex, contour[i], contour[(i + 1) % contour.length]));
-      }
-    }
-  }
-  return { farthest, gap };
-}
-
-// ------------------------------------------------------------------- colour
-
-function mix(from: Rgb, to: Rgb, t: number): Rgb {
-  return {
-    r: from.r + (to.r - from.r) * t,
-    g: from.g + (to.g - from.g) * t,
-    b: from.b + (to.b - from.b) * t,
-  };
-}
-
-function gradientAt(fill: Extract<Fill, { kind: 'gradient' }>, point: Point): Rgb {
-  const dx = fill.to.x - fill.from.x;
-  const dy = fill.to.y - fill.from.y;
-  const lengthSquared = dx * dx + dy * dy;
-  const raw = lengthSquared === 0 ? 0 : ((point.x - fill.from.x) * dx + (point.y - fill.from.y) * dy) / lengthSquared;
-  const t = Math.min(1, Math.max(0, raw));
-  const stops = fill.stops;
-  if (t <= stops[0].at) return stops[0].colour;
-  for (let i = 1; i < stops.length; i += 1) {
-    if (t <= stops[i].at) {
-      const span = stops[i].at - stops[i - 1].at;
-      return mix(stops[i - 1].colour, stops[i].colour, span === 0 ? 0 : (t - stops[i - 1].at) / span);
-    }
-  }
-  return stops[stops.length - 1].colour;
 }
 
 // ------------------------------------------------------------------- canvas
@@ -564,7 +453,8 @@ function newTarget(size: number, background: Rgb | null): Target {
 
 /**
  * The share of each pixel covered by the shape: 4 (or 8, for the favicon)
- * sub-sample rows per pixel, the non-zero winding rule over the polygon edges.
+ * sub-sample rows per pixel, the non-zero winding rule over the polygon edges
+ * — every contour of the shape at once, so a hole really is a hole.
  */
 function coverage(contours: Point[][], size: number, samples: number): Float32Array {
   const result = new Float32Array(size * size);
@@ -633,7 +523,9 @@ function drawShape(target: Target, shape: Shape, view: View): void {
       const alpha = cover[y * size + x];
       if (alpha <= 0) continue;
       const point =
-        shape.fill.kind === 'gradient' ? gradientAt(shape.fill, toCanvas(view, { x: x + 0.5, y: y + 0.5 })) : shape.fill.colour;
+        shape.fill.kind === 'gradient'
+          ? gradientAt(shape.fill, toCanvas(view, { x: x + 0.5, y: y + 0.5 }))
+          : shape.fill.colour;
       const index = (y * size + x) * 4;
       const source = [point.r / 255, point.g / 255, point.b / 255];
       const destinationAlpha = target.rgba[index + 3];
@@ -704,7 +596,9 @@ function encodePng(image: Image): Uint8Array {
     } else {
       raw[out] = 2; // filter: up (the rows of a gradient compress well)
       const previous = (y - 1) * stride;
-      for (let i = 0; i < stride; i += 1) raw[out + 1 + i] = (image.data[row + i] - image.data[previous + i]) & 0xff;
+      for (let i = 0; i < stride; i += 1) {
+        raw[out + 1 + i] = (image.data[row + i] - image.data[previous + i]) & 0xff;
+      }
     }
   }
   const header = new Uint8Array(13);
@@ -798,27 +692,45 @@ function decodePng(bytes: Uint8Array): Image {
 
 // ------------------------------------------------------------- the SVG file
 
-function pathData(commands: Command[], map: (point: Point) => Point, precision = 3): string {
-  const round = (value: number): string => {
-    const text = value.toFixed(precision);
-    return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
-  };
-  const point = (p: Point): string => `${round(map(p).x)} ${round(map(p).y)}`;
-  return commands
-    .map((command) => {
-      if (command.kind === 'M') return `M ${point(command.to)}`;
-      if (command.kind === 'L') return `L ${point(command.to)}`;
-      if (command.kind === 'Q') return `Q ${point(command.control)} ${point(command.to)}`;
-      return 'Z';
-    })
-    .join(' ');
+/** A number as SVG writes it: at most three decimals, no trailing zeros. */
+function num(value: number): string {
+  const text = value.toFixed(3);
+  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
 }
 
-/** The drawing as one portable file: no font, no viewer needed, the same mark. */
-function markSvg(): string {
-  const glyph = readGlyph(FONT, DOLLAR);
-  const placement = signPlacement(glyph);
+/**
+ * The card in its own frame, as one path of two sub-paths: the body's outline
+ * with its corners as arcs, then the stripe the other way round, which the
+ * non-zero rule cuts out as a hole.
+ */
+function cardSvgPath(): string {
+  const half = { x: CARD.width / 2, y: CARD.height / 2 };
+  const corner = CARD.corner;
+  const body = [
+    `M ${num(-(half.x - corner))} ${num(-half.y)}`,
+    `L ${num(half.x - corner)} ${num(-half.y)}`,
+    `A ${num(corner)} ${num(corner)} 0 0 1 ${num(half.x)} ${num(-(half.y - corner))}`,
+    `L ${num(half.x)} ${num(half.y - corner)}`,
+    `A ${num(corner)} ${num(corner)} 0 0 1 ${num(half.x - corner)} ${num(half.y)}`,
+    `L ${num(-(half.x - corner))} ${num(half.y)}`,
+    `A ${num(corner)} ${num(corner)} 0 0 1 ${num(-half.x)} ${num(half.y - corner)}`,
+    `L ${num(-half.x)} ${num(-(half.y - corner))}`,
+    `A ${num(corner)} ${num(corner)} 0 0 1 ${num(-(half.x - corner))} ${num(-half.y)}`,
+    'Z',
+  ].join(' ');
+  const hole = cardParts().stripe;
+  const stripe = [
+    `M ${num(hole.x0)} ${num(hole.y0)}`,
+    `L ${num(hole.x0)} ${num(hole.y1)}`,
+    `L ${num(hole.x1)} ${num(hole.y1)}`,
+    `L ${num(hole.x1)} ${num(hole.y0)}`,
+    'Z',
+  ].join(' ');
+  return `${body} ${stripe}`;
+}
 
+/** The drawing as one portable file: no viewer needed, the same mark. */
+function markSvg(): string {
   // The sector as two arcs, as the prototype writes it (a flat polygon would
   // be exact too, but the arc keeps the file small and the shape crisp).
   const outerFrom = pt(RING.outer, RING.from);
@@ -834,18 +746,15 @@ function markSvg(): string {
     'Z',
   ].join(' ');
 
-  const signPath = glyph.contours
-    .map((contour) => pathData(contourCommands(contour), (point) => fontToCanvas(point, placement)))
-    .join(' ');
-
   // The prototype's own gradient: the default objectBoundingBox runs (0,0) to
   // (1,1) of the sector's box; the canvas reading spells its corners out.
   const gradient =
     GRADIENT_SPACE === 'shape'
       ? 'x1="0" y1="0" x2="1" y2="1"'
       : `gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${CANVAS}" y2="${CANVAS}"`;
+  const centre = cardCentre();
   return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- HasabXesib's mark. Generated by tools/app-icon.ts; edit the drawing there. -->
+<!-- HasabXesib's mark. Generated by tools/app-icon.mts; edit the drawing there. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS} ${CANVAS}" width="${CANVAS}" height="${CANVAS}">
   <defs>
     <linearGradient id="dusk" ${gradient}>
@@ -853,7 +762,8 @@ ${STOPS.map((stop) => `      <stop offset="${stop.at}" stop-color="${stop.colour
     </linearGradient>
   </defs>
   <path d="${sectorPath}" fill="url(#dusk)"/>
-  <path d="${signPath}" fill="${SIGN_COLOUR}"/>
+  <!-- the card, turned to the left; the stripe is the second sub-path, a hole -->
+  <path d="${cardSvgPath()}" transform="translate(${num(centre.x)} ${num(centre.y)}) rotate(${num(CARD.turn)})" fill="${CARD_COLOUR}"/>
 </svg>
 `;
 }
@@ -880,7 +790,7 @@ function recipes(): Recipe[] {
       silhouette: { r: 255, g: 255, b: 255 },
     },
     { file: 'favicon.png', size: 48, markScale: ICON_SCALE, background: colourOf(DUSK), silhouette: null },
-    { file: 'splash-icon.png', size: 1024, markScale: 0, background: null, silhouette: null },
+    { file: 'splash-icon.png', size: 1024, markScale: splashScale(1024), background: null, silhouette: null },
   ];
 }
 
@@ -889,20 +799,23 @@ function splashScale(size: number): number {
   return SPLASH_RING_DIAMETER / 2 / ((RING.outer * size) / CANVAS);
 }
 
+/** One image of the recipe, in memory: the drawing at the recipe's scale. */
+function renderImage(recipe: Recipe): Image {
+  const target = newTarget(recipe.size, recipe.background);
+  const drawn = recipe.file === 'android-icon-background.png' ? [] : markShapes(recipe.silhouette);
+  for (const shape of drawn) drawShape(target, shape, { size: recipe.size, markScale: recipe.markScale });
+  return toImage(target, recipe.background ? 3 : 4);
+}
+
 function render(): void {
-  const splashScaleValue = splashScale(1024);
   for (const recipe of recipes()) {
-    const markScale = recipe.file === 'splash-icon.png' ? splashScaleValue : recipe.markScale;
-    const target = newTarget(recipe.size, recipe.background);
-    const drawn = recipe.file === 'android-icon-background.png' ? [] : markShapes(recipe.silhouette);
-    for (const shape of drawn) drawShape(target, shape, { size: recipe.size, markScale });
-    const image = toImage(target, recipe.background ? 3 : 4);
+    const image = renderImage(recipe);
     const png = encodePng(image);
     writeFileSync(join(ASSETS, recipe.file), png);
     console.log(
       `${recipe.file.padEnd(30)} ${String(image.width).padStart(4)}x${image.height}  ` +
         `${image.channels === 4 ? 'RGBA' : 'RGB '}  ${(png.length / 1024).toFixed(1).padStart(6)} KiB  ` +
-        `mark x${markScale.toFixed(4)}`,
+        `mark x${recipe.markScale.toFixed(4)}`,
     );
   }
   writeFileSync(SVG_FILE, markSvg());
@@ -927,38 +840,73 @@ function clamp(value: number, limit: number): number {
   return Math.min(limit - 1, Math.max(0, value));
 }
 
-/** How many separate pieces of ink there are, counting diagonal neighbours. */
-function pieces(mask: Uint8Array, size: number): number {
-  const seen = new Uint8Array(mask.length);
-  const stack: number[] = [];
-  let count = 0;
-  for (let start = 0; start < mask.length; start += 1) {
-    if (mask[start] === 0 || seen[start] !== 0) continue;
-    count += 1;
-    seen[start] = 1;
-    stack.push(start);
-    while (stack.length > 0) {
-      const at = stack.pop() ?? 0;
-      const x = at % size;
-      const y = (at - x) / size;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const nx = x + dx;
-          const ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
-          const next = ny * size + nx;
-          if (mask[next] === 0 || seen[next] !== 0) continue;
-          seen[next] = 1;
-          stack.push(next);
-        }
-      }
-    }
-  }
-  return count;
+function hexOf(colour: Rgb): string {
+  const channel = (value: number): string => Math.round(value).toString(16).padStart(2, '0');
+  return `#${channel(colour.r)}${channel(colour.g)}${channel(colour.b)}`;
+}
+
+/** A pixel for a report line: its colour, and its alpha when that is not opaque. */
+function show(pixel: Rgba): string {
+  return pixel.a === 255 ? hexOf(pixel) : `${hexOf(pixel)}@${pixel.a}`;
 }
 
 function sameColour(pixel: Rgba, colour: Rgb, tolerance = 1): boolean {
-  return Math.abs(pixel.r - colour.r) <= tolerance && Math.abs(pixel.g - colour.g) <= tolerance && Math.abs(pixel.b - colour.b) <= tolerance;
+  return (
+    Math.abs(pixel.r - colour.r) <= tolerance &&
+    Math.abs(pixel.g - colour.g) <= tolerance &&
+    Math.abs(pixel.b - colour.b) <= tolerance
+  );
+}
+
+/** The distinct colours of a read region, for a report line. */
+function coloursOf(pixels: Rgba[]): string {
+  const distinct = [...new Set(pixels.map(show))];
+  return distinct.length <= 3 ? distinct.join(' ') : `${distinct.slice(0, 3).join(' ')} and ${distinct.length - 3} more`;
+}
+
+/**
+ * Reads a part of the card back from an image: the pixels that lie wholly
+ * inside it — the centre and the four corners of the pixel square, which the
+ * card's 45° turn puts on its own axes — so the colour is the part's own and
+ * never the anti-aliasing of an edge. Shrinking the rectangle by a margin
+ * instead would misplace the corners of a thin part: the bar above the stripe
+ * is 3 units tall and its corners are radius 3. On the 48-pixel favicon (0.59
+ * pixels per unit) that bar is 1.8 pixels tall and simply holds no whole pixel;
+ * the card's box and the gap's samples prove it there.
+ */
+function readCardRegion(image: Image, view: View, rect: CardRect): Rgba[] {
+  const perUnit = (view.markScale * view.size) / CANVAS;
+  const reach = 0.75 / perUnit; // a pixel's half diagonal is 0.71, a hair of slack
+  const corners = [
+    { x: rect.x0, y: rect.y0 },
+    { x: rect.x1, y: rect.y0 },
+    { x: rect.x1, y: rect.y1 },
+    { x: rect.x0, y: rect.y1 },
+  ];
+  const box = boundsOf([corners.map(cardToCanvas)]);
+  const from = toPixel(view, box.min);
+  const to = toPixel(view, box.max);
+  const pixels: Rgba[] = [];
+  for (let y = Math.max(0, Math.floor(from.y)); y < Math.min(image.height, Math.ceil(to.y)); y += 1) {
+    for (let x = Math.max(0, Math.floor(from.x)); x < Math.min(image.width, Math.ceil(to.x)); x += 1) {
+      const local = canvasToCard(toCanvas(view, { x: x + 0.5, y: y + 0.5 }));
+      if (
+        !insideRect(local, rect) ||
+        !insideRect({ x: local.x + reach, y: local.y }, rect) ||
+        !insideRect({ x: local.x - reach, y: local.y }, rect) ||
+        !insideRect({ x: local.x, y: local.y + reach }, rect) ||
+        !insideRect({ x: local.x, y: local.y - reach }, rect)
+      ) {
+        continue;
+      }
+      pixels.push(readPixel(image, x, y));
+    }
+  }
+  return pixels;
+}
+
+function sameBytes(one: Uint8Array, other: Uint8Array): boolean {
+  return one.length === other.length && one.every((byte, index) => byte === other[index]);
 }
 
 function verify(): { checks: Check[]; ok: boolean } {
@@ -969,30 +917,39 @@ function verify(): { checks: Check[]; ok: boolean } {
   const near = (actual: number, expected: number, tolerance: number): boolean => Math.abs(actual - expected) <= tolerance;
 
   const dusk = colourOf(DUSK);
-  const lavender = colourOf(SIGN_COLOUR);
+  const cardGrey = colourOf(CARD_COLOUR);
   const white = { r: 255, g: 255, b: 255 };
-  const splashScaleValue = splashScale(1024);
+  /** The card's ink at full strength: the blends along its edge are not counted. */
+  const isCardGrey = (pixel: Rgba): boolean => pixel.a >= 250 && sameColour(pixel, cardGrey, 6);
 
-  // The drawing itself, before any image: the sign's ink must sit inside the
-  // safe zone and leave clear space to the ring (the ticket's rule).
-  const clearance = signClearance();
-  add(clearance.farthest <= 33, 'the drawing: the sign inside the safe zone', `${clearance.farthest.toFixed(2)} of 33 units`);
-  add(clearance.gap > 0, 'the drawing: the sign clear of the ring', `${clearance.gap.toFixed(2)} units of clear space`);
+  // The drawing itself, before any image: the card's ink must sit inside the
+  // safe zone and inside the gap, and leave clear space to the ring (the
+  // ticket's 4 units; the prototype's rendering measured 6.2).
+  const measure = cardMeasure();
+  add(measure.farthest <= 33, 'the drawing: the card inside the safe zone', `${measure.farthest.toFixed(2)} of 33 units`);
+  add(measure.gap >= 4, 'the drawing: the card clear of the ring', `${measure.gap.toFixed(2)} units (at least 4)`);
+  add(
+    measure.from >= 255 && measure.to <= 375,
+    'the drawing: the card inside the gap',
+    `${measure.from.toFixed(1)}° to ${measure.to.toFixed(1)}° (255° to 375°)`,
+  );
 
   for (const recipe of recipes()) {
     const name = recipe.file;
     const image = decodePng(readFileSync(join(ASSETS, name)));
-    const markScale = name === 'splash-icon.png' ? splashScaleValue : recipe.markScale;
-    const view: View = { size: recipe.size, markScale };
-    // The mark's ink: white on transparency for the monochrome layer, the
-    // colours of the drawing elsewhere.
-    const inkColour = recipe.silhouette;
-    const ground = recipe.background;
-    const isInk = (pixel: Rgba): boolean =>
-      inkColour !== null ? pixel.a > 127 : ground !== null ? !sameColour(pixel, ground) : pixel.a > 127;
+    const view: View = { size: recipe.size, markScale: recipe.markScale };
+    const perUnit = (recipe.markScale * recipe.size) / CANVAS;
 
-    add(image.width === recipe.size && image.height === recipe.size, `${name}: size`, `${image.width}x${image.height} (expected ${recipe.size}x${recipe.size})`);
-    add(image.channels === (recipe.background ? 3 : 4), `${name}: colour type`, `${image.channels === 4 ? 'RGBA' : 'RGB'} (expected ${recipe.background ? 'RGB, no transparency' : 'RGBA'})`);
+    add(
+      image.width === recipe.size && image.height === recipe.size,
+      `${name}: size`,
+      `${image.width}x${image.height} (expected ${recipe.size}x${recipe.size})`,
+    );
+    add(
+      image.channels === (recipe.background ? 3 : 4),
+      `${name}: colour type`,
+      `${image.channels === 4 ? 'RGBA' : 'RGB'} (expected ${recipe.background ? 'RGB, no transparency' : 'RGBA'})`,
+    );
 
     if (name === 'android-icon-background.png') {
       let solid = true;
@@ -1008,11 +965,19 @@ function verify(): { checks: Check[]; ok: boolean } {
       continue;
     }
 
+    // The mark's ink: white on transparency for the monochrome layer, the
+    // colours of the drawing elsewhere.
+    const inkColour = recipe.silhouette;
+    const ground = recipe.background;
+    const isInk = (pixel: Rgba): boolean =>
+      inkColour !== null ? pixel.a > 127 : ground !== null ? !sameColour(pixel, ground) : pixel.a > 127;
+    const isCardInk = (pixel: Rgba): boolean =>
+      inkColour !== null ? pixel.a >= 250 && sameColour(pixel, inkColour, 2) : isCardGrey(pixel);
+
     // The mark's box in pixel space, from the drawing's own geometry: the union
     // of the ring's ink (27 units right and down at 90° and 180°, 27·cos(15°)
-    // up and left, since the gap takes the top left corner) and the sign's.
-    const markShapesForBox = markShapes(null);
-    const box = boundsOf(markShapesForBox.flatMap((shape) => shape.contours));
+    // up and left, since the gap takes the top left) and the card's.
+    const box = boundsOf(markShapes(null).flatMap((shape) => shape.contours));
     const left = toPixel(view, box.min).x;
     const top = toPixel(view, box.min).y;
     const right = toPixel(view, box.max).x;
@@ -1025,13 +990,11 @@ function verify(): { checks: Check[]; ok: boolean } {
     let maxY = -Infinity;
     let farthest = 0;
     let inkCount = 0;
-    const inkMask = new Uint8Array(image.width * image.height);
     for (let y = 0; y < image.height; y += 1) {
       for (let x = 0; x < image.width; x += 1) {
         const pixel = readPixel(image, x, y);
         if (!isInk(pixel)) continue;
         inkCount += 1;
-        inkMask[y * image.width + x] = 1;
         minX = Math.min(minX, x);
         minY = Math.min(minY, y);
         maxX = Math.max(maxX, x + 1);
@@ -1046,11 +1009,11 @@ function verify(): { checks: Check[]; ok: boolean } {
       `${minX},${minY}..${maxX},${maxY} px (expected ${left.toFixed(1)},${top.toFixed(1)}..${right.toFixed(1)},${bottom.toFixed(1)})`,
     );
 
-    const outerRadius = RING.outer * markScale * (recipe.size / CANVAS);
+    const outerRadius = RING.outer * perUnit;
     const edgeTolerance = Math.max(1.5, outerRadius * 0.02);
 
     // The ring's outer edge, walked out along rays that only cross the ring
-    // (the sign sits at 285°..340° of the 255°..375° gap).
+    // (the card sits at 274°..356° of the 255°..375° gap).
     const edgeAngles = [45, 90, 135, 180, 225];
     const edges = edgeAngles.map((angle) => {
       let last = 0;
@@ -1062,16 +1025,10 @@ function verify(): { checks: Check[]; ok: boolean } {
       return last;
     });
     add(
-      edges.every((edge) => near(edge * (markScale * recipe.size) / CANVAS, outerRadius, edgeTolerance)),
+      edges.every((edge) => near(edge * perUnit, outerRadius, edgeTolerance)),
       `${name}: the ring's outer edge at ${edgeAngles.join('°, ')}°`,
       `${edges.map((edge) => edge.toFixed(2)).join(' ')} units (expected ${RING.outer.toFixed(2)})`,
     );
-
-    const farthestUnits = farthest / ((markScale * recipe.size) / CANVAS);
-    if (recipe.safeZone) {
-      // The adaptive icon's safe zone: the central 66 of the 108 canvas.
-      add(farthestUnits <= 33, `${name}: the mark inside the safe zone`, `${farthestUnits.toFixed(2)} of 33 units`);
-    }
 
     // The ring, sampled every 45° inside the drawn two thirds, mid-band.
     const midRadius = (RING.inner + RING.outer) / 2;
@@ -1085,83 +1042,138 @@ function verify(): { checks: Check[]; ok: boolean } {
       if (!isInk(pixel)) ringOk = false;
       if (inkColour && !sameColour(pixel, inkColour, 0)) ringOk = false;
     }
-    add(ringOk, `${name}: the ring at ${ringAngles.join('°, ')}°`, ringPixels.map((p) => hexOf(p)).join(' '));
+    add(ringOk, `${name}: the ring at ${ringAngles.join('°, ')}°`, ringPixels.map(show).join(' '));
 
-    // The gap at the top left, sampled clear of the sign (it spans 285°..340°).
-    const gapAngles = [262, 270, 278, 352, 360, 368];
+    // The gap at the top left, sampled where neither the ring nor the card is:
+    // the ring ends at 255° and 15°, and the card fills 274° to 356°.
+    const gapAngles = [262, 268, 360, 366];
     let gapOk = true;
     const gapPixels: Rgba[] = [];
     for (const angle of gapAngles) {
       const point = toPixel(view, pt(midRadius, angle));
       const pixel = readPixel(image, Math.round(point.x), Math.round(point.y));
       gapPixels.push(pixel);
-      if (recipe.background ? !sameColour(pixel, recipe.background, 2) : pixel.a !== 0) gapOk = false;
+      if (ground ? !sameColour(pixel, ground, 2) : pixel.a !== 0) gapOk = false;
     }
-    add(gapOk, `${name}: the gap at ${gapAngles.join('°, ')}°`, gapPixels.map((p) => hexOf(p)).join(' '));
+    add(gapOk, `${name}: the gap at ${gapAngles.join('°, ')}°`, gapPixels.map(show).join(' '));
 
-    // The dollar sign: its own ink, classified by colour, inside the sign's box.
-    const sign = signBox(recipe.silhouette);
-    const signBounds = boundsOf(sign.contours);
-    const signLeft = toPixel(view, signBounds.min).x;
-    const signTop = toPixel(view, signBounds.min).y;
-    const signRight = toPixel(view, signBounds.max).x;
-    const signBottom = toPixel(view, signBounds.max).y;
-    let signInk = 0;
-    let signMinX = Infinity;
-    let signMinY = Infinity;
-    let signMaxX = -Infinity;
-    let signMaxY = -Infinity;
-    let signFarthest = 0;
-    const isSign = (pixel: Rgba): boolean => {
-      if (inkColour) return sameColour(pixel, inkColour, 2);
-      if (pixel.a < 128) return false;
-      // The soft lavender: bright, and bluer than the ring's indigo-to-pink ramp.
-      return pixel.r > 180 && pixel.g > 190 && pixel.b > 235;
-    };
-    const fromX = Math.max(0, Math.floor(signLeft - 2));
-    const toX = Math.min(image.width, Math.ceil(signRight + 2));
-    const fromY = Math.max(0, Math.floor(signTop - 2));
-    const toY = Math.min(image.height, Math.ceil(signBottom + 2));
+    // The card's box: its own ink, gathered inside the box the drawing gives it.
+    const cardBox = boundsOf(cardContours());
+    const cardLeft = toPixel(view, cardBox.min).x;
+    const cardTop = toPixel(view, cardBox.min).y;
+    const cardRight = toPixel(view, cardBox.max).x;
+    const cardBottom = toPixel(view, cardBox.max).y;
+    let cardMinX = Infinity;
+    let cardMinY = Infinity;
+    let cardMaxX = -Infinity;
+    let cardMaxY = -Infinity;
+    let cardInkCount = 0;
+    const fromX = Math.max(0, Math.floor(cardLeft - 2));
+    const toX = Math.min(image.width, Math.ceil(cardRight + 2));
+    const fromY = Math.max(0, Math.floor(cardTop - 2));
+    const toY = Math.min(image.height, Math.ceil(cardBottom + 2));
     for (let y = fromY; y < toY; y += 1) {
       for (let x = fromX; x < toX; x += 1) {
-        const pixel = readPixel(image, x, y);
-        if (!isSign(pixel)) continue;
-        signInk += 1;
-        signMinX = Math.min(signMinX, x);
-        signMinY = Math.min(signMinY, y);
-        signMaxX = Math.max(signMaxX, x + 1);
-        signMaxY = Math.max(signMaxY, y + 1);
-        signFarthest = Math.max(signFarthest, Math.hypot(x + 0.5 - image.width / 2, y + 0.5 - image.height / 2));
+        if (!isCardInk(readPixel(image, x, y))) continue;
+        cardInkCount += 1;
+        cardMinX = Math.min(cardMinX, x);
+        cardMinY = Math.min(cardMinY, y);
+        cardMaxX = Math.max(cardMaxX, x + 1);
+        cardMaxY = Math.max(cardMaxY, y + 1);
       }
     }
-    const signTolerance = Math.max(2, 0.06 * (signBottom - signTop));
-    add(signInk > 0, `${name}: the dollar sign in the gap`, `${signInk} pixels`);
+    const cardTolerance = Math.max(2, 0.02 * (cardBottom - cardTop));
     add(
-      near(signMinX, signLeft, signTolerance) &&
-        near(signMinY, signTop, signTolerance) &&
-        near(signMaxX, signRight, signTolerance) &&
-        near(signMaxY, signBottom, signTolerance),
-      `${name}: the sign's box`,
-      `${signMinX},${signMinY}..${signMaxX},${signMaxY} px (expected ${signLeft.toFixed(1)},${signTop.toFixed(1)}..${signRight.toFixed(1)},${signBottom.toFixed(1)})`,
+      cardInkCount > 0 &&
+        near(cardMinX, cardLeft, cardTolerance) &&
+        near(cardMinY, cardTop, cardTolerance) &&
+        near(cardMaxX, cardRight, cardTolerance) &&
+        near(cardMaxY, cardBottom, cardTolerance),
+      `${name}: the card's box`,
+      `${cardMinX},${cardMinY}..${cardMaxX},${cardMaxY} px (expected ${cardLeft.toFixed(1)},${cardTop.toFixed(1)}..${cardRight.toFixed(1)},${cardBottom.toFixed(1)})`,
     );
 
-    // The sign's ink, measured on the pixels: how far its farthest one sits
-    // from the centre in canvas units (the drawing's own value is
-    // `clearance.farthest`, and the safe zone is 33).
-    const perUnit = (markScale * recipe.size) / CANVAS;
-    const signFarthestUnits = signFarthest / perUnit;
-    const signUnitTolerance = Math.max(0.3, 1.5 / perUnit);
-    const signInside = recipe.safeZone ? signFarthestUnits <= 33 : true;
-    add(
-      near(signFarthestUnits, clearance.farthest, signUnitTolerance) && signInside,
-      `${name}: the sign's ink in the safe zone`,
-      `${signFarthestUnits.toFixed(2)} units (expected ${clearance.farthest.toFixed(2)}${recipe.safeZone ? ', of 33' : ''})`,
-    );
+    if (!recipe.silhouette) {
+      // (a) The grey lies in the gap only and inside radius 33; (b) none of it
+      // is inside the ring's sector and the nearest grey keeps 4 units clear.
+      const grey: { x: number; y: number; radius: number; angle: number }[] = [];
+      for (let y = 0; y < image.height; y += 1) {
+        for (let x = 0; x < image.width; x += 1) {
+          if (!isCardGrey(readPixel(image, x, y))) continue;
+          const where = place(toCanvas(view, { x: x + 0.5, y: y + 0.5 }));
+          grey.push({ x, y, radius: where.radius, angle: where.angle });
+        }
+      }
+      let minAngle = Infinity;
+      let maxAngle = -Infinity;
+      let nearestRadius = Infinity;
+      let farthestRadius = 0;
+      for (const pixel of grey) {
+        minAngle = Math.min(minAngle, pixel.angle);
+        maxAngle = Math.max(maxAngle, pixel.angle);
+        nearestRadius = Math.min(nearestRadius, pixel.radius);
+        farthestRadius = Math.max(farthestRadius, pixel.radius);
+      }
+      add(
+        grey.length > 0 && minAngle >= 255 && maxAngle <= 375,
+        `${name}: the grey only in the gap`,
+        `${grey.length} pixels, ${minAngle.toFixed(1)}° to ${maxAngle.toFixed(1)}° (the gap is 255° to 375°)`,
+      );
+      add(
+        grey.length > 0 && farthestRadius <= 33,
+        `${name}: the grey inside radius 33`,
+        `${farthestRadius.toFixed(2)} of 33 units (${(farthestRadius * perUnit).toFixed(1)} px at this scale)`,
+      );
+      const inSector = grey.filter(
+        (pixel) => pixel.angle >= 15 && pixel.angle <= 255 && pixel.radius >= RING.inner && pixel.radius <= RING.outer,
+      );
+      add(
+        inSector.length === 0,
+        `${name}: no grey inside the ring sector`,
+        `${inSector.length} of ${grey.length} grey pixels at 15° to 255°, radius 16 to 27`,
+      );
+      const ring = sectorContours()[0];
+      let nearest = Infinity;
+      for (const pixel of grey) {
+        const point = toCanvas(view, { x: pixel.x + 0.5, y: pixel.y + 0.5 });
+        for (let i = 0; i < ring.length; i += 1) {
+          nearest = Math.min(nearest, distanceToSegment(point, ring[i], ring[(i + 1) % ring.length]));
+        }
+      }
+      add(
+        grey.length > 0 && nearest >= 4,
+        `${name}: the card clear of the ring`,
+        `${nearest.toFixed(2)} units (at least 4)`,
+      );
+      if (name === 'splash-icon.png') {
+        add(
+          grey.length > 0,
+          `${name}: the card in the gap at the splash scale`,
+          `${grey.length} grey pixels, radius ${nearestRadius.toFixed(1)} to ${farthestRadius.toFixed(1)} units, mark x${recipe.markScale.toFixed(4)}`,
+        );
+      }
+    }
 
-    // The sign touches no part of the ring: the ink is exactly two separate
-    // pieces, the ring and the sign. If they touched, this would be one piece.
-    const count = pieces(inkMask, image.width);
-    add(count === 2, `${name}: the mark is two separate pieces`, `${count} pieces (the ring and the sign)`);
+    // (c) The stripe is a hole: every pixel that lies wholly inside it is the
+    // ground on the icon and the favicon, and nothing at all on the layers and
+    // the splash — while the card's pieces are solid. That reading is what
+    // distinguishes a hole from a painted band: a painted stripe would be grey
+    // (or opaque white) here. A count of pieces cannot: where the stripe runs
+    // out to the card's own edge, the anti-aliased edge itself joins the parts.
+    const parts = cardParts();
+    const stripePixels = readCardRegion(image, view, parts.stripe);
+    add(
+      stripePixels.length > 0 && stripePixels.every((pixel) => (ground ? sameColour(pixel, ground, 1) : pixel.a === 0)),
+      `${name}: the stripe is a hole`,
+      `${stripePixels.length} pixels that lie wholly inside it: ${coloursOf(stripePixels)}`,
+    );
+    const solidPixels = [...readCardRegion(image, view, parts.lower), ...readCardRegion(image, view, parts.bar)];
+    add(
+      solidPixels.length > 0 &&
+        solidPixels.every((pixel) => pixel.a >= 250 && sameColour(pixel, inkColour ?? cardGrey, 2)),
+      `${name}: the card's body is solid`,
+      `${solidPixels.length} pixels that lie wholly inside its two pieces: ${coloursOf(solidPixels)}`,
+    );
 
     const corners = [
       readPixel(image, 0, 0),
@@ -1170,12 +1182,20 @@ function verify(): { checks: Check[]; ok: boolean } {
       readPixel(image, recipe.size - 1, recipe.size - 1),
     ];
     if (ground !== null) {
-      add(corners.every((p) => sameColour(p, ground, 0)), `${name}: the ground at the corners`, corners.map((p) => hexOf(p)).join(' '));
+      add(corners.every((p) => sameColour(p, ground, 0)), `${name}: the ground at the corners`, corners.map(show).join(' '));
     } else {
       add(corners.every((p) => p.a === 0), `${name}: transparent at the corners`, corners.map((p) => `alpha ${p.a}`).join(' '));
     }
 
+    // The ink's farthest pixel, in the drawing's own units: the safe zone is 33
+    // at every scale (the foreground shows the mark at the canvas's own scale).
+    const farthestUnits = farthest / perUnit;
+    if (recipe.safeZone) {
+      add(farthestUnits <= 33, `${name}: the ink inside the safe zone`, `${farthestUnits.toFixed(2)} of 33 units`);
+    }
+
     if (recipe.silhouette) {
+      // (d) White only where the mark is, and nothing at all in the stripe.
       let whiteOnly = true;
       let transparentOnly = true;
       for (let y = 0; y < image.height; y += 1) {
@@ -1195,12 +1215,36 @@ function verify(): { checks: Check[]; ok: boolean } {
       const distinct = new Set(samples.map((p) => `${p.r},${p.g},${p.b}`));
       add(distinct.size > 2, `${name}: the gradient along the ring`, `${distinct.size} distinct colours at the sampled angles`);
     }
+
+    // (g) The same drawing gives the same bytes on a second run, and the file
+    // on disk is that render.
+    const once = encodePng(renderImage(recipe));
+    const twice = encodePng(renderImage(recipe));
+    add(
+      sameBytes(once, twice) && sameBytes(once, readFileSync(join(ASSETS, name))),
+      `${name}: the same bytes on a second render`,
+      `${once.length} bytes from both renders and on disk`,
+    );
   }
 
+  // (f) Every file's size and colour type are checked in the loop above.
   const svg = readFileSync(SVG_FILE, 'utf8');
   add(svg.includes('viewBox="0 0 108 108"'), 'app-icon.svg: the 108 canvas', 'viewBox 0 0 108 108');
-  add(svg.includes('stop-color="#6366F1"') && svg.includes('stop-color="#8B5CF6"') && svg.includes('stop-color="#EC4899"'), 'app-icon.svg: the three stops', 'indigo, violet, pink');
-  add(svg.includes(`fill="${SIGN_COLOUR}"`) && (svg.match(/<path /g) ?? []).length === 2, 'app-icon.svg: two paths', 'the ring and the sign');
+  add(
+    svg.includes('stop-color="#6366F1"') && svg.includes('stop-color="#8B5CF6"') && svg.includes('stop-color="#EC4899"'),
+    'app-icon.svg: the three stops',
+    'indigo, violet, pink',
+  );
+  add(
+    svg.includes(`fill="${CARD_COLOUR}"`) && (svg.match(/<path /g) ?? []).length === 2,
+    'app-icon.svg: two paths',
+    'the ring and the card',
+  );
+  add(
+    svg.includes(`rotate(${CARD.turn})`) && (svg.match(/Z/g) ?? []).length === 3,
+    'app-icon.svg: the stripe as a hole',
+    'the card path has two sub-paths (the body and the stripe)',
+  );
 
   return { checks, ok: checks.every((check) => check.ok) };
 }
@@ -1219,11 +1263,18 @@ function main(): void {
   if (!verifyStep) return;
   const { checks, ok } = verify();
   console.log('Checks on the files as written:');
-  for (const check of checks) console.log(`  ${check.ok ? 'PASS' : 'FAIL'}  ${check.name.padEnd(44)} ${check.detail}`);
+  for (const check of checks) console.log(`  ${check.ok ? 'PASS' : 'FAIL'}  ${check.name.padEnd(46)} ${check.detail}`);
   const failed = checks.filter((check) => !check.ok).length;
   console.log('');
   console.log(`${checks.length - failed}/${checks.length} checks pass.`);
-  for (const name of ['icon.png', 'android-icon-foreground.png', 'android-icon-background.png', 'android-icon-monochrome.png', 'favicon.png', 'splash-icon.png']) {
+  for (const name of [
+    'icon.png',
+    'android-icon-foreground.png',
+    'android-icon-background.png',
+    'android-icon-monochrome.png',
+    'favicon.png',
+    'splash-icon.png',
+  ]) {
     const bytes = readFileSync(join(ASSETS, name)).length;
     console.log(`  assets/${name} ${(bytes / 1024).toFixed(1)} KiB`);
   }
