@@ -281,7 +281,7 @@ export default function TransactionModal() {
                   },
                 ]}
               >
-                <Text style={[theme.type.body.chipLabel, styles.chipText, { color: c.text }]}>{a.name}</Text>
+                <Text style={[theme.type.body.chipLabel, { color: c.text }]}>{a.name}</Text>
               </Pressable>
             ))}
           </View>
@@ -380,6 +380,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1.5 },
   dot: { width: 9, height: 9 },
+  // category chips only: the gap after the colour dot (account chips have no dot, so no margin)
   chipText: { marginLeft: 7 },
   fieldError: { marginTop: 8 },
   // the prototype's `.field` (note): 54 tall, 16 inset, radius 18, 1px edge, icon-to-text gap 12
