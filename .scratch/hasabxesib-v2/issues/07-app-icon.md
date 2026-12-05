@@ -103,7 +103,8 @@ The rules, decided with the user:
 
 **Blocked by:** None (the user's pick is recorded above).
 
-**Status:** code complete for the card (2026-12-05); the sign's version in
+**Status:** code complete for the card (2026-12-05), committed as `1310c5c`
+(the six images, the tool, the SVG and this file); the sign's version in
 `3ca36b4` is superseded and its Outcome replaced below. Open items: the
 `expo export` check (the orchestrator's to run — no expo command is run by the
 implementer) and the phone pass.
