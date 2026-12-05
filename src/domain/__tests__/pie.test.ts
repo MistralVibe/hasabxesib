@@ -1,4 +1,18 @@
-import { circleWidthAt, pieArcs, pieCenterRowWidths, PieCenterRow } from '../pie';
+import {
+  circleWidthAt,
+  PIE_OTHER_KEY,
+  pieArcs,
+  pieCenterRowWidths,
+  pieContainerHeight,
+  pieDirection,
+  piePillPlacement,
+  pieSlices,
+  pieSliceAt,
+  pieSliceRanges,
+  PieCenterRow,
+  PieSlice,
+  PieSpendSlice,
+} from '../pie';
 
 describe('pieArcs', () => {
   it('normalises shares and closes the pie exactly: arcs tile [0, 360] with no gaps', () => {
@@ -186,5 +200,246 @@ describe('pieCenterRowWidths', () => {
   it('returns no width for a row that reaches past the circle instead of a negative or NaN value', () => {
     expect(pieCenterRowWidths(HOLE_RADIUS, [{ shape: 'text', fontSize: 12, height: 120, gapAbove: 0 }])).toEqual([0]);
     expect(pieCenterRowWidths(HOLE_RADIUS, [{ shape: 'pill', height: 110, gapAbove: 0 }])).toEqual([0]);
+  });
+});
+
+describe('pieSliceRanges', () => {
+  it('gives each slice its exact angular range, closed by the last slice', () => {
+    const ranges = pieSliceRanges([
+      { key: 'a', color: '#a', share: 0.5 },
+      { key: 'b', color: '#b', share: 0.3 },
+      { key: 'c', color: '#c', share: 0.2 },
+    ]);
+    expect(ranges).toEqual([
+      { key: 'a', color: '#a', start: 0, sweep: 180 },
+      { key: 'b', color: '#b', start: 180, sweep: 108 },
+      { key: 'c', color: '#c', start: 288, sweep: 72 },
+    ]);
+    const last = ranges[ranges.length - 1];
+    expect(last.start + last.sweep).toBe(360);
+  });
+
+  it('names an unkeyed slice by its index, so arcs and ranges always have a key', () => {
+    expect(pieSliceRanges([{ color: '#a', share: 1 }]).map((range) => range.key)).toEqual(['0']);
+  });
+
+  it('has no ranges when there is nothing to draw', () => {
+    expect(pieSliceRanges([])).toEqual([]);
+    expect(pieSliceRanges([{ color: '#a', share: 0 }])).toEqual([]);
+  });
+});
+
+describe('pieArcs slice keys', () => {
+  it('copies the slice key onto every arc it draws, both halves of a split slice included', () => {
+    const arcs = pieArcs([{ key: 'a', color: '#a', share: 1 }]);
+    expect(arcs.map((arc) => arc.sliceKey)).toEqual(['a', 'a']);
+    expect(arcs.map((arc) => arc.key)).toEqual(['a-0', 'a-1']);
+  });
+
+  it('keeps the arcs of one slice contiguous and inside its range', () => {
+    const slices: PieSlice[] = [
+      { key: 'a', color: '#a', share: 0.75 },
+      { key: 'b', color: '#b', share: 0.25 },
+    ];
+    const arcs = pieArcs(slices, 0);
+    const forA = arcs.filter((arc) => arc.sliceKey === 'a');
+    expect(forA.map((arc) => arc.start)).toEqual([0, 180]);
+    expect(forA[0].start + forA[0].sweep).toBeCloseTo(forA[1].start, 6);
+    expect(arcs[arcs.length - 1].start + arcs[arcs.length - 1].sweep).toBeCloseTo(360, 6);
+  });
+});
+
+/** A 200-wide pie with a 40-thick ring: radius 100, hole radius 60. */
+const TAP_PIE = { size: 200, holeInset: 40 };
+/** Four equal quarters, clockwise from 12 o'clock: a, b, c, d. */
+const quarters: PieSlice[] = [
+  { key: 'a', color: '#a', share: 0.25 },
+  { key: 'b', color: '#b', share: 0.25 },
+  { key: 'c', color: '#c', share: 0.25 },
+  { key: 'd', color: '#d', share: 0.25 },
+];
+const quarterArcs = pieArcs(quarters);
+
+/** A point in the pie's box (centre 100,100) `distance` from its centre, `angle` degrees from 12 o'clock. */
+const at = (angle: number, distance: number) => {
+  const direction = pieDirection(angle);
+  return { x: 100 + direction.x * distance, y: 100 + direction.y * distance };
+};
+const tapArcs = { ...TAP_PIE, arcs: quarterArcs };
+
+describe('pieSliceAt', () => {
+  it('names the slice the tap falls in, in every quarter of the pie', () => {
+    expect(pieSliceAt(at(45, 90), tapArcs)).toBe('a');
+    expect(pieSliceAt(at(135, 90), tapArcs)).toBe('b');
+    expect(pieSliceAt(at(225, 90), tapArcs)).toBe('c');
+    expect(pieSliceAt(at(315, 90), tapArcs)).toBe('d');
+  });
+
+  it('answers nothing in the hole or outside the ring', () => {
+    expect(pieSliceAt(at(45, 0), tapArcs)).toBeNull();
+    expect(pieSliceAt(at(45, 59), tapArcs)).toBeNull();
+    expect(pieSliceAt(at(45, 101), tapArcs)).toBeNull();
+    expect(pieSliceAt({ x: 0, y: 0 }, tapArcs)).toBeNull();
+    expect(pieSliceAt({ x: 300, y: 100 }, tapArcs)).toBeNull();
+  });
+
+  it('takes the ring’s own edges as part of the ring', () => {
+    expect(pieSliceAt(at(0, 61), tapArcs)).toBe('a');
+    expect(pieSliceAt(at(0, 100), tapArcs)).toBe('a');
+  });
+
+  it('always resolves a tap on a boundary between two slices, never to nothing', () => {
+    expect(['a', 'b']).toContain(pieSliceAt(at(90, 90), tapArcs));
+    expect(['c', 'd']).toContain(pieSliceAt(at(270, 90), tapArcs));
+  });
+
+  it('leaves tiny slices out: a slice too thin to draw has no hit area', () => {
+    const arcs = pieArcs([
+      { key: 'big', color: '#a', share: 1 },
+      { key: 'sliver', color: '#b', share: 0.00001 },
+    ]);
+    expect(pieSliceAt(at(180, 90), { ...TAP_PIE, arcs })).toBe('big');
+  });
+
+  it('follows the slice that is drawn pulled out of the pie', () => {
+    // b’s middle is 135°; its arcs are drawn 8 points to the right.
+    const displaced = { x: 100 + 8 + pieDirection(135).x * 95, y: 100 + pieDirection(135).y * 95 };
+    expect(pieSliceAt(displaced, { ...TAP_PIE, arcs: quarterArcs, exploded: { key: 'b', dx: 8, dy: 0 } })).toBe('b');
+    // Without the pull-out that point is past the ring.
+    expect(pieSliceAt(displaced, tapArcs)).toBeNull();
+  });
+
+  it('answers nothing when the pie has no arcs', () => {
+    expect(pieSliceAt(at(45, 90), { ...TAP_PIE, arcs: [] })).toBeNull();
+  });
+});
+
+describe('pieDirection', () => {
+  it('points up at 0° and clockwise through right, down and left', () => {
+    const expectDirection = (angle: number, x: number, y: number) => {
+      expect(pieDirection(angle).x).toBeCloseTo(x, 6);
+      expect(pieDirection(angle).y).toBeCloseTo(y, 6);
+    };
+    expectDirection(0, 0, -1);
+    expectDirection(90, 1, 0);
+    expectDirection(180, 0, 1);
+    expectDirection(270, -1, 0);
+    expectDirection(360, 0, -1);
+  });
+
+  it('is a unit vector at every angle', () => {
+    for (let angle = 0; angle < 360; angle += 15) {
+      const direction = pieDirection(angle);
+      expect(Math.hypot(direction.x, direction.y)).toBeCloseTo(1, 6);
+    }
+  });
+});
+
+/** The name pill as the Reports screen lays it out: 13px label, one line. */
+const PILL = { width: 100, height: 24 };
+/** The pie's container: the 224 pie plus a pill's height and 12 above and below. */
+const container = (width: number) => ({ width, height: pieContainerHeight(224, PILL.height) });
+
+describe('pieContainerHeight', () => {
+  it('is the pie plus a pill’s height and 12 above and below', () => {
+    expect(pieContainerHeight(224, 24)).toBe(296);
+    expect(pieContainerHeight(224, 24, 0)).toBe(272);
+    expect(pieContainerHeight(168, 21)).toBe(234);
+  });
+});
+
+describe('piePillPlacement', () => {
+  it('puts the pill’s centre just beyond the ring along the slice’s middle angle', () => {
+    // At 3 o'clock the pill's near edge sits the gap beyond the pulled-out edge of the ring.
+    const box = piePillPlacement({ angle: 90, size: 224, explode: 8, gap: 4, pill: PILL, container: container(500) });
+    expect(box.left).toBeCloseTo(250 + 112 + 8 + 4, 6);
+    expect(box.top).toBeCloseTo(148 - PILL.height / 2, 6);
+  });
+
+  it('leaves the pill exactly inside the taller container at 12 o’clock', () => {
+    const taller = container(224);
+    const box = piePillPlacement({ angle: 0, size: 224, explode: 8, gap: 4, pill: PILL, container: taller });
+    expect(box.top).toBeCloseTo(0, 6);
+    expect(box.left).toBeCloseTo(112 - PILL.width / 2, 6);
+    // Its near edge is the ring's radius plus the pull-out and the gap away, its centre half a pill beyond.
+    expect(taller.height / 2 - (box.top + PILL.height)).toBeCloseTo(112 + 8 + 4, 6);
+    expect(taller.height / 2 - (box.top + PILL.height / 2)).toBeCloseTo(112 + 8 + 4 + PILL.height / 2, 6);
+  });
+
+  it('moves the pill back inside the container at the bottom and left edges too', () => {
+    const taller = container(224);
+    const six = piePillPlacement({ angle: 180, size: 224, explode: 8, gap: 4, pill: PILL, container: taller });
+    expect(six.top).toBeCloseTo(taller.height - PILL.height, 6);
+    const nine = piePillPlacement({ angle: 270, size: 224, explode: 8, gap: 4, pill: PILL, container: container(224) });
+    expect(nine.left).toBe(0);
+  });
+
+  it('keeps a long pill inside the container at every angle, even though it overlaps the faded pie', () => {
+    const taller = container(224);
+    const long = { width: 190, height: 30 };
+    for (let angle = 0; angle < 360; angle += 10) {
+      const box = piePillPlacement({ angle, size: 224, explode: 8, gap: 4, pill: long, container: taller });
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.left + long.width).toBeLessThanOrEqual(taller.width);
+      expect(box.top + long.height).toBeLessThanOrEqual(taller.height);
+    }
+  });
+
+  it('keeps a pill taller than the container’s margin inside the container and not off its top', () => {
+    const taller = container(224);
+    const tall = { width: 60, height: 40 };
+    for (const angle of [0, 20, 340]) {
+      const box = piePillPlacement({ angle, size: 224, explode: 8, gap: 4, pill: tall, container: taller });
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.top + tall.height).toBeLessThanOrEqual(taller.height);
+    }
+  });
+});
+
+describe('pieSlices', () => {
+  const row = (key: string, amount: number, share: number): PieSpendSlice => ({ key, color: `#${key}`, amount, share });
+
+  it('leaves the month as it is when five or fewer categories spent: no "Other" slice', () => {
+    const rows = [row('a', 50, 0.5), row('b', 30, 0.3), row('c', 20, 0.2)];
+    expect(pieSlices(rows, 5, '#8b93a7')).toEqual(rows);
+    expect(pieSlices([row('a', 100, 1)], 5, '#8b93a7')).toEqual([row('a', 100, 1)]);
+  });
+
+  it('keeps the five biggest and adds one "Other" slice for the rest, in the neutral colour', () => {
+    const rows = [
+      row('a', 60, 0.3),
+      row('b', 40, 0.2),
+      row('c', 30, 0.15),
+      row('d', 25, 0.125),
+      row('e', 20, 0.1),
+      row('f', 15, 0.075),
+      row('g', 10, 0.05),
+    ];
+    const slices = pieSlices(rows, 5, '#8b93a7');
+    expect(slices.map((slice) => slice.key)).toEqual(['a', 'b', 'c', 'd', 'e', PIE_OTHER_KEY]);
+    expect(slices[5]).toEqual({ key: PIE_OTHER_KEY, color: '#8b93a7', amount: 25, share: 0.125 });
+    expect(slices.slice(0, 5)).toEqual(rows.slice(0, 5));
+  });
+
+  it('holds the month: the slices’ amounts and shares add up to the whole', () => {
+    const rows = [row('a', 60, 0.6), row('b', 20, 0.2), row('c', 10, 0.1), row('d', 5, 0.05), row('e', 3, 0.03), row('f', 2, 0.02)];
+    const slices = pieSlices(rows, 5, '#8b93a7');
+    expect(slices.reduce((sum, slice) => sum + slice.amount, 0)).toBe(100);
+    expect(slices.reduce((sum, slice) => sum + slice.share, 0)).toBeCloseTo(1, 6);
+  });
+
+  it('takes the five biggest even when the rows arrive in another order', () => {
+    const rows = [row('tiny', 1, 0.01), row('big', 70, 0.7), row('mid', 20, 0.2), row('small', 4, 0.04), row('micro', 2, 0.02), row('nano', 3, 0.03)];
+    const slices = pieSlices(rows, 5, '#8b93a7');
+    expect(slices.map((slice) => slice.key)).toEqual(['big', 'mid', 'small', 'nano', 'micro', PIE_OTHER_KEY]);
+    expect(slices[5].amount).toBe(1);
+  });
+
+  it('gives one "Other" slice however many categories are folded into it', () => {
+    const rows = [...Array.from({ length: 12 }, (_, i) => row(`c${i}`, 12 - i, (12 - i) / 78))];
+    const slices = pieSlices(rows, 5, '#8b93a7');
+    expect(slices).toHaveLength(6);
+    expect(slices.filter((slice) => slice.key === PIE_OTHER_KEY)).toHaveLength(1);
   });
 });

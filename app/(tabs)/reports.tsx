@@ -1,5 +1,16 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, TextStyle, View, type ScrollViewInstance } from 'react-native';
+import {
+  GestureResponderEvent,
+  LayoutChangeEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextStyle,
+  View,
+  ViewStyle,
+  type ScrollViewInstance,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
@@ -15,8 +26,8 @@ import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangeRatio, spendingTrend } from '@/domain/reports';
-import { pieArcs, pieCenterRowWidths, PieChip } from '@/domain/pie';
-import type { PieCenterRow } from '@/domain/pie';
+import { PIE_OTHER_KEY, pieArcs, pieCenterRowWidths, pieContainerHeight, pieDirection, piePillPlacement, pieSlices, pieSliceAt, pieSliceRanges } from '@/domain/pie';
+import type { PieBox, PieCenterRow, PieChip, PieSpendSlice } from '@/domain/pie';
 import { TREND_BASELINE, TREND_HEADROOM, TREND_HEIGHT, TREND_PLOT_HEIGHT, trendAreaRect, trendGridValues, trendNearestIndex, trendPoints, trendY, withAlpha } from '@/domain/trendChart';
 import type { TrendAreaRect } from '@/domain/trendChart';
 import { BAR_CHART_HEIGHT, BAR_PLOT_HEIGHT, barCells, barChartContentWidth, barChartInitialOffset, barColumns, barHeight, barValueLabelTop } from '@/domain/barChart';
@@ -32,20 +43,40 @@ const BAND_RADIUS = 36;
  * technique per ADR-0005 (no chart/svg libs): each slice becomes one or two
  * contiguous ≤180° arcs — a half-disc clip rotated to the arc's start angle,
  * holding a half-disc of the slice colour rotated by the arc's sweep; the clip
- * intersects it to exactly the sector. Slices and legend both stop at five
- * categories; shares are normalised over the slices the pie receives and the
- * last slice absorbs the remainder, so the pie always closes exactly.
+ * intersects it to exactly the sector. The pie shows the five biggest
+ * categories plus an "Other" slice for the rest (ticket 06); shares are
+ * normalised over the slices the pie receives and the last slice absorbs the
+ * remainder, so the pie always closes exactly.
  */
-const PIE_SIZE = 168;
+const PIE_SIZE = 224;
 const PIE_RADIUS = PIE_SIZE / 2;
 /**
  * Inset of the centre hole that carries the total + comparison chip: the ring is
- * 20 thick. At 32 the hole was too narrow where the chip sits for its longer
- * texts; the prototype's ring starts near radius 67 of the 84 radius (ticket 58).
+ * 26 thick and the hole 172 wide (ticket 06 grew the pie from 168: at 20 the
+ * hole was too narrow where the chip sits, see ticket 58).
  */
-const PIE_HOLE_INSET = 20;
+const PIE_HOLE_INSET = 26;
 /** The hole is a circle of this radius: every centre row must stay inside it. */
 const PIE_HOLE_RADIUS = PIE_RADIUS - PIE_HOLE_INSET;
+/** The picked slice pulls this far out of the pie, along the middle of the angle its arcs cover. */
+const PIE_EXPLODE = 8;
+/** Every other slice is drawn at this opacity while one is picked (the prototype's fade). */
+const PIE_FADED_OPACITY = 0.45;
+/**
+ * The name pill: the air between the ring as drawn and the pill's near edge, the
+ * height the pie's container keeps above and below the pie (the pull-out plus the
+ * gap, so a pill pointing straight up still fits), and the pill's height before
+ * it has laid out — a 13px label, 4 + 4 padding, 1 + 1 border: 26 where the line
+ * keeps no font padding (iOS), 28 with it (Android). The container is reserved
+ * for the taller one, so the pill never overlaps the ring at 12 or 6 o'clock.
+ */
+const PIE_PILL_GAP = 4;
+const PIE_PILL_MARGIN = 12;
+const PIE_PILL_HEIGHT = 28;
+/** The colour dot in the pill (the prototype's legend dot, one step smaller than the list's). */
+const PIE_PILL_DOT = 8;
+/** The box the pie and its name pill are drawn in: the pie's square plus the pill's room above and below. */
+const PIE_CONTAINER: PieBox = { width: PIE_SIZE, height: pieContainerHeight(PIE_SIZE, PIE_PILL_HEIGHT, PIE_PILL_MARGIN) };
 /** Gaps and padding of the centre stack (the styles below use the same numbers). */
 const PIE_CAPTION_GAP = 2;
 const PIE_CHIP_GAP = 9;
@@ -130,25 +161,72 @@ function LineHeightProbe({ role, style, onHeight }: { role: CenterTextRole; styl
  * `pieArcs` helper. A base disc in the first slice's colour backs the seams,
  * and a surface-coloured hole carries the centre total, caption and
  * comparison chip, each kept inside the hole's circle by `pieCenterRowWidths`.
+ *
+ * The pie answers a press (ticket 06): `pieSliceAt` turns a tap into the slice
+ * under it, the picked slice's arcs move `PIE_EXPLODE` out along the middle of
+ * its angle while the others fade, the hole reads that slice's amount and
+ * share instead of the total and the comparison chip, and its name rides in a
+ * pill just beyond the ring — kept inside the container above and below the
+ * pie, so a long name overlaps the faded pie rather than leaving the card.
  */
 function SpendingPie({
   slices,
+  selectedKey,
+  selectedName,
   centerLabel,
   centerCaption,
   centerChip,
   accessibilityLabel,
+  onSelect,
 }: {
-  slices: { color: string; share: number }[];
+  slices: PieSpendSlice[];
+  /** The picked slice: its arcs pull out and the hole reads it instead of the month's total. */
+  selectedKey: string | null;
+  /** The picked slice's name for the pill (the "Other" label for the "Other" slice). */
+  selectedName: string | null;
   centerLabel: string;
   centerCaption: string;
   centerChip: PieChip | null;
   accessibilityLabel: string;
+  /** A tap on a slice picks it; a tap on the picked one or in the hole clears the pick. */
+  onSelect: (key: string | null) => void;
 }) {
   const { theme } = useTheme();
   const arcs = useMemo(() => pieArcs(slices), [slices]);
+  const ranges = useMemo(() => pieSliceRanges(slices), [slices]);
   const [lineHeights, setLineHeights] = useState<Partial<Record<CenterTextRole, number>>>({});
   const onLineHeight = (role: CenterTextRole, height: number) =>
     setLineHeights((prev) => (prev[role] === height ? prev : { ...prev, [role]: height }));
+
+  // The picked slice and the middle of the angle its arcs cover: the direction
+  // it is pulled out in, and the direction its name pill sits in.
+  const selected = selectedKey === null ? null : slices.find((slice) => slice.key === selectedKey) ?? null;
+  const selectedRange = selected ? ranges.find((range) => range.key === selected.key) : undefined;
+  const middle = selectedRange ? selectedRange.start + selectedRange.sweep / 2 : null;
+  const offset = useMemo(() => {
+    if (middle === null) return null;
+    const direction = pieDirection(middle);
+    return { x: direction.x * PIE_EXPLODE, y: direction.y * PIE_EXPLODE };
+  }, [middle]);
+
+  // The pill is measured before it is placed: its width follows the name, so
+  // only the laid-out box can be kept inside the pie's container.
+  const [pillBox, setPillBox] = useState<PieBox | null>(null);
+  const onPillLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setPillBox((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
+  };
+  const pill =
+    middle === null || pillBox === null
+      ? null
+      : piePillPlacement({
+          angle: middle,
+          size: PIE_SIZE,
+          explode: PIE_EXPLODE,
+          gap: PIE_PILL_GAP,
+          pill: pillBox,
+          container: PIE_CONTAINER,
+        });
 
   // Each centre row's widest width inside the hole, from the rows' natural line
   // heights; null until the probes have laid out (the rows are not drawn before).
@@ -179,69 +257,138 @@ function SpendingPie({
   const [figureLimit, captionLimit, chipLimit] = limits ?? [];
 
   const isDark = theme.scheme === 'dark';
+  // `locationX/Y` are points inside the pie's own box: everything drawn in it
+  // is pointer-transparent, so the pie's Pressable is the view the tap lands on.
+  const press = (event: GestureResponderEvent) => {
+    const { locationX, locationY } = event.nativeEvent;
+    const key = pieSliceAt(
+      { x: locationX, y: locationY },
+      {
+        size: PIE_SIZE,
+        holeInset: PIE_HOLE_INSET,
+        arcs,
+        exploded: selected && offset ? { key: selected.key, dx: offset.x, dy: offset.y } : undefined,
+      },
+    );
+    // A tap on a slice picks it; the picked slice again or the hole clears.
+    onSelect(key !== null && key !== selectedKey ? key : null);
+  };
+
   return (
     <View
       // The pie is pure Views, so TalkBack needs the summary to describe it.
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
-      style={styles.pie}
+      style={[styles.pieFrame, { height: PIE_CONTAINER.height }]}
     >
-      {arcs.length > 0 ? (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.pieBase,
-            {
-              backgroundColor: slices[0].color,
-              boxShadow: isDark ? '0px 6px 18px rgba(129,140,248,0.25)' : undefined,
-            },
-          ]}
-        />
-      ) : null}
-      {arcs.map((arc) => (
-        <View key={arc.key} style={[styles.pieClip, { transform: [{ rotate: `${arc.start}deg` }] }]}>
+      <Pressable onPress={press} accessible={false} style={styles.pie}>
+        {/* The base disc only backs the seams at full opacity: behind faded
+            slices its colour would tint them all, so it leaves with the total. */}
+        {arcs.length > 0 && selected === null ? (
           <View
+            pointerEvents="none"
             style={[
-              styles.pieHalf,
-              { backgroundColor: arc.color, transform: [{ rotate: `${arc.sweep}deg` }] },
+              styles.pieBase,
+              {
+                backgroundColor: slices[0].color,
+                boxShadow: isDark ? '0px 6px 18px rgba(129,140,248,0.25)' : undefined,
+              },
             ]}
           />
-        </View>
-      ))}
-      <View style={[styles.pieHole, { backgroundColor: theme.colors.surface }]} pointerEvents="none">
-        {limits ? (
-          <>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={PIE_FIGURE_MIN_SCALE}
-              style={[theme.type.display.figureMd, { color: theme.colors.text, maxWidth: figureLimit }]}
-            >
-              {centerLabel}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[theme.type.body.captionBudget, styles.pieCenterCaption, { color: theme.colors.textSecondary, maxWidth: captionLimit }]}
-            >
-              {centerCaption}
-            </Text>
-            {centerChip ? (
-              <View style={[styles.pieChip, { backgroundColor: centerChip.background, maxWidth: chipLimit }]}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={PIE_CHIP_MIN_SCALE}
-                  // The prototype's .vschip is the same 11/700 chip role as the trend chip.
-                  style={[theme.type.body.trendChip, tabularNums, { color: centerChip.color }]}
-                >
-                  {centerChip.text}
-                </Text>
-              </View>
-            ) : null}
-          </>
         ) : null}
-      </View>
+        {arcs.map((arc) => {
+          const isPicked = selected !== null && arc.sliceKey === selected.key;
+          const transform: ViewStyle['transform'] =
+            isPicked && offset
+              ? [{ translateX: offset.x }, { translateY: offset.y }, { rotate: `${arc.start}deg` }]
+              : [{ rotate: `${arc.start}deg` }];
+          return (
+            <View
+              key={arc.key}
+              pointerEvents="none"
+              style={[
+                styles.pieClip,
+                {
+                  // The picked slice pulls out along its middle angle; the rest fade behind it.
+                  opacity: selected !== null && !isPicked ? PIE_FADED_OPACITY : 1,
+                  transform,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pieHalf,
+                  { backgroundColor: arc.color, transform: [{ rotate: `${arc.sweep}deg` }] },
+                ]}
+              />
+            </View>
+          );
+        })}
+        <View style={[styles.pieHole, { backgroundColor: theme.colors.surface }]} pointerEvents="none">
+          {limits ? (
+            <>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={PIE_FIGURE_MIN_SCALE}
+                style={[theme.type.display.figureMd, { color: theme.colors.text, maxWidth: figureLimit }]}
+              >
+                {centerLabel}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[theme.type.body.captionBudget, styles.pieCenterCaption, { color: theme.colors.textSecondary, maxWidth: captionLimit }]}
+              >
+                {centerCaption}
+              </Text>
+              {centerChip ? (
+                <View style={[styles.pieChip, { backgroundColor: centerChip.background, maxWidth: chipLimit }]}>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={PIE_CHIP_MIN_SCALE}
+                    // The prototype's .vschip is the same 11/700 chip role as the trend chip.
+                    style={[theme.type.body.trendChip, tabularNums, { color: centerChip.color }]}
+                  >
+                    {centerChip.text}
+                  </Text>
+                </View>
+              ) : null}
+            </>
+          ) : null}
+        </View>
+      </Pressable>
+      {selected ? (
+        <View
+          pointerEvents="none"
+          onLayout={onPillLayout}
+          style={[
+            styles.piePill,
+            {
+              // The first frame is the pill's measurement; it shows once it is placed.
+              left: pill?.left ?? 0,
+              top: pill?.top ?? 0,
+              opacity: pill ? 1 : 0,
+              maxWidth: PIE_SIZE,
+              backgroundColor: theme.colors.surface,
+              borderColor: selected.color,
+              borderRadius: theme.radii.full,
+              borderCurve: 'continuous',
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.piePillDot,
+              { backgroundColor: selected.color, borderRadius: theme.radii.full, borderCurve: 'continuous' },
+            ]}
+          />
+          <Text numberOfLines={1} style={[theme.type.body.label, styles.piePillText, { color: theme.colors.text }]}>
+            {selectedName}
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.lineProbes} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <LineHeightProbe role="figure" style={theme.type.display.figureMd} onHeight={onLineHeight} />
         <LineHeightProbe role="caption" style={theme.type.body.captionBudget} onHeight={onLineHeight} />
@@ -678,15 +825,31 @@ export default function ReportsScreen() {
   const [trendIndex, setTrendIndex] = useState<number | null>(null);
   // A finger on the plot pauses the page's scroll for the gesture.
   const [scrubbing, setScrubbing] = useState(false);
+  // The pie's picked slice — a category id, or the "Other" key (ticket 06). A
+  // tap on a slice or on a row of the top-categories list picks it; a tap on the
+  // picked one, on the card's empty area, or another month clears it.
+  const [selectedSlice, setSelectedSlice] = useState<string | null>(null);
+  const changeMonth = (delta: number) => {
+    setSelectedSlice(null);
+    setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, delta)));
+  };
 
   const byCategory = useMemo(
     () => spendingByCategory(transactions, categories, monthKey),
     [transactions, categories, monthKey],
   );
   const pieRows = useMemo(() => byCategory.slice(0, PIE_MAX_SLICES), [byCategory]);
-  const pieSlices = useMemo(
-    () => pieRows.map((row) => ({ color: row.category.color, share: row.share })),
-    [pieRows],
+  // The slices the pie draws: its five biggest categories, plus one "Other" slice
+  // for the rest in the theme's secondary text colour, so the pie adds up to the
+  // month. The top-categories list keeps one row per category and none for "Other".
+  const slices = useMemo(
+    () =>
+      pieSlices(
+        byCategory.map((row) => ({ key: row.category.id, color: row.category.color, amount: row.amount, share: row.share })),
+        PIE_MAX_SLICES,
+        theme.colors.textSecondary,
+      ),
+    [byCategory, theme],
   );
   // Both charts always end at the current calendar month; the selector above
   // them keeps driving the pie, the lists and the comparison chip (ticket 02).
@@ -773,17 +936,37 @@ export default function ReportsScreen() {
 
   const categoryById = (id: string) => categories.find((cat) => cat.id === id);
 
+  // The picked slice, looked up in the slices of the month on show: a key left
+  // over from another month (or from a row that stopped existing) reads as none.
+  const selectedSliceData = slices.find((slice) => slice.key === selectedSlice) ?? null;
+  const selectedCategory =
+    selectedSliceData && selectedSliceData.key !== PIE_OTHER_KEY ? categoryById(selectedSliceData.key) ?? null : null;
+  const selectedName = selectedSliceData
+    ? selectedCategory
+      ? categoryLabel(selectedCategory)
+      : t('reports.other')
+    : null;
+  const selectedPercent = selectedSliceData ? Math.round(selectedSliceData.share * 100) : 0;
+
   // Screen-reader summaries: the pie and the trend are pure Views, so each one
   // carries a spoken description of what it draws and the numbers behind it.
-  // The bars announce themselves one button at a time instead (ticket 02).
+  // The bars announce themselves one button at a time instead (ticket 02); the
+  // pie names its picked slice, and its list rows are the way to pick one.
   const topRow = pieRows[0];
-  const pieSummary = topRow
-    ? t('reports.a11yByCategory', {
-        total: money(monthExpense),
-        category: categoryLabel(topRow.category),
-        percent: Math.round(topRow.share * 100),
-      })
-    : t('reports.a11yByCategoryEmpty');
+  const pieSummary =
+    selectedSliceData && selectedName
+      ? t('reports.a11ySlice', {
+          category: selectedName,
+          amount: money(selectedSliceData.amount),
+          percent: selectedPercent,
+        })
+      : topRow
+        ? t('reports.a11yByCategory', {
+            total: money(monthExpense),
+            category: categoryLabel(topRow.category),
+            percent: Math.round(topRow.share * 100),
+          })
+        : t('reports.a11yByCategoryEmpty');
   const trendSummary = hasWindowData
     ? t('reports.a11yTrend', { min: money(trendLow), max: money(trendHigh) })
     : t('reports.a11yTrendEmpty');
@@ -840,7 +1023,7 @@ export default function ReportsScreen() {
         {/* — month selector card, riding the band's bottom edge — */}
         <Card style={[styles.monthCard, { boxShadow: monthShadow }]}>
           <Pressable
-            onPress={() => setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, -1)))}
+            onPress={() => changeMonth(-1)}
             accessibilityRole="button"
             accessibilityLabel={t('reports.prevMonth')}
             hitSlop={ICON_HIT_SLOP}
@@ -850,7 +1033,7 @@ export default function ReportsScreen() {
           </Pressable>
           <Text style={[theme.type.body.monthLabel, styles.monthLabel, { color: c.text }]}>{monthText}</Text>
           <Pressable
-            onPress={() => setMonthKey((key) => monthKeyOf(addMonths(`${key}-01`, 1)))}
+            onPress={() => changeMonth(1)}
             disabled={!canGoNext}
             accessibilityRole="button"
             accessibilityLabel={t('reports.nextMonth')}
@@ -892,51 +1075,92 @@ export default function ReportsScreen() {
           </View>
         </View>
 
-        {/* — spending by category: solid pie — */}
+        {/* — spending by category: a solid pie that answers a tap — */}
         <Card style={[styles.card, { boxShadow: cardShadow }]}>
-          <CardTitle title={t('reports.byCategory')} color={c.text} />
-          {hasMonthData ? (
-            <View style={styles.pieWrap}>
-              <SpendingPie
-                slices={pieSlices}
-                centerLabel={formatAmount(monthExpense, currency, locale)}
-                centerCaption={t('reports.expenseLabel')}
-                centerChip={centerChip}
-                accessibilityLabel={pieSummary}
-              />
-            </View>
-          ) : (
-            <EmptyState icon="pie-chart-outline" title={t('reports.noData')} />
-          )}
+          {/* The card's empty area clears the pick; the pie's own slices answer first. */}
+          <Pressable accessible={false} onPress={() => setSelectedSlice(null)}>
+            <CardTitle title={t('reports.byCategory')} color={c.text} />
+            {hasMonthData ? (
+              <View style={styles.pieWrap}>
+                <SpendingPie
+                  slices={slices}
+                  selectedKey={selectedSliceData?.key ?? null}
+                  selectedName={selectedName}
+                  centerLabel={
+                    selectedSliceData
+                      ? formatAmount(selectedSliceData.amount, currency, locale)
+                      : formatAmount(monthExpense, currency, locale)
+                  }
+                  centerCaption={
+                    selectedSliceData
+                      ? t('reports.ofTotal', { percent: selectedPercent })
+                      : t('reports.expenseLabel')
+                  }
+                  // The comparison is about the month, so it leaves while a slice is read.
+                  centerChip={selectedSliceData ? null : centerChip}
+                  accessibilityLabel={pieSummary}
+                  onSelect={setSelectedSlice}
+                />
+              </View>
+            ) : (
+              <EmptyState icon="pie-chart-outline" title={t('reports.noData')} />
+            )}
+          </Pressable>
         </Card>
 
         {/* — top categories: progress rows double as the pie's legend — */}
         {hasMonthData ? (
           <Card style={[styles.card, { boxShadow: cardShadow }]}>
             <CardTitle title={t('reports.topCategories')} color={c.text} />
-            {byCategory.slice(0, 5).map((row, index) => (
-              // The prototype's first row sits 14 under the heading, the rest 13 apart.
-              <View key={row.category.id} style={[styles.catRow, index === 0 && styles.catRowFirst]}>
-                <View style={styles.catRowLine}>
-                  <View style={[styles.catDot, { backgroundColor: row.category.color }]} />
-                  <Text numberOfLines={1} style={[theme.type.body.rowTitle, styles.catName, { color: c.text }]}>
-                    {categoryLabel(row.category)}
+            {byCategory.slice(0, 5).map((row, index) => {
+              const isSelected = selectedSliceData?.key === row.category.id;
+              const percent = Math.round(row.share * 100);
+              return (
+                // The prototype's first row sits 14 under the heading, the rest 13 apart.
+                // Each row is the screen reader's way into its slice, and picks it on a tap.
+                <Pressable
+                  key={row.category.id}
+                  onPress={() => setSelectedSlice((key) => (key === row.category.id ? null : row.category.id))}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('reports.a11ySlice', {
+                    category: categoryLabel(row.category),
+                    amount: money(row.amount),
+                    percent,
+                  })}
+                  accessibilityState={{ selected: isSelected }}
+                  style={({ pressed }) => [
+                    styles.catRow,
+                    index === 0 && styles.catRowFirst,
+                    {
+                      // The picked row wears its category's tint while its slice is out.
+                      backgroundColor: isSelected ? `${row.category.color}22` : 'transparent',
+                      borderRadius: theme.radii.md,
+                      borderCurve: 'continuous',
+                      opacity: pressed ? PRESSED_OPACITY : 1,
+                    },
+                  ]}
+                >
+                  <View style={styles.catRowLine}>
+                    <View style={[styles.catDot, { backgroundColor: row.category.color }]} />
+                    <Text numberOfLines={1} style={[theme.type.body.rowTitle, styles.catName, { color: c.text }]}>
+                      {categoryLabel(row.category)}
+                    </Text>
+                    <Text style={[theme.type.body.rowAmount, { color: c.text }]}>{money(row.amount)}</Text>
+                  </View>
+                  <View style={[styles.catTrack, { backgroundColor: hairline }]}>
+                    <View
+                      style={[
+                        styles.catTrackFill,
+                        { width: `${percent}%`, backgroundColor: row.category.color },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[theme.type.body.percentChip, tabularNums, styles.catPct, { color: c.textSecondary }]}>
+                    {t('reports.ofTotal', { percent })}
                   </Text>
-                  <Text style={[theme.type.body.rowAmount, { color: c.text }]}>{money(row.amount)}</Text>
-                </View>
-                <View style={[styles.catTrack, { backgroundColor: hairline }]}>
-                  <View
-                    style={[
-                      styles.catTrackFill,
-                      { width: `${Math.round(row.share * 100)}%`, backgroundColor: row.category.color },
-                    ]}
-                  />
-                </View>
-                <Text style={[theme.type.body.percentChip, tabularNums, styles.catPct, { color: c.textSecondary }]}>
-                  {t('reports.ofTotal', { percent: Math.round(row.share * 100) })}
-                </Text>
-              </View>
-            ))}
+                </Pressable>
+              );
+            })}
           </Card>
         ) : null}
 
@@ -1123,14 +1347,38 @@ const styles = StyleSheet.create({
 
   // — solid pie (rotated halves) —
   pieWrap: { alignItems: 'center', paddingTop: 20, paddingBottom: 10 },
+  // The pie's container: the pie's square plus the name pill's room above and
+  // below (the height is PIE_CONTAINER's), so the pie stays centred in it.
+  pieFrame: {
+    width: PIE_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // The pie's own box: it is the view a tap lands on (its drawing is
+  // pointer-transparent). The picked slice is drawn past it by PIE_EXPLODE, so
+  // the box must not clip its children.
   pie: {
     width: PIE_SIZE,
     height: PIE_SIZE,
     borderRadius: PIE_RADIUS,
     borderCurve: 'continuous',
+    overflow: 'visible',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // The picked slice's name, just beyond the ring: its box is measured and then
+  // placed by piePillPlacement, so a long name stays inside the container.
+  piePill: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  piePillDot: { width: PIE_PILL_DOT, height: PIE_PILL_DOT },
+  piePillText: { flexShrink: 1 },
   // Backs the slice seams and carries the prototype's drop shadow (dark only).
   pieBase: {
     position: 'absolute',
@@ -1192,7 +1440,9 @@ const styles = StyleSheet.create({
   lineProbes: { position: 'absolute', opacity: 0 },
 
   // — top categories progress rows —
-  catRow: { marginTop: 13 },
+  // The row's inset lets the picked row's tint reach past the text into the
+  // card's padding without moving anything when the row is not picked.
+  catRow: { marginTop: 13, marginHorizontal: -10, paddingHorizontal: 10 },
   catRowFirst: { marginTop: 14 },
   catRowLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   catDot: { width: 10, height: 10, borderRadius: 9999, borderCurve: 'continuous' },
