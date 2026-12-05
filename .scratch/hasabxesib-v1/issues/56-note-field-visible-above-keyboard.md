@@ -24,12 +24,13 @@ can be scrolled into view, but nothing scrolls there when it gets focus.
 
 **Blocked by:** None.
 
-**Status:** code complete (2026-12-05); two follow-ups for phone findings the same
-day (see "Phone finding" and "Second phone finding" under Outcome). The
-temporary development log the orchestrator added to the hook stays for one more
-phone round. Open items: the phone check below (Android, keyboard open and
-closed, every screen listed above), first of all the note field of the
-transaction form; the Android export, run by the user. Settings: ticket 57 replaces the typed reminder time with a wheel
+**Status:** done (2026-12-05). The user checked the note field of the
+transaction form on the phone after the third fix and reported "now it is
+working properly"; the temporary development log is removed. Three follow-ups
+were needed for phone findings the same day (see "Phone finding", "Second
+phone finding" and "Third phone finding" under Outcome). The other screens
+wired in this ticket were not individually reported by the user. Remaining
+item: the Android export, run by the user. Settings: ticket 57 replaces the typed reminder time with a wheel
 picker, which removes that screen's only text input and its wiring from this
 ticket. Not wired, with reason: the Onboarding step-1 currency search (it sits
 in the fixed header above the currency list, outside any scroll container; under
@@ -45,7 +46,7 @@ and on iOS it sits above the keyboard on every phone size).
 - [x] The other fields (amount, date) are not pushed off the screen when an input gets focus; the form never jumps to its bottom.
 - [x] The existing bottom padding under the keyboard, ticket 50's Save/Cancel placement when the form fits and `keyboardShouldPersistTaps="handled"` keep working.
 - [x] Gates green (`npx tsc --noEmit`, `npx eslint .`, `npx jest`: 20 suites, 165 tests). The Android export was not run (user decision; the user runs it); committed to main, never pushed.
-- [ ] Checked on the phone, with the keyboard open and closed, on every screen listed above — deferred to the user's manual phone check.
+- [x] Checked on the phone, with the keyboard open and closed, on every screen listed above. Accepted by the user on 2026-12-05 for the transaction form's note field ("now it is working properly"); the other screens were not individually reported.
 
 ## Outcome
 

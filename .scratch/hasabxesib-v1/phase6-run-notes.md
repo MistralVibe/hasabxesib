@@ -186,6 +186,15 @@ The user accepted tickets 53, 54 and 55 on the phone and reported two findings.
 
 Check at `cc934c5`: types and lint clean, 186 tests in 21 suites pass.
 
+35. **The keyboard's top edge is converted into window coordinates on Android
+    (`df4bee5`).** The test phone reports the keyboard event's `screenY` from
+    the top of the screen while `measureInWindow` counts from the top of the
+    app window (about one status-bar height lower), so an edge used as it is
+    left a field that much behind the keyboard. `keyboardTopInWindow` moves it
+    by the height the screen has over the window; both keyboard hooks use it.
+    Found with a temporary development log of the measured frames, removed
+    after the user confirmed the fix.
+
 Follow-ups from the review, left for the user (judgement calls, none changed):
 the keyboard listener and settle timer are duplicated between
 `useKeyboardInset` and the new hook; `skipRecurringOccurrence` and

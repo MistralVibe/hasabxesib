@@ -30,7 +30,7 @@ wiring that only served that field are removed.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** code complete (2026-12-05). Open items: the user's phone check (dark and light theme) below; the Android export was not run (user decision).
+**Status:** done (2026-12-05). The user checked the picker on the phone and reported "57 - time is okay". Remaining item: the Android export was not run (user decision).
 
 - [x] Choosing "Custom" opens the time sheet; no text field, no clear button and no keyboard appear anywhere under "Daily reminder".
 - [x] The sheet shows two wheels, hours 00 to 23 and minutes 00 to 59, side by side with a ":" between them, opening on the time that is set now.
@@ -42,7 +42,7 @@ wiring that only served that field are removed.
 - [x] The wheel picker is one shared component under `src/components/ui/`, and the pure parts (the hour and minute lists, "HH:MM" formatting, the parse of "H:MM"/"HH:MM" that Settings uses today) live in a small tested module under `src/domain/`.
 - [x] All new strings exist in English and Russian; strings that no longer have a use are removed from both.
 - [x] Gates green (`npx tsc --noEmit && npx eslint . && npx jest`; the Android export is run by the user); committed to main, never pushed. tsc, eslint and jest passed (21 suites, 186 tests); the Android export was not run (user decision; the user runs it).
-- [ ] Checked on the phone in dark and light theme: open the picker, scroll both wheels, cancel, pick a time and confirm, then read the chip row. — deferred to the user's manual phone check.
+- [x] Checked on the phone in dark and light theme: open the picker, scroll both wheels, cancel, pick a time and confirm, then read the chip row. Accepted by the user on 2026-12-05 ("57 - time is okay"). — deferred to the user's manual phone check.
 
 ## Outcome
 

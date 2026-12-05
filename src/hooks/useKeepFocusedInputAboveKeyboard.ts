@@ -126,15 +126,7 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
         frame.measureInWindow((_ix, inputY, _iw, inputHeight) => {
           frame.measureLayout(content, (_left, contentY) => {
             if (!alive.current || sequence.current !== mySequence) return;
-            const limit = Math.min(top, scrollViewY + scrollViewHeight);
             const offset = scrollOffsetAboveKeyboard({ inputY, inputHeight, scrollViewY, scrollViewHeight, contentY, keyboardTop: top });
-            // TEMPORARY DIAGNOSTIC (ticket 56, 2026-12-05): prints the measured frames of every
-            // attempt so a phone finding can be traced to one value. Remove once the phone check passes.
-            if (__DEV__) {
-              console.log(
-                `[keep-input] attempt ${CORRECTION_DELAYS_MS.length - delays.length + 1} target=${frame === focused ? 'input' : 'field'} inputY=${inputY} inputH=${inputHeight} scrollY=${scrollViewY} scrollH=${scrollViewHeight} contentY=${contentY} kbTop=${top} screenH=${Dimensions.get('screen').height} windowH=${Dimensions.get('window').height} limit=${limit} offset=${offset}`,
-              );
-            }
             if (offset === null) return;
             scroll.scrollTo({ y: offset, animated: true });
             const [delay, ...rest] = delays;
