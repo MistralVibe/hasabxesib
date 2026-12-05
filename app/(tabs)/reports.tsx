@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, TextStyle, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
@@ -15,7 +15,8 @@ import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangeRatio, spendingTrend } from '@/domain/reports';
-import { pieArcs, PieChip } from '@/domain/pie';
+import { pieArcs, pieCenterRowWidths, PieChip } from '@/domain/pie';
+import type { PieCenterRow } from '@/domain/pie';
 import { TREND_BASELINE, TREND_HEADROOM, TREND_HEIGHT, TREND_PLOT_HEIGHT, trendAreaRect, trendGridValues, trendPoints, trendY, withAlpha } from '@/domain/trendChart';
 import type { TrendAreaRect } from '@/domain/trendChart';
 import { addMonths, monthKeyOf, startOfDayISO } from '@/domain/dates';
@@ -37,6 +38,16 @@ const PIE_SIZE = 168;
 const PIE_RADIUS = PIE_SIZE / 2;
 /** Inset of the centre hole that carries the total + comparison chip. */
 const PIE_HOLE_INSET = 32;
+/** The hole is a circle of this radius: every centre row must stay inside it. */
+const PIE_HOLE_RADIUS = PIE_RADIUS - PIE_HOLE_INSET;
+/** Gaps and padding of the centre stack (the styles below use the same numbers). */
+const PIE_CAPTION_GAP = 2;
+const PIE_CHIP_GAP = 9;
+const PIE_CHIP_PAD_X = 9;
+const PIE_CHIP_PAD_Y = 3;
+/** The centre texts shrink to these scales at most (adjustsFontSizeToFit); the stack may get that much shorter. */
+const PIE_FIGURE_MIN_SCALE = 0.6;
+const PIE_CHIP_MIN_SCALE = 0.7;
 const PIE_MAX_SLICES = 5;
 const BAR_CHART_HEIGHT = 150;
 /** Headroom above the tallest bar so the dominant month's value labels fit. */
@@ -86,12 +97,34 @@ function CardTitle({ title, color }: { title: string; color: string }) {
   return <Text style={[theme.type.body.sectionTitle, styles.cardTitle, { color }]}>{title}</Text>;
 }
 
+/** The centre texts whose natural line height the hidden probes measure. */
+type CenterTextRole = 'figure' | 'caption' | 'chip';
+
+/**
+ * A hidden single line of one centre text role. It is laid out without a width
+ * limit, so its height is the role's natural line height on this device (Android
+ * pads lines to the font's full extents, iOS does not). The visible centre rows
+ * cannot be measured for this: their font scales down to the width limit, so
+ * their height would feed back into the limit it comes from.
+ */
+function LineHeightProbe({ role, style, onHeight }: { role: CenterTextRole; style: TextStyle; onHeight: (role: CenterTextRole, height: number) => void }) {
+  return (
+    <Text
+      numberOfLines={1}
+      onLayout={(e: LayoutChangeEvent) => onHeight(role, e.nativeEvent.layout.height)}
+      style={style}
+    >
+      0
+    </Text>
+  );
+}
+
 /**
  * Spending pie drawn as solid contiguous arcs (the rotated-halves technique,
  * per ADR-0005: no chart/svg libs). Arc geometry comes from the tested
  * `pieArcs` helper. A base disc in the first slice's colour backs the seams,
  * and a surface-coloured hole carries the centre total, caption and
- * comparison chip.
+ * comparison chip, each kept inside the hole's circle by `pieCenterRowWidths`.
  */
 function SpendingPie({
   slices,
@@ -108,6 +141,37 @@ function SpendingPie({
 }) {
   const { theme } = useTheme();
   const arcs = useMemo(() => pieArcs(slices), [slices]);
+  const [lineHeights, setLineHeights] = useState<Partial<Record<CenterTextRole, number>>>({});
+  const onLineHeight = (role: CenterTextRole, height: number) =>
+    setLineHeights((prev) => (prev[role] === height ? prev : { ...prev, [role]: height }));
+
+  // Each centre row's widest width inside the hole, from the rows' natural line
+  // heights; null until the probes have laid out (the rows are not drawn before).
+  const hasChip = centerChip !== null;
+  const limits = useMemo(() => {
+    const { figure, caption, chip } = lineHeights;
+    if (figure === undefined || caption === undefined || chip === undefined) return null;
+    const rows: PieCenterRow[] = [
+      {
+        shape: 'text',
+        fontSize: theme.type.display.figureMd.fontSize,
+        height: figure,
+        gapAbove: 0,
+        minHeight: figure * PIE_FIGURE_MIN_SCALE,
+      },
+      { shape: 'text', fontSize: theme.type.body.captionBudget.fontSize, height: caption, gapAbove: PIE_CAPTION_GAP },
+    ];
+    if (hasChip) {
+      rows.push({
+        shape: 'pill',
+        height: chip + 2 * PIE_CHIP_PAD_Y,
+        gapAbove: PIE_CHIP_GAP,
+        minHeight: chip * PIE_CHIP_MIN_SCALE + 2 * PIE_CHIP_PAD_Y,
+      });
+    }
+    return pieCenterRowWidths(PIE_HOLE_RADIUS, rows);
+  }, [lineHeights, hasChip, theme]);
+  const [figureLimit, captionLimit, chipLimit] = limits ?? [];
 
   const isDark = theme.scheme === 'dark';
   return (
@@ -141,30 +205,42 @@ function SpendingPie({
         </View>
       ))}
       <View style={[styles.pieHole, { backgroundColor: theme.colors.surface }]} pointerEvents="none">
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}
-          style={[theme.type.display.figureMd, { color: theme.colors.text }]}
-        >
-          {centerLabel}
-        </Text>
-        <Text numberOfLines={1} style={[theme.type.body.captionBudget, styles.pieCenterCaption, { color: theme.colors.textSecondary }]}>
-          {centerCaption}
-        </Text>
-        {centerChip ? (
-          <View style={[styles.pieChip, { backgroundColor: centerChip.background }]}>
+        {limits ? (
+          <>
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.7}
-              // The prototype's .vschip is the same 11/700 chip role as the trend chip.
-              style={[theme.type.body.trendChip, tabularNums, { color: centerChip.color }]}
+              minimumFontScale={PIE_FIGURE_MIN_SCALE}
+              style={[theme.type.display.figureMd, { color: theme.colors.text, maxWidth: figureLimit }]}
             >
-              {centerChip.text}
+              {centerLabel}
             </Text>
-          </View>
+            <Text
+              numberOfLines={1}
+              style={[theme.type.body.captionBudget, styles.pieCenterCaption, { color: theme.colors.textSecondary, maxWidth: captionLimit }]}
+            >
+              {centerCaption}
+            </Text>
+            {centerChip ? (
+              <View style={[styles.pieChip, { backgroundColor: centerChip.background, maxWidth: chipLimit }]}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={PIE_CHIP_MIN_SCALE}
+                  // The prototype's .vschip is the same 11/700 chip role as the trend chip.
+                  style={[theme.type.body.trendChip, tabularNums, { color: centerChip.color }]}
+                >
+                  {centerChip.text}
+                </Text>
+              </View>
+            ) : null}
+          </>
         ) : null}
+      </View>
+      <View style={styles.lineProbes} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <LineHeightProbe role="figure" style={theme.type.display.figureMd} onHeight={onLineHeight} />
+        <LineHeightProbe role="caption" style={theme.type.body.captionBudget} onHeight={onLineHeight} />
+        <LineHeightProbe role="chip" style={theme.type.body.trendChip} onHeight={onLineHeight} />
       </View>
     </View>
   );
@@ -949,15 +1025,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pieCenterCaption: { marginTop: 2 },
+  pieCenterCaption: { marginTop: PIE_CAPTION_GAP },
+  // No maxWidth here: the chip's limit is the hole's width at its own place, set inline from pieCenterRowWidths.
   pieChip: {
-    marginTop: 9,
-    maxWidth: '100%',
+    marginTop: PIE_CHIP_GAP,
     borderRadius: 9999,
     borderCurve: 'continuous',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: PIE_CHIP_PAD_X,
+    paddingVertical: PIE_CHIP_PAD_Y,
   },
+  // Hidden single lines that report each centre text role's natural line height.
+  lineProbes: { position: 'absolute', opacity: 0 },
 
   // — top categories progress rows —
   catRow: { marginTop: 13 },
