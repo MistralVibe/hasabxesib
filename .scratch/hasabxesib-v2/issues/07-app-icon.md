@@ -28,6 +28,38 @@ The user's reasons: the pie is the app's own shape, and the dollar sign stands
 for money in the slice's place. If the user later prefers two signs, the
 prototype's `pie2` variant (two signs at font size 15.5) is the alternative.
 
+**Change of the mark (the user's later decision, 2026-12-05, after seeing the
+page's `C3` and `C4` variants): "C3 — the pie and a credit card".** The dollar
+sign is replaced by a grey credit card in the same place; the ring sector, its
+gradient, the canvas, the sizes per image and the splash proportion below are
+unchanged. The drawing is the prototype's `card45` mark (the `cardMark`
+function of `icon-candidates.html` with the angle −45), on the same 108-unit
+canvas:
+
+- a card body: a rounded rectangle 27 units wide and 17 units tall with corner
+  radius 3, filled with the grey `#94A3B8`, its centre at the point at radius
+  22 and angle 315° (the same point the sign had), turned 45° to the left
+  (rotated −45° about its centre, so its long side follows the circle the way
+  a slice would);
+- its stripe: a band 4 units tall across the card's full width, from 5.5 to
+  1.5 units above the card's centre line (the card's top edge is 8.5 above
+  it), **cut out of the card** — a hole in the shape, not a painted band: on
+  the general icon and the favicon the navy shows through it, on the Android
+  foreground, monochrome and splash layers it is transparent, so the layer
+  behind shows through;
+- the card's ink stays inside the safe zone (33 from the centre) and touches
+  no part of the ring. Measured on the prototype's rendering (4 pixels per
+  unit): the grey ink spans radius 13.8 to 32.4 and the angles 274° to 356°
+  (the gap is 255° to 375°), and its nearest point is 6.2 units from the ring;
+  the unrounded corners reach 33.4, the rounded ones 32.4.
+
+**The splash icon carries the card too** (the user's explicit reminder): every
+one of the six images is rendered from the one drawing, so `splash-icon.png`
+shows the card in the gap exactly as `icon.png` does, at the splash's own
+scale. The Outcome's checks below describe the sign and must be re-run for the
+card (the grey replaces the lavender, the "sign box" checks become the card's
+box and the stripe's hole).
+
 **The splash icon's proportion:** the splash image is 1024 by 1024 with the
 mark drawn at 20 percent of the width (the ring's outer diameter 205 pixels),
 centred, transparent elsewhere, so that the native splash screen shows the
@@ -71,8 +103,12 @@ The rules, decided with the user:
 
 **Blocked by:** None (the user's pick is recorded above).
 
-**Status:** code complete (2026-12-05). Open items: the `expo export` check (the
-orchestrator's to run — no expo command was run here) and the phone pass below.
+**Status:** reopened for the card (2026-12-05): the sign's version was code
+complete in commit `3ca36b4`; the mark changes to the credit card (the section
+above), and the six images, the script, the SVG and the Outcome's checks are
+to be redone for it. Open items after that: the `expo export` check (the
+orchestrator's to run — no expo command is run by the implementer) and the
+phone pass below.
 
 - [x] The monochrome layer is the ring sector and the dollar sign in white on transparency (the gradient is not kept in that layer). (`assets/android-icon-monochrome.png`, 1024², RGBA; the verifier reads every drawn pixel back and finds #FFFFFF only, and alpha 0 with colour 0 in the rest.)
 - [x] Every image the app configuration references is replaced by a rendering of the chosen mark, with the sizes and properties listed above, and the app configuration's references still resolve. (All six names kept; `app.json` untouched. The general icon 1024, the three Android layers 1024, the favicon 48, the splash 1024 — see the table in the Outcome.)

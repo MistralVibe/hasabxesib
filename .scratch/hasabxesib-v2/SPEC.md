@@ -321,11 +321,14 @@ The user uses HasabXesib daily and has five things it does not let them do:
 
 - **The look (the user's pick, 2026-12-05, from the prototype page
   `prototypes/icon-candidates.html`):** the Reports pie with its slice at the
-  top left replaced by a dollar sign. A ring sector of two thirds (from 15° to
+  top left replaced by a credit card. A ring sector of two thirds (from 15° to
   255° clockwise from 12 o'clock) in the Dusk gradient (indigo, violet, pink),
-  and one dollar sign in the soft lavender in the gap at the top left. The
-  exact geometry and colours are recorded in ticket 07. The user's reasons:
-  the pie is the app's own shape and the sign stands for money.
+  and a grey credit card in the gap at the top left, tilted 45° to the left so
+  its long side follows the circle, with its stripe cut out so the navy shows
+  through (the page's `C3` mark). The exact geometry and colours are recorded
+  in ticket 07. The user's reasons: the pie is the app's own shape and the
+  card stands for money. (The user first picked a dollar sign in that place,
+  `C1`, then saw the card and preferred it; `C1` stays on the page.)
 - The mark is drawn once and rendered into every image the app config
   references: the general icon (1024), the Android foreground, background and
   monochrome layers, the favicon and the splash icon. The Android background

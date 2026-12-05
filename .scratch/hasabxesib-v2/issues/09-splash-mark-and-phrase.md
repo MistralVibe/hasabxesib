@@ -43,6 +43,11 @@ timing, which the user can change):
 - **Nothing else changes** in the root layout's logic (the startup gate, the
   lock, the notification wiring). Web (a smoke-test target only) shows the
   same view.
+- **The Categories route's presentation (added to this ticket because it owns
+  the root layout file).** The Categories screen of ticket 05 is a full-height
+  screen like Accounts and Recurring and must open the same way: add its
+  stack entry with the modal presentation next to the entries of those two
+  screens. Nothing else about the stack changes.
 
 **Blocked by:** 07 (the splash image).
 
@@ -52,6 +57,7 @@ timing, which the user can change):
 - [ ] The phrase is in English or Russian according to the app's language, fits on one line on a narrow phone, and sits above the home indicator.
 - [ ] The app appears once the fonts are loaded and at least 1200 ms have passed, with a short fade; the app lock and the startup gate behave as before.
 - [ ] `splash.phrase` exists in both dictionaries with the texts above; no other dictionary key is added.
+- [ ] The Categories screen opens as a modal, like Accounts and Recurring, and closes with the back button and the swipe.
 - [ ] `npx tsc --noEmit`, `npx eslint <changed files>` and `npx jest` pass (the architecture test has no new literal to complain about); committed to main with `SKIP_PRECOMMIT=1`, never pushed.
 - [ ] Phone pass (listed in the Outcome for the user): cold starts in both languages and themes; the phrase's size and place; the length of the splash; the app lock after the splash.
 

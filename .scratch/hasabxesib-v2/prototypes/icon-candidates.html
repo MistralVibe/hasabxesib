@@ -52,9 +52,21 @@
 <body>
 <main>
   <h1>HasabXesib — app icon candidates</h1>
-  <p class="lead"><b>Your pick was C, changed as you asked</b>: the small soft slice is gone and a dollar sign sits in the gap at the top left. Choose between <b>C1 (one $)</b> and <b>C2 (two $)</b>, then pick a <b>splash phrase</b> (three are shown at the bottom of this page; reply with its number, or send your own words). A and B stay at the bottom for comparison.</p>
+  <p class="lead"><b>Chosen: C3</b>, the pie with a grey credit card in the gap at the top left, tilted 45° to the left so its long side follows the circle (the stripe is cut out, so the navy shows through it). The app's six images are drawn from it, the splash icon included. Everything else stays on the page for comparison: C4 (the same card tilted 25°), C1 (one dollar sign, the earlier pick) and C2 (two signs), then A and B.</p>
 
-  <h2>C — The pie and the dollar (your pick, changed as you asked)</h2>
+  <h2>C3 (chosen) and C4 — the pie and a credit card</h2>
+  <div class="cand" data-cand="card45">
+    <p><b>C3 · the card tilted 45° to the left — chosen on 2026-12-05.</b> A grey credit card lies along the ring in the gap at the top left, turned to the left so its long side follows the circle, the way a slice would. The stripe is cut out of the card, so the navy shows through it.</p>
+    <div class="row big"></div>
+    <div class="labels"></div>
+  </div>
+  <div class="cand" data-cand="card25">
+    <p><b>C4 · the card tilted 25° to the left.</b> The same card with a gentler tilt, so it reads more as an upright card and less as a part of the ring.</p>
+    <div class="row big"></div>
+    <div class="labels"></div>
+  </div>
+
+  <h2>C1 and C2 — the pie and the dollar sign (the earlier pick, kept for comparison)</h2>
   <div class="cand" data-cand="pie1">
     <p><b>C1 · one dollar sign.</b> The Reports pie with a missing slice at the top left, and a dollar sign in the gap. A ring of two thirds, the gradient of the Dusk sky, the sign in the soft lavender the charts use.</p>
     <div class="row big"></div>
@@ -128,7 +140,24 @@ const MARKS = {
     </g>`,
   pie1: (mono) => (id) => pieMark(id, mono, '$', 28),
   pie2: (mono) => (id) => pieMark(id, mono, '$$', 15.5),
+  card45: (mono) => (id) => cardMark(id, mono, -45),
+  card25: (mono) => (id) => cardMark(id, mono, -25),
 };
+// A credit card in the gap at the top left: a grey rounded card with its stripe cut out, tilted to the left by `angle` degrees.
+function cardMark(id, mono, angle) {
+  const r0 = 16, r1 = 27;
+  const [cx, cy] = pt(22, 315);
+  const W = 27, H = 17, RX = 3, STRIPE_Y = -5.5, STRIPE_H = 4;
+  return `${defs(id)}
+    <mask id="m-${id}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="40" height="40">
+      <rect x="-20" y="-20" width="40" height="40" fill="#fff"/>
+      <rect x="${-W / 2}" y="${STRIPE_Y}" width="${W}" height="${STRIPE_H}" fill="#000"/>
+    </mask>
+    <path d="${sectorPath(r0, r1, 15, 255)}" fill="${mono ? '#fff' : `url(#g-${id})`}"/>
+    <g transform="translate(${cx.toFixed(3)} ${cy.toFixed(3)}) rotate(${angle})">
+      <rect x="${-W / 2}" y="${-H / 2}" width="${W}" height="${H}" rx="${RX}" fill="${mono ? '#fff' : '#94A3B8'}" mask="url(#m-${id})"/>
+    </g>`;
+}
 // The ring covers two thirds (15° to 255° clockwise from 12 o'clock); the gap at the top left holds the dollar sign.
 function pieMark(id, mono, text, fontSize) {
   const r0 = 16, r1 = 27;
@@ -137,7 +166,7 @@ function pieMark(id, mono, text, fontSize) {
     <path d="${sectorPath(r0, r1, 15, 255)}" fill="${mono ? '#fff' : `url(#g-${id})`}" transform="rotate(0 ${CX} ${CY})"/>
     <text x="${tx.toFixed(3)}" y="${ty.toFixed(3)}" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fontSize}" fill="${mono ? '#fff' : '#C7D2FE'}" text-anchor="middle" dominant-baseline="central" letter-spacing="-1">${text}</text>`;
 }
-const NAMES = { ring: 'A', letter: 'B', pie1: 'C1', pie2: 'C2' };
+const NAMES = { ring: 'A', letter: 'B', pie1: 'C1', pie2: 'C2', card45: 'C3', card25: 'C4' };
 const svg = (kind, opts = {}) => {
   const id = `${kind}-${Math.random().toString(36).slice(2, 8)}`;
   const mono = !!opts.mono;
@@ -167,7 +196,7 @@ document.querySelectorAll('.cand').forEach((el) => {
 
 // ---- home screen strips ----
 const fake = (color, glyph) => `<div class="cell"><div class="icon r-squircle" style="width:48px;height:48px;background:${color}"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="9" fill="none" stroke="#fff" stroke-width="4" ${glyph === 'play' ? 'stroke-dasharray="40 60"' : ''}/></svg></div><small>Other app</small></div>`;
-const HOME = ['ring', 'letter', 'pie1', 'pie2'];
+const HOME = ['pie1', 'card45', 'card25', 'ring', 'letter'];
 ['dark', 'light'].forEach((mode) => {
   const strip = document.getElementById('strip-' + mode);
   strip.innerHTML = HOME.map((k) =>
@@ -177,7 +206,7 @@ const HOME = ['ring', 'letter', 'pie1', 'pie2'];
 
 // ---- Android layers ----
 document.getElementById('layers').innerHTML =
-  ['pie1', 'pie2'].map((k) =>
+  ['pie1', 'card45', 'card25'].map((k) =>
     `<div class="cell"><div class="icon checker r-squircle" style="width:140px;height:140px">${svg(k, { safe: true })}</div><small>${NAMES[k]} · foreground with the safe zone</small></div>` +
     `<div class="cell"><div class="icon" style="width:140px;height:140px;background:#3b5b3b">${svg(k, { mono: true })}</div><small>${NAMES[k]} · monochrome on a themed background</small></div>`
   ).join('');
