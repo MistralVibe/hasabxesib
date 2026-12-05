@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { Dimensions, Keyboard, Platform, TextInput, type ScrollViewInstance } from 'react-native';
+import type { FlashListRef } from '@shopify/flash-list';
+
+/**
+ * What the hook needs from a scroll container: a ScrollView's ref (the screen's own,
+ * the one inside `Screen`, or the native one a FlashList renders).
+ */
+export type KeyboardScrollContainer = Pick<ScrollViewInstance, 'scrollTo' | 'measureInWindow' | 'getInnerViewRef'>;
+
+/** Gap kept between the focused input's bottom edge and the keyboard. */
+export const INPUT_KEYBOARD_GAP = 8;
+
+/**
+ * Measured a tick after the keyboard event, as useKeyboardInset does: Android resizes
+ * the window after keyboardDidShow; iOS reports the frame once the keyboard has finished
+ * moving, and the bottom padding useKeyboardInset adds is laid out by then.
+ */
+const KEYBOARD_SETTLE_MS = 50;
+
+/** The measured frames the scroll offset is computed from. */
+export type FocusedInputLayout = {
+  /** The focused input's frame in window coordinates (measureInWindow). */
+  inputY: number;
+  inputHeight: number;
+  /** The scroll container's frame in window coordinates (measureInWindow). */
+  scrollViewY: number;
+  scrollViewHeight: number;
+  /** The input's top edge inside the scroll content (measureLayout against the content container). */
+  contentY: number;
+  /** The keyboard's top edge in window coordinates (the keyboard event's endCoordinates.screenY). */
+  keyboardTop: number;
+};
+
+/**
+ * The scroll offset that brings the focused input's bottom edge `INPUT_KEYBOARD_GAP`
+ * above the keyboard, or null when the input is already clear of it (scroll nothing).
+ *
+ * The limit the input has to clear is the lower of the keyboard's top and the
+ * container's visible bottom: under Android's adjustResize the window has already
+ * shrunk to the keyboard when we measure, so the container's bottom edge is the
+ * limit; on iOS the keyboard overlays the container, whose bottom padding
+ * (useKeyboardInset) leaves room to scroll, so the keyboard's top is the limit.
+ *
+ * With the offset o, the input's window Y is scrollViewY + contentY - o; the
+ * formula solves input bottom + gap = limit for o. When the input is covered the
+ * result is above the current offset (the form only moves up), never below 0.
+ */
+export function scrollOffsetAboveKeyboard(layout: FocusedInputLayout): number | null {
+  const limit = Math.min(layout.keyboardTop, layout.scrollViewY + layout.scrollViewHeight);
+  if (layout.inputY + layout.inputHeight + INPUT_KEYBOARD_GAP <= limit) return null;
+  return Math.max(0, layout.scrollViewY + layout.contentY + layout.inputHeight + INPUT_KEYBOARD_GAP - limit);
+}
+
+/**
+ * Scrolls the scroll container by the minimum that keeps the focused text input
+ * above the soft keyboard, on every screen with a form.
+ *
+ * Two triggers: the keyboard showing or changing (measured once the layout has
+ * settled), and the returned focus handler, because focus moving between inputs
+ * while the keyboard is open fires no keyboard event. Attach the handler to every
+ * TextInput's `onFocus` in the container; the focused input itself is looked up
+ * through TextInput.State, so no field refs are threaded through.
+ */
+export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardScrollContainer | null>): () => void {
+  /** The keyboard's top edge in window coordinates; null while the keyboard is closed. */
+  const keyboardTop = useRef<number | null>(null);
+  /** False once the effect is disposed, so a measure that lands late does not scroll. */
+  const alive = useRef(true);
+
+  const scrollIntoView = useCallback((top: number) => {
+    const scroll = scrollRef.current;
+    const input = TextInput.State.currentlyFocusedInput();
+    const content = scroll?.getInnerViewRef();
+    if (!scroll || !input || !content) return;
+    scroll.measureInWindow((_x, scrollViewY, _width, scrollViewHeight) => {
+      input.measureInWindow((_ix, inputY, _iw, inputHeight) => {
+        input.measureLayout(content, (_left, contentY) => {
+          if (!alive.current) return;
+          const offset = scrollOffsetAboveKeyboard({ inputY, inputHeight, scrollViewY, scrollViewHeight, contentY, keyboardTop: top });
+          if (offset !== null) scroll.scrollTo({ y: offset, animated: true });
+        });
+      });
+    });
+  }, [scrollRef]);
+
+  useEffect(() => {
+    alive.current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardDidChangeFrame' : 'keyboardDidShow',
+      (event) => {
+        const top = event.endCoordinates.screenY;
+        // iOS also reports the frame the keyboard leaves to when it hides, at or below
+        // the window's bottom edge; that is not a keyboard to clear.
+        if (Platform.OS === 'ios' && top >= Dimensions.get('window').height) return;
+        keyboardTop.current = top;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timer = undefined;
+          scrollIntoView(top);
+        }, KEYBOARD_SETTLE_MS);
+      },
+    );
+    const hideSub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      if (timer) clearTimeout(timer);
+      keyboardTop.current = null;
+    });
+    return () => {
+      alive.current = false;
+      if (timer) clearTimeout(timer);
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [scrollIntoView]);
+
+  // The keyboard may be open without this hook having seen its event (the screen
+  // mounted under it), so fall back to the keyboard's last reported metrics.
+  return useCallback(() => {
+    const top = keyboardTop.current ?? Keyboard.metrics()?.screenY;
+    if (top != null) scrollIntoView(top);
+  }, [scrollIntoView]);
+}
+
+/**
+ * The scroll ref a FlashList screen passes to the hook: FlashList's own ref has no
+ * measuring or scrollTo, so this reads the native scroll view it renders, at the
+ * moment the hook uses it.
+ */
+export function useFlashListScrollRef<T>(listRef: RefObject<FlashListRef<T> | null>): RefObject<KeyboardScrollContainer | null> {
+  return useMemo(
+    () => ({
+      get current(): KeyboardScrollContainer | null {
+        // The ref React Native hands out for a ScrollView is its host instance with the
+        // imperative methods assigned onto it, which is what KeyboardScrollContainer describes.
+        return (listRef.current?.getNativeScrollRef() ?? null) as ScrollViewInstance | null;
+      },
+    }),
+    [listRef],
+  );
+}

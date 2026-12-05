@@ -1,7 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
@@ -15,6 +15,7 @@ import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
+import { useFlashListScrollRef, useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 import { addDays, monthKeyOf, parseISODate, toISODate } from '@/domain/dates';
 import { cssGradientPoints } from '@/domain/gradient';
 import { Transaction } from '@/domain/types';
@@ -68,6 +69,8 @@ export default function TransactionsScreen() {
   );
 
   const [query, setQuery] = useState('');
+  const listRef = useRef<FlashListRef<ListItem>>(null);
+  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(useFlashListScrollRef(listRef));
   const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -242,6 +245,7 @@ export default function TransactionsScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
+          onFocus={keepInputAboveKeyboard}
           placeholder={t('transactions.searchPlaceholder')}
           placeholderTextColor={c.textSecondary}
           style={[styles.searchInput, theme.type.body.fieldInput, { color: c.text }]}
@@ -331,6 +335,7 @@ export default function TransactionsScreen() {
     // safe-area strip and the page behind the list take the page background.
     <Screen scroll={false} style={styles.screen} background={c.background}>
       <FlashList
+        ref={listRef}
         data={listData}
         style={styles.list}
         contentContainerStyle={styles.listContent}

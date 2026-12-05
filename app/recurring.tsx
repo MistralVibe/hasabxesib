@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Alert, Pressable, StyleSheet, Text, TextInput, View,
+  Alert, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +24,7 @@ import { nextDueAfter, parseISODate, startOfDayISO, toISODate } from '@/domain/d
 import { nextUnskippedDueDate, QueueEntry, upcomingQueue } from '@/domain/recurring';
 import { RecurringFrequency, RecurringRule, TransactionType } from '@/domain/types';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 
 const FREQUENCIES: RecurringFrequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
 
@@ -84,7 +85,12 @@ function QueueLink({ label, date, onPress }: { label: string; date: string; onPr
   );
 }
 
-function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: () => void }) {
+function RuleForm({ existing, onClose, onInputFocus }: {
+  existing?: RecurringRule;
+  onClose: () => void;
+  /** Scrolls the form so the focused input stays above the keyboard (see useKeepFocusedInputAboveKeyboard). */
+  onInputFocus: () => void;
+}) {
   const { theme } = useTheme();
   const { t } = useI18n();
   const { money } = useFormatters();
@@ -225,6 +231,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
           placeholder={t('common.amount')}
           placeholderTextColor={c.textSecondary}
           keyboardType="decimal-pad"
+          onFocus={onInputFocus}
           accessibilityLabel={t('common.amount')}
           style={[theme.type.display.amountInputSm, styles.bigInput, { color: c.text }]}
         />
@@ -362,6 +369,7 @@ function RuleForm({ existing, onClose }: { existing?: RecurringRule; onClose: ()
         <TextInput
           value={note}
           onChangeText={(v) => { setNote(v); clearErrors(); }}
+          onFocus={onInputFocus}
           placeholder={t('common.note')}
           placeholderTextColor={c.textSecondary}
           accessibilityLabel={t('common.note')}
@@ -423,6 +431,8 @@ export default function RecurringScreen() {
   // adjustResize, and the hook only pads the part the keyboard actually covers.
   const containerRef = useRef<React.ComponentRef<typeof View>>(null);
   const keyboardInset = useKeyboardInset(containerRef);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
 
   const c = theme.colors;
   const today = startOfDayISO(new Date());
@@ -437,7 +447,10 @@ export default function RecurringScreen() {
 
   return (
     <View ref={containerRef} style={styles.flex}>
-      <Screen style={{ paddingTop: SCROLL_TOP, paddingHorizontal: theme.spacing.inset, paddingBottom: SCROLL_BOTTOM + keyboardInset }}>
+      <Screen
+        scrollRef={scrollRef}
+        style={{ paddingTop: SCROLL_TOP, paddingHorizontal: theme.spacing.inset, paddingBottom: SCROLL_BOTTOM + keyboardInset }}
+      >
         <View style={styles.header}>
           <Text style={[theme.type.display.screenTitle, { color: c.text }]}>{t('recurring.title')}</Text>
           <Pressable
@@ -460,7 +473,7 @@ export default function RecurringScreen() {
         </View>
 
         {formMode.open ? (
-          <RuleForm key={editing?.id ?? 'new'} existing={editing} onClose={closeForm} />
+          <RuleForm key={editing?.id ?? 'new'} existing={editing} onClose={closeForm} onInputFocus={keepInputAboveKeyboard} />
         ) : (
           <>
             {recurringRules.length === 0 ? (

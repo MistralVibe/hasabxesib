@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { tabularNums } from '@/components/ui/tabular';
 import { CHIP_HIT_SLOP, DOT_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 
 type Mode = 'list' | 'editor' | 'transfer';
 
@@ -158,6 +159,7 @@ export default function AccountsScreen() {
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const keyboardInset = useKeyboardInset(scrollRef);
+  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
 
   /** Drop stale messages as soon as the user edits anything. */
   const clearErrors = () => setErrors((prev) => (Object.keys(prev).length === 0 ? prev : {}));
@@ -359,6 +361,7 @@ export default function AccountsScreen() {
             </Text>
             <TextInput
               value={name} onChangeText={(v) => { setName(v); clearErrors(); }}
+              onFocus={keepInputAboveKeyboard}
               placeholder={t('accounts.namePlaceholder')} placeholderTextColor={c.textSecondary}
               style={[theme.type.body.fieldInput, styles.field, {
                 color: c.text,
@@ -421,6 +424,7 @@ export default function AccountsScreen() {
             </View>
             <TextInput
               value={opening} onChangeText={(v) => { setOpening(v); clearErrors(); }}
+              onFocus={keepInputAboveKeyboard}
               placeholder={`${t('accounts.initialBalance')} (${currency})`} placeholderTextColor={c.textSecondary}
               keyboardType="decimal-pad"
               style={[theme.type.body.fieldInput, tabularNums, styles.field, {
@@ -467,6 +471,7 @@ export default function AccountsScreen() {
             <View style={[styles.amountBlock, { marginBottom: theme.spacing.xs }]}>
               <TextInput
                 value={amount} onChangeText={(v) => { setAmount(v); clearErrors(); }}
+                onFocus={keepInputAboveKeyboard}
                 placeholder={`${t('common.amount')} (${currency})`} placeholderTextColor={c.textSecondary}
                 keyboardType="decimal-pad"
                 style={[
@@ -498,6 +503,7 @@ export default function AccountsScreen() {
               <Ionicons name="document-text-outline" size={19} color={c.textSecondary} />
               <TextInput
                 value={transferNote} onChangeText={(v) => { setTransferNote(v); clearErrors(); }}
+                onFocus={keepInputAboveKeyboard}
                 placeholder={t('transactions.notePlaceholder')} placeholderTextColor={c.textSecondary}
                 style={[theme.type.body.fieldInput, styles.fieldInput, { color: c.text }]}
               />

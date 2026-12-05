@@ -21,6 +21,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { DateField } from '@/components/ui/DateField';
 import { CHIP_HIT_SLOP, ICON_HIT_SLOP, PRESSED_OPACITY } from '@/components/ui/press';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 
 /**
  * Prototype fidelity (prototype-transaction-modal.html): selected segments use
@@ -97,6 +98,7 @@ export default function TransactionModal() {
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const keyboardInset = useKeyboardInset(scrollRef);
+  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
 
   const c = theme.colors;
   const visibleCategories = useMemo(() => categories.filter((cat) => cat.type === type), [categories, type]);
@@ -195,6 +197,7 @@ export default function TransactionModal() {
             placeholderTextColor={c.textSecondary}
             keyboardType="decimal-pad"
             autoFocus={!existing}
+            onFocus={keepInputAboveKeyboard}
             cursorColor={typeColor}
             selectionColor={typeColor}
             style={[
@@ -308,6 +311,7 @@ export default function TransactionModal() {
           <TextInput
             value={note}
             onChangeText={(v) => { setNote(v); clearErrors(); }}
+            onFocus={keepInputAboveKeyboard}
             placeholder={t('transactions.notePlaceholder')}
             placeholderTextColor={c.textSecondary}
             accessibilityLabel={t('transactions.notePlaceholder')}

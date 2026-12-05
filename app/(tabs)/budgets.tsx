@@ -20,6 +20,8 @@ import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/pr
 import { startOfDayISO, monthKeyOf } from '@/domain/dates';
 import { toMinor, minorToInputString } from '@/domain/money';
 import { Category } from '@/domain/types';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 
 const clamp01 = (ratio: number) => Math.min(Math.max(ratio, 0), 1);
 
@@ -72,6 +74,8 @@ export default function BudgetsScreen() {
   const [editing, setEditing] = useState<Category | null>(null);
   const [capInput, setCapInput] = useState('');
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardInset = useKeyboardInset(scrollRef);
+  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
 
   // Hermes-safe month label (Intl.DateTimeFormat is available; never touch
   // DisplayNames / supportedValuesOf).
@@ -160,7 +164,7 @@ export default function BudgetsScreen() {
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
-        contentContainerStyle={[styles.content, { paddingBottom: spacing.lg }]}
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + keyboardInset }]}
         keyboardShouldPersistTaps="handled"
       >
         {/* — compact dusk header band — */}
@@ -451,6 +455,7 @@ export default function BudgetsScreen() {
                 placeholderTextColor={c.textSecondary}
                 keyboardType="decimal-pad"
                 autoFocus
+                onFocus={keepInputAboveKeyboard}
                 style={[
                   styles.input,
                   type.body.fieldInput,

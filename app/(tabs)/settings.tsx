@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Alert, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
+import { Alert, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle, type ScrollViewInstance } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
@@ -15,6 +15,7 @@ import { useI18n, Language } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
+import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 import { ThemeMode } from '@/theme/tokens';
 import { isLockAvailable } from '@/services/lock';
 import { exportCsv, exportJsonBackup, importJsonBackup } from '@/services/backup';
@@ -35,6 +36,8 @@ function parseTime(value: string): { hour: number; minute: number } | null {
 }
 
 export default function SettingsScreen() {
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
   const { theme, mode, setMode } = useTheme();
   const { t, language, setLanguage } = useI18n();
   const { money, currency } = useFormatters();
@@ -245,7 +248,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <Screen style={styles.screen} background={c.background}>
+    <Screen scrollRef={scrollRef} style={styles.screen} background={c.background}>
       <LinearGradient
         colors={theme.colors.skyGradient}
         start={{ x: 0.1, y: 0 }}
@@ -384,6 +387,7 @@ export default function SettingsScreen() {
                     maxLength={5}
                     placeholderTextColor={c.textSecondary}
                     keyboardType="numbers-and-punctuation"
+                    onFocus={keepInputAboveKeyboard}
                     accessibilityLabel={t('settings.reminderTime')}
                     accessibilityHint={t('settings.reminderTimeHint')}
                     style={[

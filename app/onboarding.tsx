@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,9 @@ import { useDataStore } from '@/stores/useDataStore';
 import { listCurrencies, CurrencyInfo } from '@/domain/currencies';
 import { groupCurrencies } from '@/domain/currencyGroups';
 import { toMinor } from '@/domain/money';
+import { Category } from '@/domain/types';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { useFlashListScrollRef, useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { PRESSED_OPACITY } from '@/components/ui/press';
 
@@ -70,6 +73,11 @@ export default function OnboardingScreen() {
   const [query, setQuery] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [caps, setCaps] = useState<Record<string, string>>({});
+  // The budget caps sit in a list, so the list's native scroll view is what keeps them above the keyboard.
+  const budgetListRef = useRef<FlashListRef<Category>>(null);
+  const budgetScrollRef = useFlashListScrollRef(budgetListRef);
+  const keyboardInset = useKeyboardInset(budgetScrollRef);
+  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(budgetScrollRef);
 
   const currencies = useMemo(() => listCurrencies(language), [language]);
   const filtered = useMemo(() => {
@@ -280,9 +288,11 @@ export default function OnboardingScreen() {
                 ]}
               >
                 <FlashList
+                  ref={budgetListRef}
                   data={expenseCategories}
                   keyExtractor={(c) => c.id}
                   style={styles.flex}
+                  contentContainerStyle={{ paddingBottom: keyboardInset }}
                   keyboardShouldPersistTaps="handled"
                   ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: theme.colors.border }]} />}
                   renderItem={({ item }) => (
@@ -297,6 +307,7 @@ export default function OnboardingScreen() {
                         placeholder={t('budgets.capPlaceholder')}
                         placeholderTextColor={theme.colors.textSecondary}
                         keyboardType="decimal-pad"
+                        onFocus={keepInputAboveKeyboard}
                         style={[
                           type.display.input,
                           styles.capInput,
