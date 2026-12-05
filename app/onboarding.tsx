@@ -307,7 +307,7 @@ export default function OnboardingScreen() {
                         placeholder={t('budgets.capPlaceholder')}
                         placeholderTextColor={theme.colors.textSecondary}
                         keyboardType="decimal-pad"
-                        onFocus={keepInputAboveKeyboard}
+                        onFocus={() => keepInputAboveKeyboard()}
                         style={[
                           type.display.input,
                           styles.capInput,

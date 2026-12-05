@@ -71,6 +71,8 @@ export default function TransactionsScreen() {
   const [query, setQuery] = useState('');
   const listRef = useRef<FlashListRef<ListItem>>(null);
   const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(useFlashListScrollRef(listRef));
+  // The search pill is the field the user has to see; the input inside it is one text line tall.
+  const searchFieldRef = useRef<React.ComponentRef<typeof View>>(null);
   const [typeFilter, setTypeFilter] = useState<'all' | 'income' | 'expense'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -240,12 +242,12 @@ export default function TransactionsScreen() {
         <Text style={[styles.skyCount, theme.type.body.label, { color: onSkyMuted }]}>{countText}</Text>
       </LinearGradient>
 
-      <View style={[styles.search, { marginTop: spacing.stack, marginHorizontal: spacing.inset, backgroundColor: c.surface, borderColor: c.border }]}>
+      <View ref={searchFieldRef} style={[styles.search, { marginTop: spacing.stack, marginHorizontal: spacing.inset, backgroundColor: c.surface, borderColor: c.border }]}>
         <Ionicons name="search-outline" size={18} color={c.textSecondary} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          onFocus={keepInputAboveKeyboard}
+          onFocus={() => keepInputAboveKeyboard(searchFieldRef.current)}
           placeholder={t('transactions.searchPlaceholder')}
           placeholderTextColor={c.textSecondary}
           style={[styles.searchInput, theme.type.body.fieldInput, { color: c.text }]}

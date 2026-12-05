@@ -24,7 +24,7 @@ import { nextDueAfter, parseISODate, startOfDayISO, toISODate } from '@/domain/d
 import { nextUnskippedDueDate, QueueEntry, upcomingQueue } from '@/domain/recurring';
 import { RecurringFrequency, RecurringRule, TransactionType } from '@/domain/types';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
-import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
+import { useKeepFocusedInputAboveKeyboard, type Measurable } from '@/hooks/useKeepFocusedInputAboveKeyboard';
 
 const FREQUENCIES: RecurringFrequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
 
@@ -88,10 +88,13 @@ function QueueLink({ label, date, onPress }: { label: string; date: string; onPr
 function RuleForm({ existing, onClose, onInputFocus }: {
   existing?: RecurringRule;
   onClose: () => void;
-  /** Scrolls the form so the focused input stays above the keyboard (see useKeepFocusedInputAboveKeyboard). */
-  onInputFocus: () => void;
+  /** Scrolls the form so the focused input, or the field around it, stays above the keyboard (see useKeepFocusedInputAboveKeyboard). */
+  onInputFocus: (field?: Measurable | null) => void;
 }) {
   const { theme } = useTheme();
+  // The amount card and the note row are the fields the user has to see; the inputs inside them are text lines.
+  const amountFieldRef = useRef<React.ComponentRef<typeof View>>(null);
+  const noteFieldRef = useRef<React.ComponentRef<typeof View>>(null);
   const { t } = useI18n();
   const { money } = useFormatters();
   const { accounts, categories, addRecurringRule, updateRecurringRule, removeRecurringRule } = useDataStore(
@@ -215,6 +218,7 @@ function RuleForm({ existing, onClose, onInputFocus }: {
       </View>
 
       <View
+        ref={amountFieldRef}
         style={[
           styles.amountCard,
           {
@@ -231,7 +235,7 @@ function RuleForm({ existing, onClose, onInputFocus }: {
           placeholder={t('common.amount')}
           placeholderTextColor={c.textSecondary}
           keyboardType="decimal-pad"
-          onFocus={onInputFocus}
+          onFocus={() => onInputFocus(amountFieldRef.current)}
           accessibilityLabel={t('common.amount')}
           style={[theme.type.display.amountInputSm, styles.bigInput, { color: c.text }]}
         />
@@ -355,6 +359,7 @@ function RuleForm({ existing, onClose, onInputFocus }: {
 
       {/* the prototype's note `.field`: an 18px leading icon, a 10 gap, then the text */}
       <View
+        ref={noteFieldRef}
         style={[
           styles.field,
           {
@@ -369,7 +374,7 @@ function RuleForm({ existing, onClose, onInputFocus }: {
         <TextInput
           value={note}
           onChangeText={(v) => { setNote(v); clearErrors(); }}
-          onFocus={onInputFocus}
+          onFocus={() => onInputFocus(noteFieldRef.current)}
           placeholder={t('common.note')}
           placeholderTextColor={c.textSecondary}
           accessibilityLabel={t('common.note')}

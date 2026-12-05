@@ -54,28 +54,35 @@ describe('scrollOffsetAboveKeyboard', () => {
 type MeasureCallback = (x: number, y: number, width: number, height: number) => void;
 type KeyboardListener = (event: { endCoordinates: { screenY: number } }) => void;
 
+/** A mocked TextInput or field View: a test changes its frames between attempts; the mocks count the measures. */
+function mockMeasurable(frame: { y: number; height: number; contentY: number }) {
+  return {
+    measureInWindow: jest.fn((onSuccess: MeasureCallback) => onSuccess(0, frame.y, 300, frame.height)),
+    measureLayout: jest.fn((_relativeTo: unknown, onSuccess: MeasureCallback) => onSuccess(0, frame.contentY, 300, frame.height)),
+  };
+}
+
 /**
- * Mounts the hook over a mocked scroll container, content view and focused input, on
- * Android (resize mode). The frames are plain objects a test changes between attempts:
- * the mocks do not clamp scrollTo, so a test plays the clamp by reporting where the
- * scroll view's range would have left the input.
+ * Mounts the hook over a mocked scroll container, content view, focused input and the
+ * field around it, on Android (resize mode). The frames are plain objects a test changes
+ * between attempts: the mocks do not clamp scrollTo, so a test plays the clamp by
+ * reporting where the scroll view's range would have left the input.
  */
 function mountHook() {
   const scrollTo = jest.fn();
   /** The scroll container's window frame; its height is the full one until the window has shrunk. */
-  const frame = { y: 100, height: 700 };
-  /** The focused input's window frame: where the last scroll left it. */
-  const input = { y: 600, height: 50 };
-  const contentY = 700;
+  const scrollView = { y: 100, height: 700 };
+  /** The focused input's frames: where the last scroll left it, and its place in the content. */
+  const input = { y: 600, height: 50, contentY: 700 };
+  /** The field around the input (a bordered row), for a focus that passes it. */
+  const field = { y: 690, height: 54, contentY: 690 };
   const scroll = {
     scrollTo,
-    measureInWindow: (onSuccess: MeasureCallback) => onSuccess(0, frame.y, 390, frame.height),
+    measureInWindow: (onSuccess: MeasureCallback) => onSuccess(0, scrollView.y, 390, scrollView.height),
     getInnerViewRef: () => ({}) as never,
   };
-  const focusedInput = {
-    measureInWindow: (onSuccess: MeasureCallback) => onSuccess(0, input.y, 300, input.height),
-    measureLayout: (_relativeTo: unknown, onSuccess: MeasureCallback) => onSuccess(0, contentY, 300, input.height),
-  };
+  const focusedInput = mockMeasurable(input);
+  const fieldRef = mockMeasurable(field);
   jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockImplementation(() => focusedInput as never);
   const listeners: Record<string, KeyboardListener> = {};
   jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, listener: KeyboardListener) => {
@@ -84,9 +91,10 @@ function mountHook() {
   }) as never);
   (Platform as unknown as { OS: string }).OS = 'android';
 
-  let focus = () => undefined as void;
+  let focus = (_frame?: unknown) => undefined as void;
   function Probe() {
-    focus = useKeepFocusedInputAboveKeyboard({ current: scroll });
+    const onInputFocus = useKeepFocusedInputAboveKeyboard({ current: scroll });
+    focus = (frame?: unknown) => onInputFocus(frame as never);
     return null;
   }
   let renderer: { unmount: () => void } | undefined;
@@ -95,11 +103,14 @@ function mountHook() {
   });
   return {
     scrollTo,
-    frame,
+    scrollView,
     input,
+    field,
+    focusedInput,
+    fieldRef,
     show: (screenY: number) => act(() => listeners.keyboardDidShow({ endCoordinates: { screenY } })),
     hide: () => act(() => listeners.keyboardDidHide({ endCoordinates: { screenY: 1334 } })),
-    focus: () => act(() => focus()),
+    focus: (frame?: unknown) => act(() => focus(frame)),
     unmount: () => act(() => renderer?.unmount()),
   };
 }
@@ -135,7 +146,7 @@ describe('useKeepFocusedInputAboveKeyboard: verify and correct', () => {
 
     // The window has shrunk (the container now ends at 500) and the clamped scroll moved
     // the input only to 540: still covered, so the offset is computed again and scrolled.
-    hook.frame.height = 400;
+    hook.scrollView.height = 400;
     hook.input.y = 540;
     act(() => jest.advanceTimersByTime(120));
     expect(hook.scrollTo).toHaveBeenCalledTimes(2);
@@ -161,7 +172,7 @@ describe('useKeepFocusedInputAboveKeyboard: verify and correct', () => {
     expect(hook.scrollTo).toHaveBeenCalledTimes(1);
     expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: CLEAR_OF_LIMIT_BASE - 560, animated: true });
 
-    hook.frame.height = 400;
+    hook.scrollView.height = 400;
     hook.input.y = 540;
     act(() => jest.advanceTimersByTime(120));
     expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: CLEAR_OF_LIMIT_BASE - 500, animated: true });
@@ -206,5 +217,105 @@ describe('useKeepFocusedInputAboveKeyboard: verify and correct', () => {
     hook.unmount();
     act(() => jest.advanceTimersByTime(5000));
     expect(hook.scrollTo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useKeepFocusedInputAboveKeyboard: the field around the input', () => {
+  // The phone log of the finding (2026-12-05): the note's text line measures 19.8 of the
+  // 54-point bordered row, and the phone keeps the scroll view at its full height under
+  // the keyboard (the limit is the keyboard's top).
+  const PHONE = {
+    keyboardTop: 475.05, scrollViewY: 0, scrollViewHeight: 841.52,
+    inputY: 696, inputHeight: 19.81, inputContentY: 696, fieldY: 690, fieldHeight: 54, fieldContentY: 690,
+  };
+  /** The offset that clears the keyboard for a frame at contentY with the given height. */
+  const offsetFor = (contentY: number, height: number) =>
+    PHONE.scrollViewY + contentY + height + INPUT_KEYBOARD_GAP - PHONE.keyboardTop;
+  const originalOS = Platform.OS;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+    (Platform as unknown as { OS: string }).OS = originalOS;
+  });
+
+  /** The phone's layout: the keyboard top, the full-height scroll view, the text line and its row. */
+  function phoneLayout(hook: ReturnType<typeof mountHook>) {
+    hook.scrollView.y = PHONE.scrollViewY;
+    hook.scrollView.height = PHONE.scrollViewHeight;
+    hook.input.y = PHONE.inputY;
+    hook.input.height = PHONE.inputHeight;
+    hook.input.contentY = PHONE.inputContentY;
+    hook.field.y = PHONE.fieldY;
+    hook.field.height = PHONE.fieldHeight;
+    hook.field.contentY = PHONE.fieldContentY;
+    return hook;
+  }
+
+  it('a focus with a field measures the field, not the text line inside it', () => {
+    const hook = phoneLayout(mountHook());
+    hook.show(PHONE.keyboardTop);
+    act(() => jest.advanceTimersByTime(50));
+    const inputMeasures = hook.focusedInput.measureInWindow.mock.calls.length;
+    const fieldMeasures = hook.fieldRef.measureInWindow.mock.calls.length;
+
+    hook.focus(hook.fieldRef);
+    // The row's bottom edge plus the gap lands on the keyboard; the text line alone
+    // would have stopped 28 points short, which is what the user saw.
+    expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: offsetFor(PHONE.fieldContentY, PHONE.fieldHeight), animated: true });
+    expect(hook.scrollTo.mock.calls.at(-1)?.[0].y).toBeCloseTo(276.95, 5);
+    expect(offsetFor(PHONE.inputContentY, PHONE.inputHeight)).toBeCloseTo(248.76, 5);
+    expect(hook.focusedInput.measureInWindow).toHaveBeenCalledTimes(inputMeasures);
+    expect(hook.fieldRef.measureInWindow).toHaveBeenCalledTimes(fieldMeasures + 1);
+    hook.unmount();
+  });
+
+  it('the keyboard show path measures the field the focus remembered', () => {
+    const hook = phoneLayout(mountHook());
+    // Focus precedes the keyboard: with the keyboard closed the handler only remembers the field.
+    hook.focus(hook.fieldRef);
+    expect(hook.scrollTo).not.toHaveBeenCalled();
+    const inputMeasures = hook.focusedInput.measureInWindow.mock.calls.length;
+
+    hook.show(PHONE.keyboardTop);
+    act(() => jest.advanceTimersByTime(50));
+    expect(hook.scrollTo).toHaveBeenCalledTimes(1);
+    expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: offsetFor(PHONE.fieldContentY, PHONE.fieldHeight), animated: true });
+    expect(hook.focusedInput.measureInWindow).toHaveBeenCalledTimes(inputMeasures);
+    hook.unmount();
+  });
+
+  it('a focus without a field measures the focused input and forgets the field remembered before', () => {
+    const hook = phoneLayout(mountHook());
+    hook.focus(hook.fieldRef);
+    hook.focus();
+    const fieldMeasures = hook.fieldRef.measureInWindow.mock.calls.length;
+
+    hook.show(PHONE.keyboardTop);
+    act(() => jest.advanceTimersByTime(50));
+    expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: offsetFor(PHONE.inputContentY, PHONE.inputHeight), animated: true });
+    expect(hook.fieldRef.measureInWindow).toHaveBeenCalledTimes(fieldMeasures);
+    hook.unmount();
+  });
+
+  it('the keyboard hiding forgets the field', () => {
+    const hook = phoneLayout(mountHook());
+    hook.show(PHONE.keyboardTop);
+    act(() => jest.advanceTimersByTime(50));
+    hook.focus(hook.fieldRef);
+    expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: offsetFor(PHONE.fieldContentY, PHONE.fieldHeight), animated: true });
+    const fieldMeasures = hook.fieldRef.measureInWindow.mock.calls.length;
+
+    hook.hide();
+    hook.show(PHONE.keyboardTop);
+    act(() => jest.advanceTimersByTime(50));
+    expect(hook.scrollTo).toHaveBeenLastCalledWith({ y: offsetFor(PHONE.inputContentY, PHONE.inputHeight), animated: true });
+    expect(hook.fieldRef.measureInWindow).toHaveBeenCalledTimes(fieldMeasures);
+    hook.unmount();
   });
 });

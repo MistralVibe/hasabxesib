@@ -99,6 +99,8 @@ export default function TransactionModal() {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const keyboardInset = useKeyboardInset(scrollRef);
   const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
+  // The note's bordered row is the field the user has to see; the input inside it is one text line tall.
+  const noteFieldRef = useRef<React.ComponentRef<typeof View>>(null);
 
   const c = theme.colors;
   const visibleCategories = useMemo(() => categories.filter((cat) => cat.type === type), [categories, type]);
@@ -197,7 +199,7 @@ export default function TransactionModal() {
             placeholderTextColor={c.textSecondary}
             keyboardType="decimal-pad"
             autoFocus={!existing}
-            onFocus={keepInputAboveKeyboard}
+            onFocus={() => keepInputAboveKeyboard()}
             cursorColor={typeColor}
             selectionColor={typeColor}
             style={[
@@ -295,6 +297,7 @@ export default function TransactionModal() {
 
         {/* note — the prototype's `.field`: a leading icon, a 12 gap, then the text */}
         <View
+          ref={noteFieldRef}
           style={[
             styles.fieldRow,
             {
@@ -311,7 +314,7 @@ export default function TransactionModal() {
           <TextInput
             value={note}
             onChangeText={(v) => { setNote(v); clearErrors(); }}
-            onFocus={keepInputAboveKeyboard}
+            onFocus={() => keepInputAboveKeyboard(noteFieldRef.current)}
             placeholder={t('transactions.notePlaceholder')}
             placeholderTextColor={c.textSecondary}
             accessibilityLabel={t('transactions.notePlaceholder')}

@@ -160,6 +160,8 @@ export default function AccountsScreen() {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const keyboardInset = useKeyboardInset(scrollRef);
   const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
+  // The transfer note's bordered row is the field the user has to see; the input inside it is one text line tall.
+  const transferNoteFieldRef = useRef<React.ComponentRef<typeof View>>(null);
 
   /** Drop stale messages as soon as the user edits anything. */
   const clearErrors = () => setErrors((prev) => (Object.keys(prev).length === 0 ? prev : {}));
@@ -361,7 +363,7 @@ export default function AccountsScreen() {
             </Text>
             <TextInput
               value={name} onChangeText={(v) => { setName(v); clearErrors(); }}
-              onFocus={keepInputAboveKeyboard}
+              onFocus={() => keepInputAboveKeyboard()}
               placeholder={t('accounts.namePlaceholder')} placeholderTextColor={c.textSecondary}
               style={[theme.type.body.fieldInput, styles.field, {
                 color: c.text,
@@ -424,7 +426,7 @@ export default function AccountsScreen() {
             </View>
             <TextInput
               value={opening} onChangeText={(v) => { setOpening(v); clearErrors(); }}
-              onFocus={keepInputAboveKeyboard}
+              onFocus={() => keepInputAboveKeyboard()}
               placeholder={`${t('accounts.initialBalance')} (${currency})`} placeholderTextColor={c.textSecondary}
               keyboardType="decimal-pad"
               style={[theme.type.body.fieldInput, tabularNums, styles.field, {
@@ -471,7 +473,7 @@ export default function AccountsScreen() {
             <View style={[styles.amountBlock, { marginBottom: theme.spacing.xs }]}>
               <TextInput
                 value={amount} onChangeText={(v) => { setAmount(v); clearErrors(); }}
-                onFocus={keepInputAboveKeyboard}
+                onFocus={() => keepInputAboveKeyboard()}
                 placeholder={`${t('common.amount')} (${currency})`} placeholderTextColor={c.textSecondary}
                 keyboardType="decimal-pad"
                 style={[
@@ -499,11 +501,11 @@ export default function AccountsScreen() {
               ) : null}
             </View>
             <DateField label={t('common.date')} labelPlacement="inline" value={transferDate} onChange={setTransferDate} />
-            <View style={[styles.fieldWrap, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
+            <View ref={transferNoteFieldRef} style={[styles.fieldWrap, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
               <Ionicons name="document-text-outline" size={19} color={c.textSecondary} />
               <TextInput
                 value={transferNote} onChangeText={(v) => { setTransferNote(v); clearErrors(); }}
-                onFocus={keepInputAboveKeyboard}
+                onFocus={() => keepInputAboveKeyboard(transferNoteFieldRef.current)}
                 placeholder={t('transactions.notePlaceholder')} placeholderTextColor={c.textSecondary}
                 style={[theme.type.body.fieldInput, styles.fieldInput, { color: c.text }]}
               />

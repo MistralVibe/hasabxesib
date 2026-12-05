@@ -24,11 +24,12 @@ can be scrolled into view, but nothing scrolls there when it gets focus.
 
 **Blocked by:** None.
 
-**Status:** code complete (2026-12-05); follow-up for a phone finding the same day
-(see "Phone finding" under Outcome). Open items: the phone check below (Android,
-keyboard open and closed, every screen listed above), including the note field
-of the transaction form that the finding was about; the Android export, run by
-the user. Settings: ticket 57 replaces the typed reminder time with a wheel
+**Status:** code complete (2026-12-05); two follow-ups for phone findings the same
+day (see "Phone finding" and "Second phone finding" under Outcome). The
+temporary development log the orchestrator added to the hook stays for one more
+phone round. Open items: the phone check below (Android, keyboard open and
+closed, every screen listed above), first of all the note field of the
+transaction form; the Android export, run by the user. Settings: ticket 57 replaces the typed reminder time with a wheel
 picker, which removes that screen's only text input and its wiring from this
 ticket. Not wired, with reason: the Onboarding step-1 currency search (it sits
 in the fixed header above the currency list, outside any scroll container; under
@@ -173,3 +174,55 @@ the attempts stop after three scrolls; the keyboard hiding and unmounting drop
 the pending re-measure. Still outside jest: the native clamping itself (the mocks
 play it by reporting where the range would have left the input), the real
 keyboard timing and the TextInput.State lookup.
+
+**Second phone finding, 2026-12-05 (user's phone log, development log added by
+the orchestrator in commit f31e3a8):** tapping the note field printed three
+attempts: `inputY=696 inputH=19.81 scrollY=0 scrollH=841.52 contentY=696
+kbTop=475.05 windowH=841.52 limit=475.05 offset=248.76`, then `inputY=610.29`
+with the same offset, then `inputY=447.24 offset=null`. Reading: the scroll
+reached its target exactly (696 − 248.76 = 447.24: the text's bottom plus the
+8-point gap is the keyboard top), the phone keeps the scroll view at its full
+height under the keyboard (overlay mode, which the hook handles with the
+keyboard top as the limit), so the clamp theory of the first follow-up was
+wrong for this phone. The real cause: the focused TextInput measures 19.8
+points, one text line. The bordered field the user sees is a wrapper View (the
+note's `styles.fieldRow` with the border, radius and icon; the TextInput inside
+has no height of its own), so the hook stopped once the text line cleared the
+keyboard and the field's bottom edge stayed behind it.
+
+**Fix:** the hook's handler takes an optional argument, the thing that must stay
+visible: `onInputFocus(field?)`, with `Measurable` (`measureInWindow`,
+`measureLayout`) exported from the hook. The handler remembers the last field a
+focus passed and both paths measure it: the keyboard show path (focus always
+precedes the keyboard) and the focus path. An input that is its own field passes
+nothing, and the focused input is measured as before, still looked up through
+`TextInput.State` for the "still focused" guard. The keyboard hiding forgets the
+field. Because the handler now has a parameter, a screen can no longer pass it
+straight to `onFocus` (React would hand it the focus event): every input passes
+`onFocus={() => handler()}` or `onFocus={() => handler(fieldRef.current)}`, and
+TypeScript rejects the bare handler. The offset maths, the limit rule, the retry
+sequence and the cancellation are unchanged. The development log now also
+prints which target was measured, `target=field` or `target=input`.
+
+**Wiring, after reading each field's JSX:** the field wrapper gets a ref and is
+passed for the transaction note (`styles.fieldRow`), the recurring amount
+(`styles.amountCard`) and note (`styles.field`), the Accounts transfer note
+(`styles.fieldWrap`) and the Transactions search (the `styles.search` pill).
+These inputs are their own bordered field, so they pass nothing and are measured
+themselves: the transaction amount hero, the Accounts name and opening balance
+(`styles.field` is the TextInput's own border and height), the transfer amount,
+the Budgets cap (`styles.input`) and the Onboarding step-2 caps
+(`styles.capInput`). Settings no longer has a text input (ticket 57).
+
+**Test:** the hook test mounts a mocked field next to the mocked input and uses
+the phone log's numbers: a focus with the field measures the field and scrolls
+to 276.95 (the text line alone gives 248.76, the 28 points the user saw
+missing); the keyboard show path measures the field the focus remembered; a
+focus without a field measures the focused input and forgets an earlier field;
+the keyboard hiding forgets the field.
+
+**Phone check for this round:** on the transaction form tap the note field: the
+whole bordered row, bottom edge included, sits above the keyboard; then the
+amount field (nothing moves), then the note again. The log lines should read
+`target=field` for the note and `target=input` for the amount, with
+`inputH=54` (the row) for the note.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
-import { Dimensions, Keyboard, Platform, TextInput, type ScrollViewInstance } from 'react-native';
+import { Dimensions, Keyboard, Platform, TextInput, type HostInstance, type ScrollViewInstance } from 'react-native';
 import type { FlashListRef } from '@shopify/flash-list';
 
 /**
@@ -10,6 +10,12 @@ export type KeyboardScrollContainer = Pick<ScrollViewInstance, 'scrollTo' | 'mea
 
 /** Gap kept between the focused input's bottom edge and the keyboard. */
 export const INPUT_KEYBOARD_GAP = 8;
+
+/**
+ * Anything whose frame can be measured in the window and inside the scroll content:
+ * a TextInput, or the visible field (a bordered row, a pill) around one.
+ */
+export type Measurable = Pick<HostInstance, 'measureInWindow' | 'measureLayout'>;
 
 /**
  * Measured a tick after the keyboard event, as useKeyboardInset does: Android resizes
@@ -29,13 +35,13 @@ const CORRECTION_DELAYS_MS = [120, 300];
 
 /** The measured frames the scroll offset is computed from. */
 export type FocusedInputLayout = {
-  /** The focused input's frame in window coordinates (measureInWindow). */
+  /** The frame that must stay visible (the focused input or its field) in window coordinates (measureInWindow). */
   inputY: number;
   inputHeight: number;
   /** The scroll container's frame in window coordinates (measureInWindow). */
   scrollViewY: number;
   scrollViewHeight: number;
-  /** The input's top edge inside the scroll content (measureLayout against the content container). */
+  /** That frame's top edge inside the scroll content (measureLayout against the content container). */
   contentY: number;
   /** The keyboard's top edge in window coordinates (the keyboard event's endCoordinates.screenY). */
   keyboardTop: number;
@@ -62,20 +68,27 @@ export function scrollOffsetAboveKeyboard(layout: FocusedInputLayout): number | 
 }
 
 /**
- * Scrolls the scroll container by the minimum that keeps the focused text input
- * above the soft keyboard, on every screen with a form.
+ * Scrolls the scroll container by the minimum that keeps the focused text input,
+or the field around it, above the soft keyboard, on every screen with a form.
  *
  * Two triggers: the keyboard showing or changing (measured once the layout has
  * settled), and the returned focus handler, because focus moving between inputs
  * while the keyboard is open fires no keyboard event. Attach the handler to every
- * TextInput's `onFocus` in the container; the focused input itself is looked up
- * through TextInput.State, so no field refs are threaded through. Each trigger
- * starts one sequence of attempts (see CORRECTION_DELAYS_MS); the next trigger, a
- * hiding keyboard and unmounting cancel the sequence still running.
+ * TextInput's `onFocus` in the container, as `onFocus={() => handler()}`; an input
+ * that sits inside a visible field (a bordered row, a pill) passes that field's ref
+ * instead, because a TextInput with no height of its own measures as one text line
+ * (19.8 of the 54-point note field on the phone), and it is the field the user has
+ * to see. The handler remembers the field for both paths; an input that is its own
+ * field passes nothing and the focused input is measured, looked up through
+ * TextInput.State. Each trigger starts one sequence of attempts (see
+ * CORRECTION_DELAYS_MS); the next trigger, a hiding keyboard and unmounting cancel
+ * the sequence still running.
  */
-export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardScrollContainer | null>): () => void {
+export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardScrollContainer | null>): (field?: Measurable | null) => void {
   /** The keyboard's top edge in window coordinates; null while the keyboard is closed. */
   const keyboardTop = useRef<number | null>(null);
+  /** The field around the focused input, as the focus handler was given it; null when the input is its own field. */
+  const field = useRef<Measurable | null>(null);
   /** The re-measure pending after a scroll. */
   const correctionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** The attempt sequence now running; a measure that lands from an earlier one is dropped. */
@@ -99,13 +112,18 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
     if (!scroll || !content) return;
     const mySequence = sequence.current;
 
-    /** Scrolls when the input is covered, then measures again after each delay until it is clear or the delays run out. */
+    /**
+     * Scrolls when the frame is covered, then measures again after each delay until it
+     * is clear or the delays run out. The frame is the field around the focused input
+     * when the focus passed one, else the focused input; a blurred input ends the sequence.
+     */
     const correct = (delays: readonly number[]): void => {
-      const input = TextInput.State.currentlyFocusedInput();
-      if (!input) return;
+      const focused = TextInput.State.currentlyFocusedInput();
+      if (!focused) return;
+      const frame = field.current ?? focused;
       scroll.measureInWindow((_x, scrollViewY, _width, scrollViewHeight) => {
-        input.measureInWindow((_ix, inputY, _iw, inputHeight) => {
-          input.measureLayout(content, (_left, contentY) => {
+        frame.measureInWindow((_ix, inputY, _iw, inputHeight) => {
+          frame.measureLayout(content, (_left, contentY) => {
             if (!alive.current || sequence.current !== mySequence) return;
             const limit = Math.min(top, scrollViewY + scrollViewHeight);
             const offset = scrollOffsetAboveKeyboard({ inputY, inputHeight, scrollViewY, scrollViewHeight, contentY, keyboardTop: top });
@@ -113,7 +131,7 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
             // attempt so a phone finding can be traced to one value. Remove once the phone check passes.
             if (__DEV__) {
               console.log(
-                `[keep-input] attempt ${CORRECTION_DELAYS_MS.length - delays.length + 1} inputY=${inputY} inputH=${inputHeight} scrollY=${scrollViewY} scrollH=${scrollViewHeight} contentY=${contentY} kbTop=${top} windowH=${Dimensions.get('window').height} limit=${limit} offset=${offset}`,
+                `[keep-input] attempt ${CORRECTION_DELAYS_MS.length - delays.length + 1} target=${frame === focused ? 'input' : 'field'} inputY=${inputY} inputH=${inputHeight} scrollY=${scrollViewY} scrollH=${scrollViewHeight} contentY=${contentY} kbTop=${top} windowH=${Dimensions.get('window').height} limit=${limit} offset=${offset}`,
               );
             }
             if (offset === null) return;
@@ -155,6 +173,7 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
       if (timer) clearTimeout(timer);
       cancelCorrections();
       keyboardTop.current = null;
+      field.current = null;
     });
     return () => {
       alive.current = false;
@@ -167,7 +186,8 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
 
   // The keyboard may be open without this hook having seen its event (the screen
   // mounted under it), so fall back to the keyboard's last reported metrics.
-  return useCallback(() => {
+  return useCallback((frame?: Measurable | null) => {
+    field.current = frame ?? null;
     const top = keyboardTop.current ?? Keyboard.metrics()?.screenY;
     if (top != null) scrollIntoView(top);
   }, [scrollIntoView]);

@@ -455,7 +455,7 @@ export default function BudgetsScreen() {
                 placeholderTextColor={c.textSecondary}
                 keyboardType="decimal-pad"
                 autoFocus
-                onFocus={keepInputAboveKeyboard}
+                onFocus={() => keepInputAboveKeyboard()}
                 style={[
                   styles.input,
                   type.body.fieldInput,
