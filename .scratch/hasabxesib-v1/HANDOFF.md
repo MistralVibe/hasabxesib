@@ -68,9 +68,9 @@ Device evidence (RZCY91BGC2P, LAN URL, 0 logcat errors in every shot): /tmp/shot
 
 Gates at HEAD (post 0a860dc): tsc clean, eslint 0 problems, jest green (75 tests), CI=1 expo export --platform android exit 0 (web export not re-run this phase).
 
-## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: ticket 53 (skip feedback on Recurring), then the colour wave in a fresh session; onboarding (ticket 49) is still unchecked on a phone
+## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: tickets 53-56 from the Phase 6 device pass (skip feedback on Recurring; gap under the Filters row on Transactions; account chip text centred on the Transaction screen; note field kept above the keyboard on the three forms), then the colour wave; onboarding (ticket 49) is still unchecked on a phone
 
-**Phase 6 device pass, done 2026-12-05** (Expo Go on RZCY91BGC2P, bundle from `adb reverse tcp:8081`): the orchestrator checked Home, Transactions, Budgets, Reports, Settings and the Recurring list and form in dark theme with 0 errors in logcat; the user then checked the rest and reported "everything else ok". One finding, now ticket 53: skipping a queued date on Recurring gives no visible feedback and cannot be undone. Not checked: onboarding (needs the app data erased; the user has not agreed to that yet).
+**Phase 6 device pass, done 2026-12-05** (Expo Go on RZCY91BGC2P, bundle from `adb reverse tcp:8081`): the orchestrator checked Home, Transactions, Budgets, Reports, Settings and the Recurring list and form in dark theme with 0 errors in logcat; the user then checked the rest and reported "everything else ok", then added three more notes. Four findings, now tickets 53-56: skipping a queued date on Recurring gives no visible feedback and cannot be undone; the Transactions list touches the Filters row; the account chips on the Transaction screen have off-centre text; the note field on the three forms stays hidden behind the keyboard. Not checked: onboarding (needs the app data erased; the user has not agreed to that yet).
 
 ## Phase 6 progress (prototype parity, tickets 42-52)
 
