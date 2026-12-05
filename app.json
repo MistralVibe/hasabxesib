@@ -9,7 +9,11 @@
     "scheme": "hasabxesib",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.hasabxesib.app"
+      "bundleIdentifier": "com.hasabxesib.app",
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
     },
     "android": {
       "adaptiveIcon": {

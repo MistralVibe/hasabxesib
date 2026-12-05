@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Alert, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -16,9 +17,13 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
 import { formatTime, parseTime } from '@/domain/timeOfDay';
+import { backupFileName } from '@/domain/backupFiles';
 import { ThemeMode } from '@/theme/tokens';
 import { isLockAvailable } from '@/services/lock';
-import { exportCsv, exportJsonBackup, importJsonBackup } from '@/services/backup';
+import {
+  exportCsv, exportJsonBackup, importJsonBackup, canShareFiles, latestBackupFile, shareFileCopy,
+  BackupFileInfo,
+} from '@/services/backup';
 import { scheduleNotification, cancelNotification, ensurePermissions } from '@/services/notifications';
 import Constants from 'expo-constants';
 
@@ -28,10 +33,14 @@ const REMINDER_PRESETS = ['18:00', '20:00', '21:00'];
 export default function SettingsScreen() {
   const { theme, mode, setMode } = useTheme();
   const { t, language, setLanguage } = useI18n();
-  const { money, currency } = useFormatters();
+  const { money, currency, locale } = useFormatters();
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
   const reload = useDataStore((s) => s.reload);
+  const transactionCount = useDataStore((s) => s.transactions.length);
+  const transferCount = useDataStore((s) => s.transfers.length);
+  const removeAllTransactions = useDataStore((s) => s.removeAllTransactions);
+  const restoreLastBackup = useDataStore((s) => s.restoreLastBackup);
   const c = theme.colors;
   const isDark = theme.scheme === 'dark';
   // The prototype's surface2 — a quiet inset surface for segments/chips inside cards.
@@ -43,6 +52,8 @@ export default function SettingsScreen() {
   const auroraB = isDark ? 'rgba(192,132,252,0.30)' : 'rgba(168,85,247,0.18)';
 
   const [busy, setBusy] = useState('');
+  // A removal or a restore owns both rows while it runs: they do not answer.
+  const activityBusy = busy === 'remove' || busy === 'restore';
   const router = useRouter();
   // The wheel sheet is open; the custom chip is selected while it is, and
   // stays selected afterwards while the stored time is not a preset.
@@ -52,6 +63,20 @@ export default function SettingsScreen() {
   // not a preset, normalised to "HH:MM" (the old text field could store "7:30").
   const parsedReminderTime = REMINDER_PRESETS.includes(settings.reminderTime) ? null : parseTime(settings.reminderTime);
   const customTimeLabel = parsedReminderTime ? formatTime(parsedReminderTime.hour, parsedReminderTime.minute) : null;
+
+  // The newest backup in the app's documents folder; the restore row is drawn
+  // only while one exists. Checked when the screen opens (and comes back into
+  // view) and after a removal or a restore.
+  const [backupFile, setBackupFile] = useState<BackupFileInfo | null>(null);
+  const refreshBackupFile = useCallback(() => {
+    setBackupFile(latestBackupFile());
+  }, []);
+  useFocusEffect(refreshBackupFile);
+  // The backup's date and time in the app's locale, as its name encodes them.
+  const backupDate = useMemo(
+    () => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+    [locale],
+  );
 
   // Cards: the Settings prototype's 24 radius, 1px edge and 16/18 padding (the
   // shared Card defaults to 22 and a hairline, so the screen sets its own).
@@ -167,6 +192,90 @@ export default function SettingsScreen() {
         },
       },
     ]);
+  };
+
+  // "3 transactions" / "1 transaction" and the same for transfers (ticket 00's rows).
+  const transactionsText = (count: number) =>
+    (count === 1 ? t('transactions.countOne') : t('transactions.count', { count }));
+  const transfersText = (count: number) =>
+    (count === 1 ? t('settings.transferCountOne') : t('settings.transferCount', { count }));
+
+  // One confirmation names both counts and the file that is about to be saved.
+  // The name is fixed here, so the name the user agrees to is the name written.
+  const confirmRemoveAll = () => {
+    const fileName = backupFileName(new Date());
+    Alert.alert(
+      t('settings.removeAllTitle'),
+      t('settings.removeAllBody', {
+        transactions: transactionsText(transactionCount),
+        transfers: transfersText(transferCount),
+        file: fileName,
+      }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('settings.removeAllConfirm'),
+          style: 'destructive',
+          onPress: () => {
+            void runRemoveAll(fileName);
+          },
+        },
+      ],
+    );
+  };
+
+  const runRemoveAll = async (fileName: string) => {
+    setBusy('remove');
+    try {
+      const outcome = await removeAllTransactions(fileName);
+      if (!outcome.ok) {
+        Alert.alert(t('common.error'), t('settings.removeAllFailed'));
+        return;
+      }
+      setBackupFile(latestBackupFile());
+      // The share sheet is offered only where the device has one.
+      const buttons: { text: string; onPress?: () => void }[] = [];
+      if (await canShareFiles()) {
+        const uri = outcome.uri;
+        buttons.push({ text: t('settings.shareCopy'), onPress: () => { void shareFileCopy(uri); } });
+      }
+      buttons.push({ text: t('common.ok') });
+      Alert.alert(
+        t('settings.removeAllDoneTitle'),
+        t('settings.removeAllDoneBody', {
+          transactions: transactionsText(outcome.transactions),
+          transfers: transfersText(outcome.transfers),
+          file: outcome.fileName,
+        }),
+        buttons,
+      );
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const confirmRestore = () => {
+    if (!backupFile) return;
+    const date = backupDate.format(backupFile.date);
+    Alert.alert(t('settings.restoreConfirmTitle'), t('settings.restoreConfirmBody', { date }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.apply'), onPress: () => { void runRestore(); } },
+    ]);
+  };
+
+  const runRestore = async () => {
+    setBusy('restore');
+    try {
+      const outcome = await restoreLastBackup();
+      if (outcome.ok) {
+        setBackupFile(latestBackupFile());
+        Alert.alert(t('settings.importDoneTitle'), t('settings.importDoneBody'));
+      } else {
+        Alert.alert(t('common.error'), `${t('errors.importFailed')}: ${outcome.error}`);
+      }
+    } finally {
+      setBusy('');
+    }
   };
 
   const optionRow = (
@@ -395,6 +504,22 @@ export default function SettingsScreen() {
             <Text style={[theme.type.body.warning, { color: c.warning, marginTop: theme.spacing.sm, marginHorizontal: theme.spacing.xs }]}>
               {t('settings.importConfirmBody')}
             </Text>
+            {/* The destructive row is set apart like the import and wears the danger colour of the app's other destructive actions. */}
+            <View style={[styles.importSep, { borderTopColor: c.border, marginTop: theme.spacing.dock, paddingTop: theme.spacing.dock }]} />
+            <Button
+              title={busy === 'remove' ? '…' : t('settings.removeAll')}
+              variant="danger"
+              onPress={confirmRemoveAll}
+              disabled={activityBusy}
+            />
+            {backupFile ? (
+              <>
+                {dataButton(t('settings.restoreBackup'), confirmRestore, activityBusy)}
+                <Text style={[theme.type.body.rowSubtitleLg, { color: c.textSecondary, marginTop: theme.spacing.xs, marginHorizontal: theme.spacing.xs }]}>
+                  {t('settings.restoreBackupBody', { date: backupDate.format(backupFile.date) })}
+                </Text>
+              </>
+            ) : null}
           </View>
         </Card>
 

@@ -350,6 +350,21 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
 }
 
 // ---- backup / restore ----
+
+/**
+ * Delete every transaction and every transfer in one database transaction
+ * (v2 ticket 03). Accounts (with their opening balances), categories, budgets
+ * and recurring rules stay, so every balance returns to its opening balance and
+ * an active recurring rule still posts on its next due date.
+ */
+export function deleteAllTransactionsAndTransfers(): void {
+  const db = getDb();
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM transfers;');
+    db.runSync('DELETE FROM transactions;');
+  });
+}
+
 export function replaceAllData(data: {
   accounts: Account[]; categories: Category[]; transactions: Transaction[];
   transfers: Transfer[]; budgets: Budget[]; recurringRules: RecurringRule[];

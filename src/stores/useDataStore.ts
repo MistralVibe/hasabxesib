@@ -13,6 +13,9 @@ import {
   CategoryMoveOutcome,
 } from '@/domain/categories';
 import { startOfDayISO } from '@/domain/dates';
+import {
+  removeAllTransactionsWithBackup, restoreLatestBackup, RemoveAllOutcome, RestoreOutcome,
+} from '@/services/backup';
 
 interface DataState {
   accounts: Account[];
@@ -60,6 +63,14 @@ interface DataState {
 
   /** Auto-post overdue recurring rules; call on app start. Returns number posted. */
   materializeRecurring: () => number;
+
+  /**
+   * Save a backup in the app's documents folder under `backupName`, then remove
+   * every transaction and transfer. Nothing is removed when the backup fails.
+   */
+  removeAllTransactions: (backupName: string) => Promise<RemoveAllOutcome>;
+  /** Replace all data with the newest backup in the documents folder (the JSON import's path). */
+  restoreLastBackup: () => Promise<RestoreOutcome>;
 }
 
 export const useDataStore = create<DataState>((set, get) => ({
@@ -248,5 +259,17 @@ export const useDataStore = create<DataState>((set, get) => ({
       set({ transactions: repo.listTransactions(), recurringRules: repo.listRecurringRules() });
     }
     return posted;
+  },
+
+  removeAllTransactions: async (backupName) => {
+    const outcome = await removeAllTransactionsWithBackup(backupName);
+    // Everything it touches is a list this store holds, so a reload is the refresh.
+    if (outcome.ok) get().reload();
+    return outcome;
+  },
+  restoreLastBackup: async () => {
+    const outcome = await restoreLatestBackup();
+    if (outcome.ok) get().reload();
+    return outcome;
   },
 }));
