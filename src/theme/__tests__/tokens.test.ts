@@ -228,7 +228,7 @@ describe('spacing and radii additions (ticket 42)', () => {
   const theme = buildTheme('light');
 
   it('adds the 18 inset and the 26 section gap next to the existing spacing scale', () => {
-    expect(theme.spacing).toEqual({ xs: 4, sm: 8, md: 16, inset: 18, lg: 24, xxl: 26, xl: 36, dock: 14 });
+    expect(theme.spacing).toEqual({ xs: 4, sm: 8, md: 16, inset: 18, lg: 24, xxl: 26, xl: 36, dock: 14, stack: 14 });
   });
 
   it('gives the prototype\'s 26 gap a token (form fields, the space under the last card)', () => {
@@ -237,6 +237,10 @@ describe('spacing and radii additions (ticket 42)', () => {
 
   it('gives the tab dock its prototype margin (14 on every side, ticket 43)', () => {
     expect(theme.spacing.dock).toBe(14);
+  });
+
+  it('gives the gap between stacked rows its own 14, apart from the dock margin (ticket 54)', () => {
+    expect(theme.spacing.stack).toBe(14);
   });
 
   it('adds the prototype radii 18, 24, 26, 28 and 36 next to the existing ones', () => {

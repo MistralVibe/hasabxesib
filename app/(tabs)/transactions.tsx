@@ -190,7 +190,7 @@ export default function TransactionsScreen() {
   );
 
   const filterGroup = (labelKey: Parameters<typeof t>[0], chips: React.ReactNode) => (
-    <View style={[styles.filterGroup, { marginHorizontal: spacing.inset }]}>
+    <View style={{ marginTop: spacing.stack, marginHorizontal: spacing.inset }}>
       <Text style={[styles.filterLabel, theme.type.body.captionFilter, { color: c.textSecondary }]}>{t(labelKey)}</Text>
       <View style={styles.chipRow}>{chips}</View>
     </View>
@@ -237,7 +237,7 @@ export default function TransactionsScreen() {
         <Text style={[styles.skyCount, theme.type.body.label, { color: onSkyMuted }]}>{countText}</Text>
       </LinearGradient>
 
-      <View style={[styles.search, { marginHorizontal: spacing.inset, backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.search, { marginTop: spacing.stack, marginHorizontal: spacing.inset, backgroundColor: c.surface, borderColor: c.border }]}>
         <Ionicons name="search-outline" size={18} color={c.textSecondary} />
         <TextInput
           value={query}
@@ -287,6 +287,7 @@ export default function TransactionsScreen() {
         style={({ pressed }) => [
           styles.disclosure,
           {
+            marginTop: spacing.stack,
             marginHorizontal: spacing.inset,
             backgroundColor: c.surface,
             borderColor: c.border,
@@ -340,6 +341,9 @@ export default function TransactionsScreen() {
           const isFirst = index === 0;
           const isLast = index === listData.length - 1;
           if (item.kind === 'header') {
+            // The first group opens the list one stack gap under whatever ends the header: the
+            // Filters row, or the open filter area below it. The list's margins live on its items
+            // (as the prototype's .listwrap margin does), so the gap belongs here, not on the header.
             return (
               <Text
                 style={[
@@ -353,7 +357,7 @@ export default function TransactionsScreen() {
                     borderLeftWidth: 1,
                     borderRightWidth: 1,
                   },
-                  isFirst && { borderTopWidth: 1, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
+                  isFirst && { marginTop: spacing.stack, borderTopWidth: 1, borderTopLeftRadius: radii.lg, borderTopRightRadius: radii.lg },
                 ]}
               >
                 {dateHeaderLabel(item.date)}
@@ -487,7 +491,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     minHeight: 48,
-    marginTop: 14,
     paddingHorizontal: 18,
     borderWidth: 1,
     borderRadius: 9999,
@@ -496,7 +499,6 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, paddingVertical: 0 },
 
   // — filter chip groups —
-  filterGroup: { marginTop: 14 },
   filterLabel: { textTransform: 'uppercase', marginBottom: 7 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -514,7 +516,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderWidth: 1,

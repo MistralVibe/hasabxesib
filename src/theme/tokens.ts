@@ -62,6 +62,8 @@ export interface ThemeTokens {
     inset: number;
     /** 14: the floating tab dock's margin on every side. */
     dock: number;
+    /** 14: the gap between a screen's stacked rows (Transactions: search, chip groups, Filters row, then the list). */
+    stack: number;
     lg: number;
     /** 26: the gap above a form field and under a screen's last card. */
     xxl: number;
@@ -363,7 +365,7 @@ export function buildTheme(scheme: ResolvedScheme): ThemeTokens {
   return {
     scheme,
     colors: scheme === 'light' ? lightColors : darkColors,
-    spacing: { xs: 4, sm: 8, md: 16, inset: 18, dock: 14, lg: 24, xxl: 26, xl: 36 },
+    spacing: { xs: 4, sm: 8, md: 16, inset: 18, dock: 14, stack: 14, lg: 24, xxl: 26, xl: 36 },
     radii: { sm: 10, md: 14, field: 18, lg: 22, card: 24, dock: 26, bandSm: 28, xl: 30, band: 36, full: 9999 },
     type: { display: displayTokens, body: bodyTokens, legacy: { title: 30, heading: 22, body: 16, caption: 13, amount: 38 } },
     shadows: {
