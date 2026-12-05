@@ -64,3 +64,39 @@ The first real-device run caught what CI couldn't:
    effect (`StartupGate`). Verified on a real device over adb (logcat clean).
    Lesson: on-device logcat testing via `adb reverse` + `am start` is now part
    of the verify step for navigation changes.
+
+# Retro — Phase 6 (prototype parity, session ending at f836f11)
+
+Ten implementer subagents worked at once in one working tree, then one
+two-axis review. What would have made the run smoother, as environment changes.
+
+## What kept biting → now deterministic
+1. Two screens shipped hairline edges where every prototype draws 1px →
+   `architecture.test.ts` fails on `StyleSheet.hairlineWidth` outside the three
+   shared pieces still to convert (`Card`, `DateField`, `SegmentedControl`).
+2. One literal radius equal to a token value passed implementation and was
+   caught only by review → the same test pins the count of such literals per
+   file (32 at Phase 6 end); the numbers may only go down.
+3. Three screens painted the status-bar strip with the sky colour → the test
+   fails on a `Screen` whose `background` is not `c.background`.
+4. Nothing ran the checks on commit: scripts existed, but there was no hook and
+   no CI (no remote) → `npm install` / `npm ci` now point git at
+   `.githooks/pre-commit` (type check, lint, tests, about 10 s).
+
+## Judgement calls → AGENTS.md
+- The tab dock sits in the page flow; an implementer sized padding for a
+  floating dock and left about 110 of empty space on two screens. The layout
+  fact is now a navigation pointer under UI conventions.
+- Subagent replies were lost at the context compaction; the handoff could be
+  written only because implementers had also written their phone-pass items
+  into their ticket files. That is now the rule.
+- One spec reviewer for ten tickets ran 20 minutes and had to be interrupted:
+  one reviewer per three or four tickets, with a ten-minute limit.
+- The stale review fixed point (`2c223f7`) now reads the end of Phase 6.
+
+## Environment (outside the repo)
+- `~/.vibe/worktrees` is now a trusted folder, so the orchestration skill's
+  per-implementer copies can run unattended; this run needed a shared tree
+  with file-ownership rules instead.
+- The retro skill asks for `writing-for-agents`; this machine has
+  `writing-fragments` instead. Not changed.

@@ -82,6 +82,15 @@ the rest is convention — follow it in every edit.
   values have tokens: `spacing.inset` (18), `radii.field` (18), `card` (24),
   `dock` (26), `bandSm` (28), `band` (36).
 - Shadows: `boxShadow`, not `elevation`-only FAB shadows (Android).
+- The tab dock (`app/(tabs)/_layout.tsx`) sits in the page flow under each
+  screen, not over it: content ends at the prototype's own bottom spacing, with
+  no clearance for the dock. The only overlay is `FloatingAddButton`; a screen
+  that shows it keeps its last row clear of the button (Home's
+  `scrollBottomPadding`).
+- Edges are 1px, never `StyleSheet.hairlineWidth` (every prototype draws 1px).
+  The status-bar strip is the page colour: a `Screen`'s `background` is always
+  `c.background`. A literal radius equal to a token value is a tripwire
+  (the count per file in `architecture.test.ts` only goes down).
 - Screens select from zustand stores with `useShallow`, never whole-store
   `useDataStore()` in render.
 - StyleSheet for static styles; dynamic colors inline only.
@@ -89,8 +98,17 @@ the rest is convention — follow it in every edit.
 ## Process
 - Work tickets blockers-first from `.scratch/hasabxesib-v1/issues/`; commit to
   `main` after every ticket/step (resilience against flaky internet). Never push.
+- `npm install` / `npm ci` install the pre-commit hook (`.githooks/pre-commit`:
+  type check, lint, tests). When several subagents commit in the same tree,
+  implementers commit with `SKIP_PRECOMMIT=1` and the orchestrator runs the
+  checks once per wave on the combined tree.
+- A subagent writes its outcome into its ticket file (status, rows left open,
+  phone-pass items, decisions made); its reply is a summary only, because
+  replies are lost at a context compaction.
+- Reviewing a wave of tickets: one spec reviewer per three or four tickets, in
+  parallel; a reviewer past ten minutes is interrupted and reports what it has.
 - Update `.scratch/hasabxesib-v1/HANDOFF.md` at phase boundaries; a fresh
   session reads it first, then `git log`.
 - Verify before claiming done: `npx tsc --noEmit && npx eslint . && npx jest`
   and `CI=1 npx expo export --platform android`.
-- Fixed point for code-review diffs: commit `2c223f7`.
+- Fixed point for the next code-review diff: `696c77d` (end of Phase 6).

@@ -97,4 +97,51 @@ describe('architecture tripwires', () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it('draws edges 1px thick as every prototype does: no hairline borders outside the three shared pieces still to convert', () => {
+    const notYetConverted = [
+      path.join('src', 'components', 'ui', 'Card.tsx'),
+      path.join('src', 'components', 'ui', 'DateField.tsx'),
+      path.join('src', 'components', 'ui', 'SegmentedControl.tsx'),
+    ];
+    const offenders = sourceFiles
+      .filter((file) => fs.readFileSync(file, 'utf8').includes('StyleSheet.hairlineWidth'))
+      .map((file) => path.relative(ROOT, file))
+      .filter((file) => !notYetConverted.includes(file));
+    expect(offenders).toEqual([]);
+  });
+
+  it('takes radii from theme.radii: a literal equal to a token value only gets rarer', () => {
+    const tokenValues = [10, 14, 18, 22, 24, 26, 28, 30, 36, 9999];
+    const literal = new RegExp(`border(Top|Bottom|Left|Right)?Radius:\\s*(${tokenValues.join('|')})\\b`);
+    const counts: Record<string, number> = {};
+    for (const file of sourceFiles) {
+      const count = fs.readFileSync(file, 'utf8').split('\n').filter((line) => literal.test(line)).length;
+      if (count > 0) counts[path.relative(ROOT, file)] = count;
+    }
+    // Lower a number as its literals move to tokens; never raise one.
+    expect(counts).toEqual({
+      [path.join('app', '(tabs)', 'reports.tsx')]: 12,
+      [path.join('app', '(tabs)', 'budgets.tsx')]: 9,
+      [path.join('app', 'accounts.tsx')]: 4,
+      [path.join('app', '(tabs)', 'transactions.tsx')]: 4,
+      [path.join('src', 'components', 'ui', 'Toggle.tsx')]: 2,
+      [path.join('src', 'components', 'ui', 'BudgetRing.tsx')]: 1,
+    });
+  });
+
+  it('paints the status-bar strip with the page colour: a Screen background is always c.background', () => {
+    const offenders: string[] = [];
+    for (const file of sourceFiles) {
+      if (!file.endsWith('.tsx')) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      for (const tag of text.match(/<Screen\b[\s\S]*?>/g) ?? []) {
+        if (/background=/.test(tag) && !/background=\{c\.background\}/.test(tag)) {
+          const line = text.slice(0, text.indexOf(tag)).split('\n').length;
+          offenders.push(`${path.relative(ROOT, file)}:${line}: ${tag.replace(/\s+/g, ' ').trim()}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });

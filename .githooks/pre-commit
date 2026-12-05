@@ -1,0 +1,12 @@
+#!/bin/sh
+# The repo's checks before every commit (AGENTS.md, "Verify before claiming done").
+# This repo has no remote, so there is no CI: this hook is the only guardrail.
+# In a run with several subagents committing in the same tree, implementers
+# commit with SKIP_PRECOMMIT=1 and the orchestrator runs the checks once per
+# wave on the combined tree (AGENTS.md, "Process").
+if [ "$SKIP_PRECOMMIT" = "1" ]; then
+  echo "pre-commit: skipped (SKIP_PRECOMMIT=1)"
+  exit 0
+fi
+echo "pre-commit: type check, lint, tests"
+npx tsc --noEmit && npx eslint . && npx jest --silent
