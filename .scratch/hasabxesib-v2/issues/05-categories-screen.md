@@ -47,6 +47,12 @@ The behaviour, decided with the user:
   - Cancel and Save at the bottom, pinned as the other forms do when the form
     fits and scrolling with it when it does not. Save adds or updates through
     the store actions of ticket 01 and returns to the list.
+  - **The name is sent only when the user changed it.** The editor shows a
+    predefined category's translated name in the field; the stored English
+    fallback differs from it. An icon-only or colour-only save must therefore
+    send the icon and colour only, never the untouched field text, or the
+    translated name would be replaced by the displayed one (see the Outcome of
+    ticket 01). Compare the field's text with the text the editor opened with.
 - **Delete.** A danger button in the editor, only when editing. Pressing it:
   - the deletion plan says the category is the last of its type: the button is
     disabled and `categoryManager.lastOfType` (with the type's name) is its
