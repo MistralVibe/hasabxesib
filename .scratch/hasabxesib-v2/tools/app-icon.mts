@@ -9,22 +9,25 @@
  *    circle), inner radius 16 and outer radius 27, in the Dusk gradient
  *    (indigo, violet, pink) with square ends;
  *  - one dollar sign in the gap at the top left, at radius 22 and angle 315°,
- *    21 units in the app's own Inter Extra Bold (loaded straight from
- *    node_modules, so nothing is transcribed by hand).
+ *    font size 28 in the app's own Inter Extra Bold (loaded straight from
+ *    node_modules, so nothing is transcribed by hand). Its ink stays inside
+ *    the safe zone (33 from the centre) and clear of the ring.
  *
  * One run:
  *
- *   node .scratch/hasabxesib-v2/tools/app-icon.ts
+ *   node .scratch/hasabxesib-v2/tools/app-icon.mts
  *
  * renders the six PNGs the app uses into assets/, rewrites app-icon.svg (the
  * same drawing as a portable vector file, the dollar sign as outlines so no
  * font is needed to open it), then decodes every PNG it wrote and checks it
  * pixel by pixel: dimensions, alpha, the ring at the expected angles, the gap
- * at the top left, the sign's size and place, and — for the monochrome layer —
- * that every drawn pixel is white.
+ * at the top left, the sign's size, place and clearance, that the mark is two
+ * separate pieces, and — for the monochrome layer — that every drawn pixel is
+ * white.
  *
- * Node's built-in modules only: no dependency, no system tool. Run it again
- * whenever the drawing changes; the PNGs and the SVG are committed.
+ * Node's built-in modules only: no dependency, no system tool. Node 22.18 or
+ * newer runs the TypeScript file as it is. Run it again whenever the drawing
+ * changes; the PNGs and the SVG are committed.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -42,8 +45,8 @@ const CENTRE = CANVAS / 2;
 /** The ring sector: two thirds of a circle, 11 units thick, square ends. */
 const RING = { inner: 16, outer: 27, from: 15, to: 255, step: 0.25 } as const;
 
-/** The dollar sign: in the gap, at 22 units and 315° (top left), 21 units tall. */
-const SIGN = { angle: 315, radius: 22, size: 21 } as const;
+/** The dollar sign: in the gap, at 22 units and 315° (top left), font size 28. */
+const SIGN = { angle: 315, radius: 22, size: 28 } as const;
 
 /** The mark's colours, as the prototype defines them. */
 const DUSK = '#0F172A'; // the app's navy: the general icon's and the layers' ground
@@ -99,6 +102,8 @@ type Recipe = {
   markScale: number;
   background: Rgb | null;
   silhouette: Rgb | null;
+  /** Drawn inside the adaptive icon's central 66 of 108, so the mark must fit. */
+  safeZone?: boolean;
 };
 
 // ---------------------------------------------------------------- geometry
@@ -168,7 +173,7 @@ function readGlyph(file: string, codePoint: number): Glyph {
   const loca = table('loca').offset;
   const glyf = table('glyf').offset;
   const glyphStart = (index: number): number =>
-    longLoca ? loca + view.getUint32(loca + index * 4) : loca + view.getUint16(loca + index * 2) * 2;
+    glyf + (longLoca ? view.getUint32(loca + index * 4) : view.getUint16(loca + index * 2) * 2);
 
   // cmap: the Windows Unicode BMP subtable (format 4) covers ASCII.
   const cmap = table('cmap').offset;
@@ -462,6 +467,45 @@ function markShapes(silhouette: Rgb | null): Shape[] {
 function signBox(silhouette: Rgb | null = null): Shape {
   const shapes = markShapes(silhouette);
   return shapes[1];
+}
+
+function distanceToSegment(point: Point, from: Point, to: Point): number {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared));
+  return Math.hypot(point.x - (from.x + t * dx), point.y - (from.y + t * dy));
+}
+
+/**
+ * The sign against the canvas, as the ticket asks it: the farthest point of its
+ * ink from the centre (the safe zone is 33), and its closest approach to the
+ * ring — the two must not touch, so the gap has to stay above zero. Both are
+ * measured on the same polygons the rasteriser fills.
+ */
+function signClearance(): { farthest: number; gap: number } {
+  const shapes = markShapes(null);
+  const ring = shapes[0].contours[0];
+  const sign = shapes[1].contours;
+  let farthest = 0;
+  let gap = Infinity;
+  for (const contour of sign) {
+    for (const point of contour) {
+      farthest = Math.max(farthest, Math.hypot(point.x - CENTRE, point.y - CENTRE));
+      for (let i = 0; i < ring.length; i += 1) {
+        gap = Math.min(gap, distanceToSegment(point, ring[i], ring[(i + 1) % ring.length]));
+      }
+    }
+  }
+  // The other direction: the ring's own vertices against the sign's edges.
+  for (const vertex of ring) {
+    for (const contour of sign) {
+      for (let i = 0; i < contour.length; i += 1) {
+        gap = Math.min(gap, distanceToSegment(vertex, contour[i], contour[(i + 1) % contour.length]));
+      }
+    }
+  }
+  return { farthest, gap };
 }
 
 // ------------------------------------------------------------------- colour
@@ -772,11 +816,8 @@ function pathData(commands: Command[], map: (point: Point) => Point, precision =
 
 /** The drawing as one portable file: no font, no viewer needed, the same mark. */
 function markSvg(): string {
-  const sector = sectorContours();
-  const box = boundsOf(sector);
   const glyph = readGlyph(FONT, DOLLAR);
   const placement = signPlacement(glyph);
-  const identity = (point: Point): Point => point;
 
   // The sector as two arcs, as the prototype writes it (a flat polygon would
   // be exact too, but the arc keeps the file small and the shape crisp).
@@ -797,12 +838,17 @@ function markSvg(): string {
     .map((contour) => pathData(contourCommands(contour), (point) => fontToCanvas(point, placement)))
     .join(' ');
 
-  const gradient = box;
+  // The prototype's own gradient: the default objectBoundingBox runs (0,0) to
+  // (1,1) of the sector's box; the canvas reading spells its corners out.
+  const gradient =
+    GRADIENT_SPACE === 'shape'
+      ? 'x1="0" y1="0" x2="1" y2="1"'
+      : `gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${CANVAS}" y2="${CANVAS}"`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- HasabXesib's mark. Generated by tools/app-icon.ts; edit the drawing there. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS} ${CANVAS}" width="${CANVAS}" height="${CANVAS}">
   <defs>
-    <linearGradient id="dusk" gradientUnits="${GRADIENT_SPACE === 'shape' ? 'objectBoundingBox' : 'userSpaceOnUse'}" x1="${gradient.min.x.toFixed(3)}" y1="${gradient.min.y.toFixed(3)}" x2="${gradient.max.x.toFixed(3)}" y2="${gradient.max.y.toFixed(3)}">
+    <linearGradient id="dusk" ${gradient}>
 ${STOPS.map((stop) => `      <stop offset="${stop.at}" stop-color="${stop.colour}"/>`).join('\n')}
     </linearGradient>
   </defs>
@@ -817,7 +863,14 @@ ${STOPS.map((stop) => `      <stop offset="${stop.at}" stop-color="${stop.colour
 function recipes(): Recipe[] {
   return [
     { file: 'icon.png', size: 1024, markScale: ICON_SCALE, background: colourOf(DUSK), silhouette: null },
-    { file: 'android-icon-foreground.png', size: 1024, markScale: FOREGROUND_SCALE, background: null, silhouette: null },
+    {
+      file: 'android-icon-foreground.png',
+      size: 1024,
+      markScale: FOREGROUND_SCALE,
+      background: null,
+      silhouette: null,
+      safeZone: true,
+    },
     { file: 'android-icon-background.png', size: 1024, markScale: 0, background: colourOf(DUSK), silhouette: null },
     {
       file: 'android-icon-monochrome.png',
@@ -870,6 +923,40 @@ function readPixel(image: Image, x: number, y: number): Rgba {
   };
 }
 
+function clamp(value: number, limit: number): number {
+  return Math.min(limit - 1, Math.max(0, value));
+}
+
+/** How many separate pieces of ink there are, counting diagonal neighbours. */
+function pieces(mask: Uint8Array, size: number): number {
+  const seen = new Uint8Array(mask.length);
+  const stack: number[] = [];
+  let count = 0;
+  for (let start = 0; start < mask.length; start += 1) {
+    if (mask[start] === 0 || seen[start] !== 0) continue;
+    count += 1;
+    seen[start] = 1;
+    stack.push(start);
+    while (stack.length > 0) {
+      const at = stack.pop() ?? 0;
+      const x = at % size;
+      const y = (at - x) / size;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+          const next = ny * size + nx;
+          if (mask[next] === 0 || seen[next] !== 0) continue;
+          seen[next] = 1;
+          stack.push(next);
+        }
+      }
+    }
+  }
+  return count;
+}
+
 function sameColour(pixel: Rgba, colour: Rgb, tolerance = 1): boolean {
   return Math.abs(pixel.r - colour.r) <= tolerance && Math.abs(pixel.g - colour.g) <= tolerance && Math.abs(pixel.b - colour.b) <= tolerance;
 }
@@ -886,6 +973,12 @@ function verify(): { checks: Check[]; ok: boolean } {
   const white = { r: 255, g: 255, b: 255 };
   const splashScaleValue = splashScale(1024);
 
+  // The drawing itself, before any image: the sign's ink must sit inside the
+  // safe zone and leave clear space to the ring (the ticket's rule).
+  const clearance = signClearance();
+  add(clearance.farthest <= 33, 'the drawing: the sign inside the safe zone', `${clearance.farthest.toFixed(2)} of 33 units`);
+  add(clearance.gap > 0, 'the drawing: the sign clear of the ring', `${clearance.gap.toFixed(2)} units of clear space`);
+
   for (const recipe of recipes()) {
     const name = recipe.file;
     const image = decodePng(readFileSync(join(ASSETS, name)));
@@ -894,8 +987,9 @@ function verify(): { checks: Check[]; ok: boolean } {
     // The mark's ink: white on transparency for the monochrome layer, the
     // colours of the drawing elsewhere.
     const inkColour = recipe.silhouette;
+    const ground = recipe.background;
     const isInk = (pixel: Rgba): boolean =>
-      inkColour !== null ? pixel.a > 127 : recipe.background ? !sameColour(pixel, recipe.background) : pixel.a > 127;
+      inkColour !== null ? pixel.a > 127 : ground !== null ? !sameColour(pixel, ground) : pixel.a > 127;
 
     add(image.width === recipe.size && image.height === recipe.size, `${name}: size`, `${image.width}x${image.height} (expected ${recipe.size}x${recipe.size})`);
     add(image.channels === (recipe.background ? 3 : 4), `${name}: colour type`, `${image.channels === 4 ? 'RGBA' : 'RGB'} (expected ${recipe.background ? 'RGB, no transparency' : 'RGBA'})`);
@@ -914,10 +1008,11 @@ function verify(): { checks: Check[]; ok: boolean } {
       continue;
     }
 
-    // The mark's box in pixel space, from the drawing's own geometry: the ring
-    // reaches 27 units right and down (90°, 180°) and 27·cos(15°) to the left
-    // and up (the gap takes the top left corner), so the box is not centred.
-    const box = boundsOf(sectorContours());
+    // The mark's box in pixel space, from the drawing's own geometry: the union
+    // of the ring's ink (27 units right and down at 90° and 180°, 27·cos(15°)
+    // up and left, since the gap takes the top left corner) and the sign's.
+    const markShapesForBox = markShapes(null);
+    const box = boundsOf(markShapesForBox.flatMap((shape) => shape.contours));
     const left = toPixel(view, box.min).x;
     const top = toPixel(view, box.min).y;
     const right = toPixel(view, box.max).x;
@@ -930,11 +1025,13 @@ function verify(): { checks: Check[]; ok: boolean } {
     let maxY = -Infinity;
     let farthest = 0;
     let inkCount = 0;
+    const inkMask = new Uint8Array(image.width * image.height);
     for (let y = 0; y < image.height; y += 1) {
       for (let x = 0; x < image.width; x += 1) {
         const pixel = readPixel(image, x, y);
         if (!isInk(pixel)) continue;
         inkCount += 1;
+        inkMask[y * image.width + x] = 1;
         minX = Math.min(minX, x);
         minY = Math.min(minY, y);
         maxX = Math.max(maxX, x + 1);
@@ -950,7 +1047,31 @@ function verify(): { checks: Check[]; ok: boolean } {
     );
 
     const outerRadius = RING.outer * markScale * (recipe.size / CANVAS);
-    add(near(farthest, outerRadius, Math.max(1.5, outerRadius * 0.01)), `${name}: the ring's outer radius`, `${farthest.toFixed(1)} px (expected ${outerRadius.toFixed(1)})`);
+    const edgeTolerance = Math.max(1.5, outerRadius * 0.02);
+
+    // The ring's outer edge, walked out along rays that only cross the ring
+    // (the sign sits at 285°..340° of the 255°..375° gap).
+    const edgeAngles = [45, 90, 135, 180, 225];
+    const edges = edgeAngles.map((angle) => {
+      let last = 0;
+      for (let radius = 1; radius <= 45; radius += 0.05) {
+        const point = toPixel(view, pt(radius, angle));
+        const pixel = readPixel(image, clamp(Math.round(point.x), image.width), clamp(Math.round(point.y), image.height));
+        if (isInk(pixel)) last = radius;
+      }
+      return last;
+    });
+    add(
+      edges.every((edge) => near(edge * (markScale * recipe.size) / CANVAS, outerRadius, edgeTolerance)),
+      `${name}: the ring's outer edge at ${edgeAngles.join('°, ')}°`,
+      `${edges.map((edge) => edge.toFixed(2)).join(' ')} units (expected ${RING.outer.toFixed(2)})`,
+    );
+
+    const farthestUnits = farthest / ((markScale * recipe.size) / CANVAS);
+    if (recipe.safeZone) {
+      // The adaptive icon's safe zone: the central 66 of the 108 canvas.
+      add(farthestUnits <= 33, `${name}: the mark inside the safe zone`, `${farthestUnits.toFixed(2)} of 33 units`);
+    }
 
     // The ring, sampled every 45° inside the drawn two thirds, mid-band.
     const midRadius = (RING.inner + RING.outer) / 2;
@@ -990,6 +1111,7 @@ function verify(): { checks: Check[]; ok: boolean } {
     let signMinY = Infinity;
     let signMaxX = -Infinity;
     let signMaxY = -Infinity;
+    let signFarthest = 0;
     const isSign = (pixel: Rgba): boolean => {
       if (inkColour) return sameColour(pixel, inkColour, 2);
       if (pixel.a < 128) return false;
@@ -1009,6 +1131,7 @@ function verify(): { checks: Check[]; ok: boolean } {
         signMinY = Math.min(signMinY, y);
         signMaxX = Math.max(signMaxX, x + 1);
         signMaxY = Math.max(signMaxY, y + 1);
+        signFarthest = Math.max(signFarthest, Math.hypot(x + 0.5 - image.width / 2, y + 0.5 - image.height / 2));
       }
     }
     const signTolerance = Math.max(2, 0.06 * (signBottom - signTop));
@@ -1022,11 +1145,33 @@ function verify(): { checks: Check[]; ok: boolean } {
       `${signMinX},${signMinY}..${signMaxX},${signMaxY} px (expected ${signLeft.toFixed(1)},${signTop.toFixed(1)}..${signRight.toFixed(1)},${signBottom.toFixed(1)})`,
     );
 
-    if (recipe.background) {
-      const corners = [readPixel(image, 0, 0), readPixel(image, recipe.size - 1, 0), readPixel(image, 0, recipe.size - 1), readPixel(image, recipe.size - 1, recipe.size - 1)];
-      add(corners.every((p) => sameColour(p, recipe.background, 0)), `${name}: the ground at the corners`, corners.map((p) => hexOf(p)).join(' '));
+    // The sign's ink, measured on the pixels: how far its farthest one sits
+    // from the centre in canvas units (the drawing's own value is
+    // `clearance.farthest`, and the safe zone is 33).
+    const perUnit = (markScale * recipe.size) / CANVAS;
+    const signFarthestUnits = signFarthest / perUnit;
+    const signUnitTolerance = Math.max(0.3, 1.5 / perUnit);
+    const signInside = recipe.safeZone ? signFarthestUnits <= 33 : true;
+    add(
+      near(signFarthestUnits, clearance.farthest, signUnitTolerance) && signInside,
+      `${name}: the sign's ink in the safe zone`,
+      `${signFarthestUnits.toFixed(2)} units (expected ${clearance.farthest.toFixed(2)}${recipe.safeZone ? ', of 33' : ''})`,
+    );
+
+    // The sign touches no part of the ring: the ink is exactly two separate
+    // pieces, the ring and the sign. If they touched, this would be one piece.
+    const count = pieces(inkMask, image.width);
+    add(count === 2, `${name}: the mark is two separate pieces`, `${count} pieces (the ring and the sign)`);
+
+    const corners = [
+      readPixel(image, 0, 0),
+      readPixel(image, recipe.size - 1, 0),
+      readPixel(image, 0, recipe.size - 1),
+      readPixel(image, recipe.size - 1, recipe.size - 1),
+    ];
+    if (ground !== null) {
+      add(corners.every((p) => sameColour(p, ground, 0)), `${name}: the ground at the corners`, corners.map((p) => hexOf(p)).join(' '));
     } else {
-      const corners = [readPixel(image, 0, 0), readPixel(image, recipe.size - 1, 0), readPixel(image, 0, recipe.size - 1), readPixel(image, recipe.size - 1, recipe.size - 1)];
       add(corners.every((p) => p.a === 0), `${name}: transparent at the corners`, corners.map((p) => `alpha ${p.a}`).join(' '));
     }
 
