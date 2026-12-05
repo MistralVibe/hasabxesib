@@ -15,7 +15,7 @@ import { useI18n, Language } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
-import { parseTime } from '@/domain/timeOfDay';
+import { formatTime, parseTime } from '@/domain/timeOfDay';
 import { ThemeMode } from '@/theme/tokens';
 import { isLockAvailable } from '@/services/lock';
 import { exportCsv, exportJsonBackup, importJsonBackup } from '@/services/backup';
@@ -48,8 +48,10 @@ export default function SettingsScreen() {
   // stays selected afterwards while the stored time is not a preset.
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const customTimeSelected = timePickerOpen || !REMINDER_PRESETS.includes(settings.reminderTime);
-  // The stored time shown on the custom chip when it is a valid time that is not a preset.
-  const customTimeLabel = REMINDER_PRESETS.includes(settings.reminderTime) ? null : parseTime(settings.reminderTime) ? settings.reminderTime.trim() : null;
+  // The stored time shown on the custom chip when it is a valid time that is
+  // not a preset, normalised to "HH:MM" (the old text field could store "7:30").
+  const parsedReminderTime = REMINDER_PRESETS.includes(settings.reminderTime) ? null : parseTime(settings.reminderTime);
+  const customTimeLabel = parsedReminderTime ? formatTime(parsedReminderTime.hour, parsedReminderTime.minute) : null;
 
   // Cards: the Settings prototype's 24 radius, 1px edge and 16/18 padding (the
   // shared Card defaults to 22 and a hairline, so the screen sets its own).

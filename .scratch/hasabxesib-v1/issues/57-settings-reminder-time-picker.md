@@ -149,3 +149,21 @@ covers the pure module only.
    the new value. OK and Cancel read as buttons.
 10. Switch the language to Russian and repeat steps 1-2: the title reads
     "Время напоминания", the buttons "Отмена" and "ОК".
+
+**Review follow-up (2026-12-05).** Three findings fixed in `TimePicker.tsx` and
+`settings.tsx` only. (1) OK pressed while a fling was still settling saved the
+release-point value: the sheet now asks each wheel for the value under its
+centre band at OK time (`WheelHandle.currentIndex()` through a ref) instead of
+the committed state. The wheel keeps its latest content offset from `onScroll`
+and snaps it to the nearest row (`wheelIndex`, the already-tested pure part:
+"rounds an offset that is a pixel or two off the snap point"); a scroll the
+wheel started itself (a tapped row, an increment/decrement) reports its target
+instead, because mid-animation the offset would still read as the previous
+value. The commit path (only on `onMomentumScrollEnd` / `onScrollEndDrag`) is
+unchanged. (2) Each wheel sets `accessibilityValue={{ now: index, min: 0, max:
+count - 1 }}` next to its label (the index is the label's numeric value, so
+"07" is 7); the live region stays. (3) A legacy stored time written as "7:30"
+by the old text field now shows on the chip as "07:30" (`formatTime(parseTime(v))`).
+jest still covers the pure module only: which source the sheet reads at OK is
+component logic that needs the native scroll events, so it is part of the
+phone check (step 3, then tap OK while a wheel is still moving).
