@@ -68,7 +68,9 @@ Device evidence (RZCY91BGC2P, LAN URL, 0 logcat errors in every shot): /tmp/shot
 
 Gates at HEAD (post 0a860dc): tsc clean, eslint 0 problems, jest green (75 tests), CI=1 expo export --platform android exit 0 (web export not re-run this phase).
 
-## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: the user's phone pass over tickets 42-52 (all code complete, Phase 6 code review done and its findings fixed at 696c77d; gates and Android export green); see "Phase 6 device pass" below
+## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: ticket 53 (skip feedback on Recurring), then the colour wave in a fresh session; onboarding (ticket 49) is still unchecked on a phone
+
+**Phase 6 device pass, done 2026-12-05** (Expo Go on RZCY91BGC2P, bundle from `adb reverse tcp:8081`): the orchestrator checked Home, Transactions, Budgets, Reports, Settings and the Recurring list and form in dark theme with 0 errors in logcat; the user then checked the rest and reported "everything else ok". One finding, now ticket 53: skipping a queued date on Recurring gives no visible feedback and cannot be undone. Not checked: onboarding (needs the app data erased; the user has not agreed to that yet).
 
 ## Phase 6 progress (prototype parity, tickets 42-52)
 
