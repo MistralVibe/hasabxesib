@@ -1,0 +1,54 @@
+# HasabXesib v2 — the user's notes (2026-12-05)
+
+Status: notes only. Nothing here is specified, designed or built. The user
+will start v2 in a fresh session with the ask-matt flow: grill the idea first,
+build prototypes where a question needs a runnable answer, then the spec and
+the tickets. Do not start v2 unprompted.
+
+## What the user asked for (their words, lightly ordered)
+
+1. **Categories:** add, edit and delete categories, under the Settings screen.
+2. **Reports:** the screen has two charts, "Income vs expenses" and "Spending
+   trend".
+   - **Both charts keep the latest months when an earlier month is selected.**
+     Today, selecting November makes both charts show data up to November. The
+     latest month should stay.
+   - **Income vs expenses:** show the latest four months (the current month and
+     the three before it) and let the user scroll horizontally to other months.
+     Eight columns are visible on the chart (four months, two bars each). Each
+     bar is pressable, and pressing it shows the bar's value on top of the bar.
+   - **Spending trend:** interactive. While the user keeps a finger on the chart
+     and moves along it, the chart shows the values for the point under the
+     finger. The user is not sure what this is called and asked to be grilled,
+     or shown a prototype, in the v2 session (not before).
+
+## How v2 is organised (proposal of the orchestrator, for the user to confirm)
+
+The user suggested calling this work "v2" and doing it "in that folder".
+
+- **v2 is the name of the next body of work, in the same app and the same
+  repository.** The v1 code stays the base, and `app.json`'s version becomes
+  2.0.0 when v2 ships. A second copy of the code would double every fix from
+  here on.
+- **What gets its own folder is the planning.** `.scratch/hasabxesib-v2/`
+  holds this file, and will hold the glossary additions, the spec, the tickets
+  and the prototypes of v2, as `.scratch/hasabxesib-v1/` does for v1.
+
+## Questions for the grill session (not answered yet)
+
+- **Categories:** can the predefined categories be edited and deleted too, or
+  only custom ones? What happens to the transactions of a deleted category:
+  are they moved to another category, or kept under an "Other" category? Is a
+  budget on a deleted category deleted with it? Can the user change a
+  category's type (expense or income), its icon and its colour?
+- **Reports month selector:** if the two charts always show the latest months,
+  what does the month selector control? Today it drives the whole screen (the
+  pie, the biggest transactions, the comparison chip). Is it the pie and the
+  lists only?
+- **Income vs expenses:** does the chart open on the current month at its
+  right edge, so the user scrolls left into the past only? Is the current
+  month marked as unfinished?
+- **Spending trend:** the usual name is "scrubbing": a finger on the chart
+  moves a marker along the line, and a label shows the month and the amount
+  under it. Should the marker snap to months? Should the label sit inside the
+  chart or above the finger? What happens when the finger leaves the chart?

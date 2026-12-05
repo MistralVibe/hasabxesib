@@ -68,7 +68,7 @@ Device evidence (RZCY91BGC2P, LAN URL, 0 logcat errors in every shot): /tmp/shot
 
 Gates at HEAD (post 0a860dc): tsc clean, eslint 0 problems, jest green (75 tests), CI=1 expo export --platform android exit 0 (web export not re-run this phase).
 
-## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: onboarding (ticket 49) is still unchecked on a phone (it needs the app data erased; ask the user first), then the colour wave. Tickets 53-57 are accepted by the user on the phone (2026-12-05)
+## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: v2, the user's next body of work, whose notes are in `.scratch/hasabxesib-v2/IDEAS.md` (the user starts it in a fresh session with the ask-matt flow; do not start it unprompted). Still open in v1: onboarding (ticket 49) is unchecked on a phone (it needs the app data erased; ask the user first), and the colour wave. Tickets 53-57 are accepted by the user on the phone (2026-12-05)
 
 **Phase 6 device pass, done 2026-12-05** (Expo Go on RZCY91BGC2P, bundle from `adb reverse tcp:8081`): the orchestrator checked Home, Transactions, Budgets, Reports, Settings and the Recurring list and form in dark theme with 0 errors in logcat; the user then checked the rest and reported "everything else ok", then added three more notes. Four findings, now tickets 53-56: skipping a queued date on Recurring gives no visible feedback and cannot be undone; the Transactions list touches the Filters row; the account chips on the Transaction screen have off-centre text; the note field on the three forms stays hidden behind the keyboard. Not checked: onboarding (needs the app data erased; the user has not agreed to that yet).
 
@@ -193,3 +193,15 @@ Main session stops here; repo clean at d6da507. Phase 4 (Dusk A v2 implementatio
 ## Ticket 21 status (2026-11-26 ~22:35)
 
 Ticket 21 (tokens v2 + tab dock + Button shadow) CODE COMPLETE and committed: 25fb4eb (tokens+contrast test), 51a7ae2 (Button shadows.button + architecture tripwire), db617ae (floating TabDock in app/(tabs)/_layout.tsx). Gates green at db617ae: tsc, eslint, jest 13 suites/69 tests, expo export android exit 0. Device-verified dark theme: /tmp/shots/91-dock-dark.png shows the dock + active pill, 0 logcat errors. Remaining for 21: light-theme on-device screenshot (token values already unit-tested in src/theme/__tests__/tokens.test.ts). Next frontier: tickets 22, 23, 24, 25, 26, 30, 32 (21 done). Overseer dusk-overseer-glm53 (6cb2deab) owns spawning deepseek children from here.
+
+## v2 (the user's next body of work, noted 2026-12-05)
+
+Notes only, in `.scratch/hasabxesib-v2/IDEAS.md`: managing categories under
+Settings, and two interactive Reports charts (both keep the latest months when
+an earlier month is selected; "Income vs expenses" shows four months at a time
+and scrolls sideways, with a value shown on a pressed bar; "Spending trend"
+shows values while a finger moves along it). The user will start v2 in a fresh
+session with the ask-matt flow (grill, prototypes, spec, tickets). The
+orchestrator's proposal, for the user to confirm there: v2 is the name of the
+next body of work in the same app and repository, with its planning in the
+`.scratch/hasabxesib-v2/` folder.
