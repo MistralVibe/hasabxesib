@@ -140,6 +140,37 @@ succeeds.
 Check after the review fixes (at `696c77d`): types and lint clean, 144 tests
 in 19 suites pass, and the Android export succeeds.
 
+### Tickets 53-56 (the Phase 6 device-pass findings), 2026-12-05
+
+Four implementers, one per ticket (53, 54 and 55 at the same time, then 56).
+The Android export was not run for this wave: the user runs Expo and checks on
+the phone.
+
+30. **Recurring (`cb00d1e`): skip and undo leave the stored `nextDueDate`
+    alone.** The screen derives the "Next" line from the first unskipped date
+    (`nextUnskippedDueDate`), so the auto-post logic and the stored rule are
+    unchanged and nothing needs a migration. A skipped date stays visible only
+    while it is inside the queue's window (from after today to the third
+    unskipped date).
+31. **Transactions (`c211262`): the 14 gap is a new token, `spacing.stack`,**
+    not `spacing.dock` (that one means the tab dock's margin, and the floating
+    button's clearance is computed from it). The ticket's 14 was built although
+    the prototype puts 18 above its list; switching is a one-token change on
+    the first date header.
+32. **Ticket 56 covers every input (user decision), through one hook**
+    (`useKeepFocusedInputAboveKeyboard`). Budgets and Onboarding step 2 now
+    also pad their scroll container under the keyboard, as the three forms
+    already did. The Onboarding step-1 currency search is not wired: it sits
+    in the fixed header, above the list, where the keyboard cannot reach it.
+
+Check at `2a41561`: types and lint clean, 165 tests in 20 suites pass.
+
+Follow-ups from the review, left for the user (judgement calls, none changed):
+the keyboard listener and settle timer are duplicated between
+`useKeyboardInset` and the new hook; `skipRecurringOccurrence` and
+`unskipRecurringOccurrence` repeat the same shape in the store; the hook's
+8-point gap is a named constant rather than a spacing token.
+
 ### Left for the user (not changed, with the reason)
 
 - **Reports trend chart:** the lowest gridline is zero; the prototype draws it
