@@ -5,6 +5,7 @@ import { PREDEFINED_CATEGORIES } from './seed';
 import {
   Account, Budget, Category, RecurringRule, Settings, Transaction, Transfer,
 } from '@/domain/types';
+import type { CategoryMoveRefusal } from '@/domain/categories';
 
 // Thin typed CRUD over expo-sqlite (ADR-0004). Row <-> domain mapping lives here.
 
@@ -135,6 +136,72 @@ export function insertCategory(c: Omit<Category, 'id' | 'createdAt' | 'isPredefi
     [row.id, row.nameKey, row.name, row.icon, row.color, row.type, row.createdAt],
   );
   return row;
+}
+
+/** The category fields an edit may write. The type never changes (ticket 01 of v2). */
+export type CategoryPatch = Partial<Pick<Category, 'nameKey' | 'name' | 'icon' | 'color'>>;
+
+/** Rename and restyle a category. `nameKey: null` makes it a custom category. */
+export function updateCategory(id: string, patch: CategoryPatch): void {
+  const db = getDb();
+  const sets: string[] = [];
+  const vals: SQLiteBindValue[] = [];
+  const map: [keyof CategoryPatch, string][] = [
+    ['nameKey', 'name_key'], ['name', 'name'], ['icon', 'icon'], ['color', 'color'],
+  ];
+  for (const [k, col] of map) {
+    if (patch[k] !== undefined) {
+      sets.push(`${col} = ?`);
+      vals.push(patch[k] as SQLiteBindValue);
+    }
+  }
+  if (sets.length) db.runSync(`UPDATE categories SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
+}
+
+/**
+ * Delete a category and its budget in one transaction. The caller has checked
+ * that nothing else uses the category. Returns the deleted budget's id so its
+ * scheduled alert can be cancelled.
+ */
+export function deleteCategory(id: string): { deletedBudgetId: string | null } {
+  const db = getDb();
+  let deletedBudgetId: string | null = null;
+  db.withTransactionSync(() => {
+    deletedBudgetId = db.getFirstSync<{ id: string }>('SELECT id FROM budgets WHERE category_id = ?', [id])?.id ?? null;
+    db.runSync('DELETE FROM budgets WHERE category_id = ?', [id]);
+    db.runSync('DELETE FROM categories WHERE id = ?', [id]);
+  });
+  return { deletedBudgetId };
+}
+
+/**
+ * Move a category's transactions and recurring rules to another category of the
+ * same type, delete its budget and the category, in one transaction. An unknown,
+ * same-type-mismatched or identical target changes nothing and reports why.
+ */
+export function moveCategoryActivityAndDelete(
+  fromId: string,
+  toId: string,
+): { ok: true; deletedBudgetId: string | null } | { ok: false; reason: CategoryMoveRefusal } {
+  const db = getDb();
+  let outcome: { ok: true; deletedBudgetId: string | null } | { ok: false; reason: CategoryMoveRefusal } = {
+    ok: false, reason: 'notFound',
+  };
+  db.withTransactionSync(() => {
+    const from = db.getFirstSync<{ id: string; type: string }>('SELECT id, type FROM categories WHERE id = ?', [fromId]);
+    const to = db.getFirstSync<{ id: string; type: string }>('SELECT id, type FROM categories WHERE id = ?', [toId]);
+    if (!from || !to) { outcome = { ok: false, reason: 'notFound' }; return; }
+    if (from.id === to.id) { outcome = { ok: false, reason: 'sameCategory' }; return; }
+    if (from.type !== to.type) { outcome = { ok: false, reason: 'typeMismatch' }; return; }
+    const ts = now();
+    db.runSync('UPDATE transactions SET category_id = ?, updated_at = ? WHERE category_id = ?', [toId, ts, fromId]);
+    db.runSync('UPDATE recurring_rules SET category_id = ?, updated_at = ? WHERE category_id = ?', [toId, ts, fromId]);
+    const deletedBudgetId = db.getFirstSync<{ id: string }>('SELECT id FROM budgets WHERE category_id = ?', [fromId])?.id ?? null;
+    db.runSync('DELETE FROM budgets WHERE category_id = ?', [fromId]);
+    db.runSync('DELETE FROM categories WHERE id = ?', [fromId]);
+    outcome = { ok: true, deletedBudgetId };
+  });
+  return outcome;
 }
 
 // ---- transactions ----

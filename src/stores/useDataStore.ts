@@ -8,6 +8,10 @@ import { validateTransaction, TransactionInput, ValidationErrorKey } from '@/dom
 import {
   materializeDue, skipOccurrence as skipOccurrenceDomain, unskipOccurrence as unskipOccurrenceDomain,
 } from '@/domain/recurring';
+import {
+  applyCategoryEdit, planCategoryDeletion, CategoryDeleteOutcome, CategoryEdit, CategoryEditResult,
+  CategoryMoveOutcome,
+} from '@/domain/categories';
 import { startOfDayISO } from '@/domain/dates';
 
 interface DataState {
@@ -37,6 +41,12 @@ interface DataState {
   addTransfer: (t: { fromAccountId: string; toAccountId: string; amount: number; note: string; date: string }) => { ok: true } | { ok: false; error: ValidationErrorKey };
 
   addCategory: (c: Omit<Category, 'id' | 'createdAt' | 'isPredefined'>) => Category;
+  /** Rename and restyle a category; a new name makes it a custom one. */
+  updateCategory: (id: string, edit: CategoryEdit) => CategoryEditResult;
+  /** Delete a category nothing uses (its budget goes with it). Refuses to guess: see the plan. */
+  deleteCategory: (id: string) => CategoryDeleteOutcome;
+  /** Move a category's transactions and recurring rules to another of the same type, then delete it. */
+  moveCategoryAndDelete: (fromId: string, toId: string) => CategoryMoveOutcome;
 
   upsertBudget: (b: { id?: string; categoryId: string; amount: number }) => void;
   removeBudget: (id: string) => void;
@@ -145,6 +155,41 @@ export const useDataStore = create<DataState>((set, get) => ({
     const category = repo.insertCategory(c);
     set((s) => ({ categories: [...s.categories, category] }));
     return category;
+  },
+  updateCategory: (id, edit) => {
+    const current = get().categories.find((c) => c.id === id);
+    if (!current) return { ok: false, error: 'notFound' };
+    const result = applyCategoryEdit(current, edit);
+    if (!result.ok) return result;
+    const { name, nameKey, icon, color } = result.category;
+    repo.updateCategory(id, { name, nameKey, icon, color });
+    set((s) => ({ categories: s.categories.map((c) => (c.id === id ? result.category : c)) }));
+    return result;
+  },
+  deleteCategory: (id) => {
+    const { categories, transactions, recurringRules, budgets } = get();
+    const category = categories.find((c) => c.id === id);
+    if (!category) return { plan: null, deleted: false };
+    const plan = planCategoryDeletion({ category, categories, transactions, recurringRules, budgets });
+    // Only a category nothing uses can be deleted here; a used one needs a target.
+    if (plan.kind !== 'unused') return { plan, deleted: false };
+    const { deletedBudgetId } = repo.deleteCategory(id);
+    get().reload();
+    if (deletedBudgetId) {
+      const budgetId = deletedBudgetId;
+      void import('@/services/budgetAlerts').then((m) => m.cancelBudgetAlert(budgetId));
+    }
+    return { plan, deleted: true };
+  },
+  moveCategoryAndDelete: (fromId, toId) => {
+    const result = repo.moveCategoryActivityAndDelete(fromId, toId);
+    if (!result.ok) return result;
+    get().reload();
+    if (result.deletedBudgetId) {
+      const budgetId = result.deletedBudgetId;
+      void import('@/services/budgetAlerts').then((m) => m.cancelBudgetAlert(budgetId));
+    }
+    return { ok: true };
   },
 
   upsertBudget: (b) => {
