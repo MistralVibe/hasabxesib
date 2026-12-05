@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Alert, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Alert, Image, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
@@ -536,21 +536,21 @@ export default function SettingsScreen() {
 
         <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.about')}</Text>
         <Card style={cardStyle}>
-          <View style={styles.aboutRow}>
-            <View style={styles.flex}>
-              <Text style={[theme.type.body.rowTitleBold, { color: c.text }]}>HasabXesib</Text>
-              <Text style={[theme.type.body.small, styles.aboutVersion, { color: c.textSecondary }]}>
-                {t('settings.version', { version: Constants.expoConfig?.version ?? '1.0.0' })}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.leaf,
-                { backgroundColor: c.accentSoft, borderRadius: theme.radii.full, borderCurve: 'continuous' },
-              ]}
-            >
-              <Ionicons name="add-circle-outline" size={20} color={c.accent} />
-            </View>
+          {/* The app's own icon above the name and version, centred: 48 with the iOS rounded-square
+              proportion (48 * 0.22 ≈ 10.6; radii.sm is 10, the nearest token). The name beside it
+              says what it is, so the image is not its own accessibility element. */}
+          <View style={styles.aboutCol}>
+            <Image
+              source={require('../../assets/icon.png')}
+              accessible={false}
+              style={[styles.aboutIcon, { borderRadius: theme.radii.sm, borderCurve: 'continuous' }]}
+            />
+            <Text style={[theme.type.body.rowTitleBold, { color: c.text, marginTop: theme.spacing.sm }]}>
+              HasabXesib
+            </Text>
+            <Text style={[theme.type.body.small, styles.aboutVersion, { color: c.textSecondary }]}>
+              {t('settings.version', { version: Constants.expoConfig?.version ?? '2.0.0' })}
+            </Text>
           </View>
         </Card>
       </View>
@@ -628,8 +628,8 @@ const styles = StyleSheet.create({
   },
   importSep: { borderTopWidth: 1 },
 
-  // — about —
-  aboutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  // — about: the icon centred above the name and version —
+  aboutCol: { alignItems: 'center' },
+  aboutIcon: { width: 48, height: 48 },
   aboutVersion: { marginTop: 2 },
-  leaf: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
 });
