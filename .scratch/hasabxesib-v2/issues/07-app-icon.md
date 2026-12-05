@@ -8,7 +8,7 @@ About card and the splash background are ticket 08.
 **Chosen look (the user's pick, 2026-12-05): "C1 — the pie and the dollar sign".**
 The drawing is the prototype's `pie1` mark
 (`.scratch/hasabxesib-v2/prototypes/icon-candidates.html`, the `pieMark`
-function with one dollar sign at font size 21), on a 108-unit canvas centred
+function with one dollar sign at font size 28), on a 108-unit canvas centred
 at (54, 54):
 
 - a ring sector from 15° to 255° clockwise from 12 o'clock (two thirds of a
@@ -16,9 +16,13 @@ at (54, 54):
   gradient from (0,0) to (1,1) of the canvas: indigo `#6366F1` at 0, violet
   `#8B5CF6` at 0.5, pink `#EC4899` at 1, with square ends (no round caps);
 - a dollar sign "$" centred at the point at radius 22 and angle 315° (the gap
-  at the top left), upright, in the soft lavender `#C7D2FE`, about 21 units
-  tall (a bold sans-serif; the app's Inter Extra Bold if the renderer can load
-  it, otherwise the system's bold face), one sign only.
+  at the top left), upright, in the soft lavender `#C7D2FE`, about 28 units
+  tall (font size 28; the user asked for the sign to be bigger than the
+  prototype's first 21), one sign only, in a bold sans-serif (the app's Inter
+  Extra Bold if the renderer can load it, otherwise the system's bold face).
+  Its ink must stay inside the safe
+  zone (33 from the centre) and touch no part of the ring; if the top-left of
+  the S reaches past 33, move the sign's centre 1 unit closer to the centre.
 
 The user's reasons: the pie is the app's own shape, and the dollar sign stands
 for money in the slice's place. If the user later prefers two signs, the
