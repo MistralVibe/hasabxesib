@@ -247,3 +247,78 @@ new the user asks for is added to `.scratch/hasabxesib-v2/IDEAS.md` and built
 as v2; v1 gets only fixes. Every subagent of v2 (and of any v1 fix) runs on
 DeepSeek v4.1 flash with max thinking: spawn it with `config_name: "deepseek"`
 (see "Standing rules" at the top of this file).
+
+## v2 BUILT — code complete at `2b64109` (2026-12-05); the user's phone pass is the open item
+
+Spec `.scratch/hasabxesib-v2/SPEC.md`, tickets `00..09` in
+`.scratch/hasabxesib-v2/issues/` (each with an Outcome), review reports and
+their Resolution in `.scratch/hasabxesib-v2/review/`. Twenty commits on `main`
+since `d991deb` (the v1 end), never pushed. Checks on the final tree, run by the
+orchestrator: `npx tsc --noEmit`, `npx eslint .`, `npx jest` (28 suites, 320
+tests), `CI=1 npx expo export --platform android` and `--platform web` — all
+green. Review fixed point for the next review: `2b64109`.
+
+**What v2 is (the user's decisions).**
+- **Categories** (`app/categories.tsx`, Settings → Manage → Categories, a modal
+  like Accounts): every category's name, icon and colour are editable; renaming
+  a predefined one makes it custom (no translation); deleting moves its
+  transactions and recurring rules to a same-type category and deletes its
+  budget; the last category of a type stays.
+- **Reports**: the charts end at the current month; the selector drives the
+  bar chart, the trend and the pie. Bar chart: four months visible, twelve in a
+  horizontal scroll, a tap shows the value. Trend: scrubbing with a snapping
+  marker and a readout chip. Pie (ticket 06): 224 wide, tap-to-select (the
+  slice pulls out 8, the others fade to 45%), the name in a pill outside, the
+  amount and share inside, an "Other" slice beyond five, list rows highlight
+  both ways.
+- **Remove all transactions** (ticket 03): transactions and transfers removed
+  after a local JSON backup in the app's documents folder (latest only),
+  "Restore last backup" and "Share a copy" rows, budget-alert record cleared.
+- **The app icon** (ticket 07, the user's pick **C3** after seeing the
+  prototype page `.scratch/hasabxesib-v2/prototypes/icon-candidates.html`): the
+  ring sector 15°–255°, radii 16/27, gradient indigo → violet → pink on the
+  Dusk navy `#0F172A`, and a **grey credit card** (`#94A3B8`, 27×17, corner
+  3) at radius 22 / 315°, turned 45° to the left, its stripe cut out. All six
+  images in `assets/` are rendered from one drawing by
+  `.scratch/hasabxesib-v2/tools/app-icon.mts` (`node` it; 92 pixel checks) —
+  **the splash icon included**, as the user asked. The earlier pick (a dollar
+  sign) is kept on the page as C1.
+- **The splash** (ticket 09): a JS splash view on the navy with the splash icon
+  and the phrase **"Every penny counts." / «Копейка рубль бережёт»** once the
+  fonts are loaded; the app appears when the fonts are ready and 1200 ms have
+  passed (`SPLASH_HOLD_MS` in `src/domain/splash.ts`).
+- **Ship** (ticket 08): version 2.0.0; the splash background navy set in the
+  `expo-splash-screen` config plugin (SDK 58 reads no top-level `splash` key);
+  the icon at 48 on the About card.
+
+**Open for the user — one phone pass** (the steps are in each ticket's
+Outcome): the launcher icon and the themed icon (a development or release build,
+not Expo Go), the splash in both languages and themes (including a failed font
+load: the app appears after the same delay in the system font), the About
+card, Categories add/edit/delete, remove-all with its backup, restore and
+share, the bar chart's tap and scroll, the trend scrub, the pie at every angle.
+Judgement calls to confirm or change: the top-categories list shows five rows
+(ticket 06); the monochrome icon layer is drawn at 1.32, so a circular themed
+mask may clip its tips (ticket 07, one constant).
+
+**Deferred by the review** (`.scratch/hasabxesib-v2/review/`): the About
+card's version fallback `'2.0.0'` (the v1 pattern); spacing literals that have
+no token of their value (12, 20, 7, 13, 10, 6, 48, 50, 44, −10 — listed in
+`standards.md`); the CSV share-sheet title `'HasabXesib CSV'`.
+
+**Lessons of this session (for the next orchestrator).**
+- Commit with an explicit pathspec and `SKIP_PRECOMMIT=1` while children are
+  mid-flight (`git commit -m msg -- <paths>`): a plain `git commit` swept
+  ticket 04's staged files into the planning commit `ccb2f9b` (mislabelled, not
+  lost), and the hook's type check fails on a child's half-written file. Run
+  the full checks on the combined tree at the end of each wave.
+- A child whose connection drops ("Server disconnected", "ReadError") keeps
+  its working-tree edits: `send_message` to the same child resumes it from
+  there; a fresh child is only needed when it wrote nothing.
+- The deepseek profile is confirmed: `agents.list` shows `config_name`
+  `deepseek` for every child, and `~/.vibe/logs/vibe.log` has no "is not
+  available — running" fallback since 2026-12-04.
+- Reviewers: ten-minute cap (interrupt and take what they wrote). A fixer
+  over twelve small findings across many files took about 40 minutes with one
+  connection drop; the user prefers short waits with a status check every 30
+  seconds, and a stop-and-commit after five minutes without progress.
