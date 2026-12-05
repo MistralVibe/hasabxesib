@@ -18,6 +18,15 @@ export const INPUT_KEYBOARD_GAP = 8;
  */
 const KEYBOARD_SETTLE_MS = 50;
 
+/**
+ * A scroll view can only scroll as far as its frame allows at that moment, and
+ * under Android's resize the window may still be shrinking when the first scroll
+ * runs, so that scroll is cut short. After each scroll the input is measured again
+ * after these delays and scrolled to the freshly computed offset while it is still
+ * covered; once the delays run out (three scrolls in all) the attempts stop.
+ */
+const CORRECTION_DELAYS_MS = [120, 300];
+
 /** The measured frames the scroll offset is computed from. */
 export type FocusedInputLayout = {
   /** The focused input's frame in window coordinates (measureInWindow). */
@@ -60,29 +69,60 @@ export function scrollOffsetAboveKeyboard(layout: FocusedInputLayout): number | 
  * settled), and the returned focus handler, because focus moving between inputs
  * while the keyboard is open fires no keyboard event. Attach the handler to every
  * TextInput's `onFocus` in the container; the focused input itself is looked up
- * through TextInput.State, so no field refs are threaded through.
+ * through TextInput.State, so no field refs are threaded through. Each trigger
+ * starts one sequence of attempts (see CORRECTION_DELAYS_MS); the next trigger, a
+ * hiding keyboard and unmounting cancel the sequence still running.
  */
 export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardScrollContainer | null>): () => void {
   /** The keyboard's top edge in window coordinates; null while the keyboard is closed. */
   const keyboardTop = useRef<number | null>(null);
+  /** The re-measure pending after a scroll. */
+  const correctionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The attempt sequence now running; a measure that lands from an earlier one is dropped. */
+  const sequence = useRef(0);
   /** False once the effect is disposed, so a measure that lands late does not scroll. */
   const alive = useRef(true);
 
+  /** Cancels the sequence running: its pending re-measure and any measure still in flight. */
+  const cancelCorrections = useCallback(() => {
+    sequence.current += 1;
+    if (correctionTimer.current !== undefined) {
+      clearTimeout(correctionTimer.current);
+      correctionTimer.current = undefined;
+    }
+  }, []);
+
   const scrollIntoView = useCallback((top: number) => {
+    cancelCorrections();
     const scroll = scrollRef.current;
-    const input = TextInput.State.currentlyFocusedInput();
     const content = scroll?.getInnerViewRef();
-    if (!scroll || !input || !content) return;
-    scroll.measureInWindow((_x, scrollViewY, _width, scrollViewHeight) => {
-      input.measureInWindow((_ix, inputY, _iw, inputHeight) => {
-        input.measureLayout(content, (_left, contentY) => {
-          if (!alive.current) return;
-          const offset = scrollOffsetAboveKeyboard({ inputY, inputHeight, scrollViewY, scrollViewHeight, contentY, keyboardTop: top });
-          if (offset !== null) scroll.scrollTo({ y: offset, animated: true });
+    if (!scroll || !content) return;
+    const mySequence = sequence.current;
+
+    /** Scrolls when the input is covered, then measures again after each delay until it is clear or the delays run out. */
+    const correct = (delays: readonly number[]): void => {
+      const input = TextInput.State.currentlyFocusedInput();
+      if (!input) return;
+      scroll.measureInWindow((_x, scrollViewY, _width, scrollViewHeight) => {
+        input.measureInWindow((_ix, inputY, _iw, inputHeight) => {
+          input.measureLayout(content, (_left, contentY) => {
+            if (!alive.current || sequence.current !== mySequence) return;
+            const offset = scrollOffsetAboveKeyboard({ inputY, inputHeight, scrollViewY, scrollViewHeight, contentY, keyboardTop: top });
+            if (offset === null) return;
+            scroll.scrollTo({ y: offset, animated: true });
+            const [delay, ...rest] = delays;
+            if (delay !== undefined) {
+              correctionTimer.current = setTimeout(() => {
+                correctionTimer.current = undefined;
+                correct(rest);
+              }, delay);
+            }
+          });
         });
       });
-    });
-  }, [scrollRef]);
+    };
+    correct(CORRECTION_DELAYS_MS);
+  }, [cancelCorrections, scrollRef]);
 
   useEffect(() => {
     alive.current = true;
@@ -96,6 +136,7 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
         if (Platform.OS === 'ios' && top >= Dimensions.get('window').height) return;
         keyboardTop.current = top;
         if (timer) clearTimeout(timer);
+        cancelCorrections();
         timer = setTimeout(() => {
           timer = undefined;
           scrollIntoView(top);
@@ -104,15 +145,17 @@ export function useKeepFocusedInputAboveKeyboard(scrollRef: RefObject<KeyboardSc
     );
     const hideSub = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => {
       if (timer) clearTimeout(timer);
+      cancelCorrections();
       keyboardTop.current = null;
     });
     return () => {
       alive.current = false;
       if (timer) clearTimeout(timer);
+      cancelCorrections();
       showSub.remove();
       hideSub.remove();
     };
-  }, [scrollIntoView]);
+  }, [cancelCorrections, scrollIntoView]);
 
   // The keyboard may be open without this hook having seen its event (the screen
   // mounted under it), so fall back to the keyboard's last reported metrics.
