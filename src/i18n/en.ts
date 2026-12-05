@@ -289,6 +289,9 @@ export const en = {
     recurringPostedTitle: 'Recurring transaction posted',
     recurringPostedBody: '{category}: {amount}',
   },
+  splash: {
+    phrase: 'Every penny counts.',
+  },
   notFound: {
     title: 'Not found',
     goHome: 'Go home',

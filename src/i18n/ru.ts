@@ -291,6 +291,9 @@ export const ru: Dictionary = {
     recurringPostedTitle: 'Проведён платёж по правилу',
     recurringPostedBody: '{category}: {amount}',
   },
+  splash: {
+    phrase: 'Копейка рубль бережёт',
+  },
   notFound: {
     title: 'Не найдено',
     goHome: 'На главную',
