@@ -206,13 +206,20 @@ under `06: Reports: a pie that answers a press`.
 - `npx eslint "app/(tabs)/reports.tsx" src/domain/pie.ts
   src/domain/__tests__/pie.test.ts` — clean.
 - `npx jest src/domain/__tests__/pie.test.ts` — 42 passed (25 new, 17 old).
-- Also run, whole suite: `npx jest` — 25 suites, 311 tests passed, including
-  `architecture.test.ts` (reports.tsx adds no literal radius equal to a token —
-  the new ones come from `theme.radii` — and no font family literal) and
-  `i18n.smoke.test.ts` (no dictionary edited).
-- The tree carried another subagent's work in progress (`app/categories.tsx`,
-  `settings.tsx`, the icon assets and tools) throughout; none of it was
-  touched or staged, and the suite was green with it in place.
+- Also run, whole suite: `npx jest` — before this ticket's commit, 25 suites
+  and 311 tests passed, including `architecture.test.ts` (reports.tsx adds no
+  literal radius equal to a token — the new ones come from `theme.radii` — and
+  no font family literal) and `i18n.smoke.test.ts` (no dictionary edited).
+- Re-run a few minutes after the commit, the whole suite shows 26 suites passed
+  and one *failed to load*: `app/__tests__/splash.test.ts` (314 individual
+  tests passed, none failed). That is another subagent's new, in-flight file
+  for tickets 08/09 — a file this ticket does not own, mid-write in the same
+  tree — and is not caused by anything in this ticket's files. `npx tsc
+  --noEmit` and `npx eslint .` were clean over the whole tree at that moment.
+- The tree carried other subagents' work in progress throughout (`categories.tsx`,
+  `settings.tsx`, the icon assets and tools, then `_layout.tsx`, `app.json` and
+  the dictionaries); none of it was touched or staged, and this ticket's commit
+  holds its four files and nothing else.
 
 **Phone check (dark and light theme, English and Russian).**
 1. Tap each slice in turn — top, right, bottom, left and the narrow ones: the
