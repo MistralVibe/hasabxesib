@@ -96,6 +96,11 @@ the rest is convention — follow it in every edit.
 - StyleSheet for static styles; dynamic colors inline only.
 
 ## Process
+- All new work is v2 work: new requests go into `.scratch/hasabxesib-v2/`
+  (start from its `IDEAS.md`); v1 gets fixes only.
+- Every subagent runs on DeepSeek v4.1 flash with max thinking: spawn it with
+  `config_name: "deepseek"` (`.vibe/agents/deepseek.toml`). A child spawned
+  without it runs on the main session's model.
 - Work tickets blockers-first from `.scratch/hasabxesib-v1/issues/`; commit to
   `main` after every ticket/step (resilience against flaky internet). Never push.
 - `npm install` / `npm ci` install the pre-commit hook (`.githooks/pre-commit`:

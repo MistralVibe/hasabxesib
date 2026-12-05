@@ -5,6 +5,19 @@ will start v2 in a fresh session with the ask-matt flow: grill the idea first,
 build prototypes where a question needs a runnable answer, then the spec and
 the tickets. Do not start v2 unprompted.
 
+## Working rules for v2 (user decisions of 2026-12-05)
+
+- **Everything new is v2 work.** Any new request the user makes from now on is
+  added to this file and built as v2. v1 (`.scratch/hasabxesib-v1/`) gets only
+  fixes to what it already has.
+- **Every subagent runs on DeepSeek v4.1 flash with max thinking** (alias
+  `deepseek-v4-1-flash-1017` in the user's `~/.vibe/config.toml`), until the
+  user says otherwise. In this harness that means spawning each implementer and
+  each reviewer with `config_name: "deepseek"`, the profile in
+  `.vibe/agents/deepseek.toml` at the repository root; a child spawned without
+  it runs on the main session's model instead. Details are in the "Standing
+  rules" section of `.scratch/hasabxesib-v1/HANDOFF.md`.
+
 ## What the user asked for (their words, lightly ordered)
 
 1. **Categories:** add, edit and delete categories, under the Settings screen.

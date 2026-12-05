@@ -2,6 +2,34 @@
 
 Repo root: /Users/serdaratamuradov/shaxsi/projects/vibe/hasabxesib — everything is at the repo root (the `.agents/skills/` folder is Matt Pocock's skill pack prepared FOR this project, not the project). Branch `main`, never push. Parity audit taken at `54b3c98` (see the "Parity audit" section below). Review fixed point: `2c223f7`.
 
+## Standing rules (user decisions of 2026-12-05; they stand until the user changes them)
+
+1. **All new work goes to v2, not v1.** Anything new the user asks for is added
+   to `.scratch/hasabxesib-v2/` (it starts from `IDEAS.md` there), and is built
+   as v2. v1 gets only fixes to what it already has.
+2. **Every subagent runs on DeepSeek v4.1 flash with max thinking** (the alias
+   `deepseek-v4-1-flash-1017` in the user's `~/.vibe/config.toml`, which sets
+   its thinking level to `max`). This replaces the earlier per-phase choices
+   (deepseek for Phase 4, glm 5.3 for Phase 5).
+   - **How it is done in Vibe:** a child spawned without a `config_name` runs
+     on the MAIN session's model, whatever the main session uses. In this
+     harness the implementers of tickets 53-58 ran that way, on `zai-glm-5-4`,
+     not on DeepSeek.
+   - **From now on spawn every subagent (implementer or reviewer) with
+     `config_name: "deepseek"`.** That profile is `.vibe/agents/deepseek.toml`
+     in this repository: a subagent pinned to `deepseek-v4-1-flash-1017`, with
+     the working rules in its instructions (one ticket per child, only its own
+     files committed with `SKIP_PRECOMMIT=1`, the outcome written into the
+     ticket file, no expo, no push). The ticket or review task goes in the
+     spawn `message`.
+   - The profile was written on 2026-12-05 and passes Vibe's own profile
+     loader, but the session that wrote it could not see it (profiles load
+     when a session starts), so **the pinned model is not yet confirmed on a
+     real child**. In the next session, check after the first spawn that the
+     child's session log shows the deepseek model, not the main model; if the
+     spawn answers "Unknown subagent type", run `/reload` or start a fresh
+     session. To change the model later, edit `active_model` in that one file.
+
 ## What HasabXesib is
 Cross-platform (iOS+Android, Expo Go-compatible) personal budget tracker. Local-first SQLite, en+ru, TMT/USD/… any ISO currency. Tabs: Home/Transactions/Budgets/Reports/Settings + FAB. Accounts+transfers, transactions (predefined+custom categories, custom never translated), monthly per-category budgets w/ 80%/100% local notifications, recurring rules w/ auto-post + skip queue, reports (donut/bars/trend), search+filters, theme (system/light/dark), app lock, daily reminder, CSV/JSON export+import, onboarding (currency picker + quick budgets).
 
@@ -68,7 +96,7 @@ Device evidence (RZCY91BGC2P, LAN URL, 0 logcat errors in every shot): /tmp/shot
 
 Gates at HEAD (post 0a860dc): tsc clean, eslint 0 problems, jest green (75 tests), CI=1 expo export --platform android exit 0 (web export not re-run this phase).
 
-## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: v2, the user's next body of work, whose notes are in `.scratch/hasabxesib-v2/IDEAS.md` (the user starts it in a fresh session with the ask-matt flow; do not start it unprompted). Still open in v1: onboarding (ticket 49) is unchecked on a phone (it needs the app data erased; ask the user first), and the colour wave. Tickets 53-57 are accepted by the user on the phone (2026-12-05)
+## Parity audit (2026-12-04, at 54b3c98) — app vs latest prototypes. NEXT STEP: v2, the user's next body of work, whose notes are in `.scratch/hasabxesib-v2/IDEAS.md` (the user starts it in a fresh session with the ask-matt flow; do not start it unprompted; all new work is v2 work and every subagent is spawned with `config_name: "deepseek"`, see "Standing rules" at the top). Still open in v1: onboarding (ticket 49) is unchecked on a phone (it needs the app data erased; ask the user first), and the colour wave. Tickets 53-57 are accepted by the user on the phone (2026-12-05)
 
 **Phase 6 device pass, done 2026-12-05** (Expo Go on RZCY91BGC2P, bundle from `adb reverse tcp:8081`): the orchestrator checked Home, Transactions, Budgets, Reports, Settings and the Recurring list and form in dark theme with 0 errors in logcat; the user then checked the rest and reported "everything else ok", then added three more notes. Four findings, now tickets 53-56: skipping a queued date on Recurring gives no visible feedback and cannot be undone; the Transactions list touches the Filters row; the account chips on the Transaction screen have off-centre text; the note field on the three forms stays hidden behind the keyboard. Not checked: onboarding (needs the app data erased; the user has not agreed to that yet).
 
@@ -207,3 +235,9 @@ session with the ask-matt flow (grill, prototypes, spec, tickets). The
 orchestrator's proposal, for the user to confirm there: v2 is the name of the
 next body of work in the same app and repository, with its planning in the
 `.scratch/hasabxesib-v2/` folder.
+
+**USER DECISION (2026-12-05): from now on all new work is v2 work.** Anything
+new the user asks for is added to `.scratch/hasabxesib-v2/IDEAS.md` and built
+as v2; v1 gets only fixes. Every subagent of v2 (and of any v1 fix) runs on
+DeepSeek v4.1 flash with max thinking: spawn it with `config_name: "deepseek"`
+(see "Standing rules" at the top of this file).
