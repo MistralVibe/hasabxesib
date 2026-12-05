@@ -197,7 +197,9 @@ Ticket 21 (tokens v2 + tab dock + Button shadow) CODE COMPLETE and committed: 25
 ## v2 (the user's next body of work, noted 2026-12-05)
 
 Notes only, in `.scratch/hasabxesib-v2/IDEAS.md`: managing categories under
-Settings, and two interactive Reports charts (both keep the latest months when
+Settings, a Settings button that removes all transactions after saving a
+backup on the device and telling the user (transactions only; categories and
+budgets stay), and two interactive Reports charts (both keep the latest months when
 an earlier month is selected; "Income vs expenses" shows four months at a time
 and scrolls sideways, with a value shown on a pressed bar; "Spending trend"
 shows values while a finger moves along it). The user will start v2 in a fresh

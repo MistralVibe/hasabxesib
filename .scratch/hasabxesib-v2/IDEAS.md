@@ -21,6 +21,11 @@ the tickets. Do not start v2 unprompted.
      and moves along it, the chart shows the values for the point under the
      finger. The user is not sure what this is called and asked to be grilled,
      or shown a prototype, in the v2 session (not before).
+3. **Settings: a button that removes all transactions.** Before removing, the
+   app saves a backup locally on the device and tells the user; only then are
+   the transactions removed. It removes transactions only: categories and
+   budgets stay (the user listed these two; accounts and recurring rules were
+   not mentioned, see the questions).
 
 ## How v2 is organised (proposal of the orchestrator, for the user to confirm)
 
@@ -52,3 +57,12 @@ The user suggested calling this work "v2" and doing it "in that folder".
   moves a marker along the line, and a label shows the month and the amount
   under it. Should the marker snap to months? Should the label sit inside the
   chart or above the finger? What happens when the finger leaves the chart?
+- **Remove all transactions:** does "all" mean every transaction of every
+  account, including transfers between accounts? Do accounts and recurring
+  rules stay, like categories and budgets? Where is the backup saved on the
+  device (the app's own documents, which the existing JSON export and import
+  use, or a shared folder such as Downloads), and in which format? How is the
+  user told: a confirmation dialog that names the file and its location before
+  the removal, and a message after it? Should the screen offer to restore from
+  that backup afterwards? Should the button be protected by a second
+  confirmation, like the delete confirmations elsewhere in the app?
