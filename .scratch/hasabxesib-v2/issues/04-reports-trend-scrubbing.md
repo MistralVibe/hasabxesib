@@ -136,6 +136,13 @@ and appends the selected month and its amount (`reports.a11yTrendSelected`).
   a low-end Android still stutters, the next step is to memoise the cards below
   the trend card, which re-render with the screen today.
 
+**Commit.** The code above and this ticket's Outcome are on main in `ccb2f9b`,
+another subagent's commit: it ran while this ticket's paths were staged in the
+shared index and carried them in with its planning files. Nothing was reverted
+or amended — that commit is not this ticket's to rewrite — so the work sits
+under a message that does not name this ticket. This note's commit (`04: …`) is
+the ticket's own entry in the log; it changes nothing but this file.
+
 **Checks run** (this ticket's files only, 2026-12-05).
 - `npx tsc --noEmit` — clean.
 - `npx eslint "app/(tabs)/reports.tsx" src/domain/trendChart.ts
