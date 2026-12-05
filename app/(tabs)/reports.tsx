@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, TextStyle, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, TextStyle, View, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
@@ -19,6 +19,8 @@ import { pieArcs, pieCenterRowWidths, PieChip } from '@/domain/pie';
 import type { PieCenterRow } from '@/domain/pie';
 import { TREND_BASELINE, TREND_HEADROOM, TREND_HEIGHT, TREND_PLOT_HEIGHT, trendAreaRect, trendGridValues, trendPoints, trendY, withAlpha } from '@/domain/trendChart';
 import type { TrendAreaRect } from '@/domain/trendChart';
+import { BAR_CHART_HEIGHT, BAR_PLOT_HEIGHT, barCells, barChartContentWidth, barChartInitialOffset, barColumns, barHeight, barValueLabelTop } from '@/domain/barChart';
+import type { BarSeries } from '@/domain/barChart';
 import { addMonths, monthKeyOf, startOfDayISO } from '@/domain/dates';
 import { formatAmount } from '@/domain/money';
 import { Transaction } from '@/domain/types';
@@ -53,9 +55,8 @@ const PIE_CHIP_PAD_Y = 3;
 const PIE_FIGURE_MIN_SCALE = 0.6;
 const PIE_CHIP_MIN_SCALE = 0.7;
 const PIE_MAX_SLICES = 5;
-const BAR_CHART_HEIGHT = 150;
-/** Headroom above the tallest bar so the dominant month's value labels fit. */
-const BAR_LABEL_HEADROOM = 32;
+/** Every month but the current one keeps v1's 40% bars; the month in progress is drawn in the chart's soft shades instead. */
+const BAR_PAST_OPACITY = 0.4;
 /** Both charts start their plot this far from the left: a 32 label column plus a 4 gap (prototype .gline / .trendwrap). */
 const CHART_PLOT_INSET = 36;
 const CHART_LABEL_WIDTH = 32;
@@ -250,47 +251,73 @@ function SpendingPie({
   );
 }
 
-/** Income vs expense bars for the report window; the current calendar month is dominant. */
+/**
+ * Income vs expenses for the twelve months ending at the current calendar
+ * month. The plot is a horizontal scroll view over twelve month cells, four of
+ * which fill its width, and it opens scrolled to its end so the current month
+ * sits at the right edge; the gridlines and their figures stay put on the left
+ * while the cells slide past. Each cell holds an income bar left of an expenses
+ * bar with the month's short name under it; the month in progress wears the
+ * chart's soft shades and the text colour on its label. Each bar's column
+ * answers a tap over the whole plot height — so a month with nothing in it
+ * answers too — and the tapped bar's value is drawn above it, never above the
+ * plot. All geometry comes from the tested `barChart` helpers.
+ */
 function IncomeExpenseChart({
   series,
   labels,
+  monthNames,
   incomeColor,
   expenseColor,
   softIncomeColor,
   softExpenseColor,
-  height = BAR_CHART_HEIGHT,
   axisColor,
   labelColor,
   textColor,
   format,
-  accessibilityLabel,
   nowIndex,
 }: {
   series: { income: number; expense: number }[];
+  /** The short month names drawn under the cells. */
   labels: string[];
+  /** The full month names the bars announce to a screen reader. */
+  monthNames: string[];
   incomeColor: string;
   expenseColor: string;
   softIncomeColor: string;
   softExpenseColor: string;
-  height?: number;
   axisColor: string;
   labelColor: string;
   textColor: string;
   format: (value: number) => string;
-  accessibilityLabel: string;
   /** Index of the current calendar month within `series`; -1 when it is outside the window. */
   nowIndex: number;
 }) {
   const { theme } = useTheme();
+  const { t } = useI18n();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [plotWidth, setPlotWidth] = useState(0);
+  const [selected, setSelected] = useState<{ index: number; series: BarSeries } | null>(null);
+  // The chart opens at its newest month; the scroll after that is the user's.
+  const openedAtEnd = useRef(false);
+
   const max = Math.max(1, ...series.flatMap((m) => [m.income, m.expense]));
-  const plotHeight = height - BAR_LABEL_HEADROOM;
-  const barHeight = (value: number) => (value > 0 ? Math.max(2, (value / max) * plotHeight) : 0);
+  const cells = barCells(series.length, plotWidth);
+  const contentWidth = barChartContentWidth(series.length, plotWidth);
+  const initialOffset = barChartInitialOffset(series.length, plotWidth);
+  const labelHeight = theme.type.body.chartLabel.lineHeight ?? theme.type.body.chartLabel.fontSize;
+
+  // A tap on a bar selects it; the same bar again clears the value it shows.
+  const toggle = (index: number, bar: BarSeries) =>
+    setSelected((prev) => (prev && prev.index === index && prev.series === bar ? null : { index, series: bar }));
+
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
-      <View style={[styles.barChart, { height }]}>
+    <View style={styles.barChart}>
+      {/* Gridlines and their figures stay fixed while the cells scroll past. */}
+      <View pointerEvents="none" style={styles.barGridLayer}>
         {[max, max / 2].map((value, i) => (
           <React.Fragment key={`grid-${i}`}>
-            <View style={[styles.gridLine, { top: height - (value / max) * plotHeight, backgroundColor: axisColor }]} />
+            <View style={[styles.gridLine, { top: BAR_CHART_HEIGHT - (value / max) * BAR_PLOT_HEIGHT, backgroundColor: axisColor }]} />
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
@@ -300,77 +327,109 @@ function IncomeExpenseChart({
                 tabularNums,
                 styles.gridLabel,
                 // Line-height 9 over a 1px line: 4 above centres the figure on it.
-                { top: height - (value / max) * plotHeight - 4, color: labelColor },
+                { top: BAR_CHART_HEIGHT - (value / max) * BAR_PLOT_HEIGHT - 4, color: labelColor },
               ]}
             >
               {format(value)}
             </Text>
           </React.Fragment>
         ))}
-        <View style={styles.barArea}>
-          {series.map((m, i) => {
-            const isNow = i === nowIndex;
-            return (
-              <View key={i} style={[styles.barGroup, { opacity: isNow ? 1 : 0.4 }]}>
-                <View style={styles.barPair}>
-                  <View style={styles.barCol}>
-                    {isNow && m.income > 0 ? (
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.5}
-                        style={[theme.type.body.chartValue, tabularNums, styles.barValue, { color: incomeColor }]}
+      </View>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.barScroll}
+        onLayout={(e) => setPlotWidth(e.nativeEvent.layout.width)}
+        // It does not animate on opening: the current month lands at the right edge at once.
+        onContentSizeChange={(width) => {
+          if (openedAtEnd.current || width <= 0) return;
+          openedAtEnd.current = true;
+          scrollRef.current?.scrollTo({ x: initialOffset, animated: false });
+        }}
+      >
+        {/* The plot's background: a tap outside every bar's column clears the value. */}
+        <Pressable accessible={false} onPress={() => setSelected(null)} style={{ width: contentWidth }}>
+          <View style={{ height: BAR_CHART_HEIGHT }}>
+            {cells.map((cell, i) => {
+              const totals = series[i];
+              const isCurrent = i === nowIndex;
+              return (
+                <View key={cell.index} style={[styles.barCell, { left: cell.left, width: cell.width }]}>
+                  {barColumns(cell.width).map((column) => {
+                    const value = totals[column.series];
+                    const isSelected = selected?.index === i && selected.series === column.series;
+                    const color = column.series === 'income' ? incomeColor : expenseColor;
+                    const soft = column.series === 'income' ? softIncomeColor : softExpenseColor;
+                    const height = barHeight(value, max);
+                    return (
+                      <Pressable
+                        key={column.series}
+                        onPress={() => toggle(i, column.series)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('reports.a11yBar', {
+                          month: monthNames[i],
+                          series: column.series === 'income' ? t('common.income') : t('reports.expenseLabel'),
+                          amount: format(value),
+                        })}
+                        accessibilityState={{ selected: isSelected }}
+                        style={[styles.barColumn, { left: column.left, width: column.width }]}
                       >
-                        {format(m.income)}
-                      </Text>
-                    ) : null}
-                    <LinearGradient
-                      colors={[softIncomeColor, incomeColor]}
-                      start={{ x: 0, y: 1 }}
-                      end={{ x: 0, y: 0 }}
-                      style={[styles.bar, { height: barHeight(m.income) }]}
-                    />
-                  </View>
-                  <View style={styles.barCol}>
-                    {isNow && m.expense > 0 ? (
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.5}
-                        style={[theme.type.body.chartValue, tabularNums, styles.barValue, { color: expenseColor }]}
-                      >
-                        {format(m.expense)}
-                      </Text>
-                    ) : null}
-                    <LinearGradient
-                      colors={[softExpenseColor, expenseColor]}
-                      start={{ x: 0, y: 1 }}
-                      end={{ x: 0, y: 0 }}
-                      style={[styles.bar, { height: barHeight(m.expense) }]}
-                    />
-                  </View>
+                        {isCurrent ? (
+                          // The month in progress stays pale, so it never reads as a drop in spending.
+                          <View style={[styles.bar, { width: column.barWidth, height, backgroundColor: soft }]} />
+                        ) : (
+                          <LinearGradient
+                            colors={[soft, color]}
+                            start={{ x: 0, y: 1 }}
+                            end={{ x: 0, y: 0 }}
+                            style={[styles.bar, { width: column.barWidth, height, opacity: BAR_PAST_OPACITY }]}
+                          />
+                        )}
+                        {isSelected ? (
+                          <View
+                            pointerEvents="none"
+                            style={[
+                              styles.barValue,
+                              // The label is centred on its bar's column and may run past the cell.
+                              { top: barValueLabelTop(height, labelHeight), left: (column.width - cell.width) / 2, width: cell.width },
+                            ]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.5}
+                              style={[theme.type.body.chartLabel, tabularNums, styles.barValueText, { color }]}
+                            >
+                              {format(value)}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
                 </View>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-      <View style={[styles.axis, { backgroundColor: axisColor }]} />
-      <View style={styles.axisRow}>
-        {labels.map((label, i) => (
-          <Text
-            key={i}
-            numberOfLines={1}
-            style={[
-              i === nowIndex ? theme.type.body.chartLabelBold : theme.type.body.chartLabel,
-              styles.axisLabel,
-              { color: i === nowIndex ? textColor : labelColor },
-            ]}
-          >
-            {label}
-          </Text>
-        ))}
-      </View>
+              );
+            })}
+          </View>
+          <View style={[styles.axis, { backgroundColor: axisColor }]} />
+          <View style={styles.axisRow}>
+            {labels.map((label, i) => (
+              <Text
+                key={i}
+                numberOfLines={1}
+                style={[
+                  i === nowIndex ? theme.type.body.chartLabelBold : theme.type.body.chartLabel,
+                  styles.axisLabel,
+                  { width: cells[i]?.width ?? 0, color: i === nowIndex ? textColor : labelColor },
+                ]}
+              >
+                {label}
+              </Text>
+            ))}
+          </View>
+        </Pressable>
+      </ScrollView>
     </View>
   );
 }
@@ -566,11 +625,13 @@ export default function ReportsScreen() {
     () => pieRows.map((row) => ({ color: row.category.color, share: row.share })),
     [pieRows],
   );
+  // Both charts always end at the current calendar month; the selector above
+  // them keeps driving the pie, the lists and the comparison chip (ticket 02).
   const monthly = useMemo(
-    () => monthlyIncomeExpense(transactions, monthKey, WINDOW_MONTHS),
-    [transactions, monthKey],
+    () => monthlyIncomeExpense(transactions, thisMonth, WINDOW_MONTHS),
+    [transactions, thisMonth],
   );
-  const trend = useMemo(() => spendingTrend(transactions, monthKey, WINDOW_MONTHS), [transactions, monthKey]);
+  const trend = useMemo(() => spendingTrend(transactions, thisMonth, WINDOW_MONTHS), [transactions, thisMonth]);
   const trendValues = useMemo(() => trend.map((p) => p.total), [trend]);
   const biggest = useMemo(() => biggestTransactions(transactions, monthKey, 5), [transactions, monthKey]);
   const changeRatio = useMemo(
@@ -581,8 +642,6 @@ export default function ReportsScreen() {
   const hasMonthData = byCategory.length > 0;
   const hasWindowData = monthly.some((m) => m.income > 0 || m.expense > 0);
   const monthExpense = byCategory.reduce((sum, row) => sum + row.amount, 0);
-  const windowIncome = monthly.reduce((sum, m) => sum + m.income, 0);
-  const windowExpense = monthly.reduce((sum, m) => sum + m.expense, 0);
   const trendTop = Math.max(1, ...trendValues);
   // The axis is drawn from a zero baseline, so the spoken summary reports the
   // lowest month that actually has spending rather than the empty months.
@@ -590,8 +649,9 @@ export default function ReportsScreen() {
   const trendLow = trendSpendMonths.length > 0 ? Math.min(...trendSpendMonths) : 0;
   const trendHigh = trendSpendMonths.length > 0 ? Math.max(...trendSpendMonths) : 0;
 
-  // Cashflow strip: the window ends at the selected month, so the last slot is it.
-  const selected = monthly[monthly.length - 1];
+  // Cashflow strip: the selector's own month, which the charts' window (ending
+  // at the current month) may no longer hold once the user walks into the past.
+  const selected = useMemo(() => monthlyIncomeExpense(transactions, monthKey, 1)[0], [transactions, monthKey]);
   const selectedNet = selected.income - selected.expense;
 
   const c = theme.colors;
@@ -609,8 +669,8 @@ export default function ReportsScreen() {
   const monthShadow = isDark ? '0px 14px 34px rgba(0,0,0,0.28)' : '0px 14px 34px rgba(31,41,85,0.1)';
   const chartFormat = (value: number) => formatAmount(value, currency, locale);
 
-  // Dominant bar = the current calendar month (the prototype's fixed "now"
-  // slot), even when the user navigates the window to an older month.
+  // The current calendar month is the window's last cell (the prototype's fixed
+  // "now" slot): it is drawn pale and named in the text colour.
   const currentMonthIndex = monthly.findIndex((m) => m.month === thisMonth);
 
   // Prototype .vschip: the selected month's spending vs the previous month.
@@ -645,8 +705,9 @@ export default function ReportsScreen() {
 
   const categoryById = (id: string) => categories.find((cat) => cat.id === id);
 
-  // Screen-reader summaries: the charts are pure Views, so each one carries a
-  // spoken description of what it draws and the numbers behind it.
+  // Screen-reader summaries: the pie and the trend are pure Views, so each one
+  // carries a spoken description of what it draws and the numbers behind it.
+  // The bars announce themselves one button at a time instead (ticket 02).
   const topRow = pieRows[0];
   const pieSummary = topRow
     ? t('reports.a11yByCategory', {
@@ -655,10 +716,6 @@ export default function ReportsScreen() {
         percent: Math.round(topRow.share * 100),
       })
     : t('reports.a11yByCategoryEmpty');
-  const incomeExpenseSummary = t('reports.a11yIncomeExpense', {
-    income: money(windowIncome),
-    expense: money(windowExpense),
-  });
   const trendSummary = hasWindowData
     ? t('reports.a11yTrend', { min: money(trendLow), max: money(trendHigh) })
     : t('reports.a11yTrendEmpty');
@@ -798,7 +855,7 @@ export default function ReportsScreen() {
           </Card>
         ) : null}
 
-        {/* — income vs expenses: dominant selected month — */}
+        {/* — income vs expenses: scrollable bars ending at the current month — */}
         <Card style={[styles.card, { boxShadow: cardShadow }]}>
           <View style={styles.ieHeader}>
             <CardTitle title={t('reports.incomeVsExpense')} color={c.text} />
@@ -821,6 +878,7 @@ export default function ReportsScreen() {
           <IncomeExpenseChart
             series={monthly}
             labels={monthly.map((m) => shortMonth(m.month, locale))}
+            monthNames={monthly.map((m) => monthLabel(m.month, locale))}
             incomeColor={c.income}
             expenseColor={c.expense}
             softIncomeColor={softIncome}
@@ -829,7 +887,6 @@ export default function ReportsScreen() {
             labelColor={c.textSecondary}
             textColor={c.text}
             format={chartFormat}
-            accessibilityLabel={incomeExpenseSummary}
             nowIndex={currentMonthIndex}
           />
         </Card>
@@ -1065,17 +1122,22 @@ const styles = StyleSheet.create({
   ieDot: { width: 9, height: 9, borderRadius: 9999, borderCurve: 'continuous' },
   ieLegendText: { flexShrink: 1 },
   barChart: { marginTop: 14 },
+  // The fixed scale: the gridlines and their figures, behind the scrolling cells.
+  barGridLayer: { position: 'absolute', left: 0, right: 0, top: 0, height: BAR_CHART_HEIGHT },
   gridLine: { position: 'absolute', left: CHART_PLOT_INSET, right: 0, height: 1 },
   gridLabel: { position: 'absolute', left: 0, width: CHART_LABEL_WIDTH },
-  barArea: { position: 'absolute', left: CHART_PLOT_INSET, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  barGroup: { flex: 1, alignItems: 'center' },
-  barPair: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  barCol: { alignItems: 'center' },
-  barValue: { marginBottom: 3 },
-  bar: { width: 9, borderTopLeftRadius: 3, borderTopRightRadius: 3, borderCurve: 'continuous' },
+  // The twelve month cells scroll inside the plot; four of them fill its width.
+  barScroll: { marginLeft: CHART_PLOT_INSET },
+  barCell: { position: 'absolute', top: 0, height: BAR_CHART_HEIGHT },
+  // A bar's column answers a tap over the whole plot height, so an empty month answers too.
+  barColumn: { position: 'absolute', top: 0, height: BAR_CHART_HEIGHT, justifyContent: 'flex-end', alignItems: 'center' },
+  // The tapped bar's value, centred on its column and free to run past the cell.
+  barValue: { position: 'absolute' },
+  barValueText: { textAlign: 'center' },
+  bar: { borderTopLeftRadius: 3, borderTopRightRadius: 3, borderCurve: 'continuous' },
   axis: { height: 1, marginTop: 4 },
-  axisRow: { flexDirection: 'row', marginLeft: CHART_PLOT_INSET, marginTop: 6 },
-  axisLabel: { flex: 1, textAlign: 'center' },
+  axisRow: { flexDirection: 'row', marginTop: 6 },
+  axisLabel: { textAlign: 'center' },
 
   // — spending trend —
   trendChartWrap: { marginTop: 16, marginBottom: 6 },
