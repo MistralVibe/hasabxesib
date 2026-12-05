@@ -36,8 +36,12 @@ const BAND_RADIUS = 36;
  */
 const PIE_SIZE = 168;
 const PIE_RADIUS = PIE_SIZE / 2;
-/** Inset of the centre hole that carries the total + comparison chip. */
-const PIE_HOLE_INSET = 32;
+/**
+ * Inset of the centre hole that carries the total + comparison chip: the ring is
+ * 20 thick. At 32 the hole was too narrow where the chip sits for its longer
+ * texts; the prototype's ring starts near radius 67 of the 84 radius (ticket 58).
+ */
+const PIE_HOLE_INSET = 20;
 /** The hole is a circle of this radius: every centre row must stay inside it. */
 const PIE_HOLE_RADIUS = PIE_RADIUS - PIE_HOLE_INSET;
 /** Gaps and padding of the centre stack (the styles below use the same numbers). */
