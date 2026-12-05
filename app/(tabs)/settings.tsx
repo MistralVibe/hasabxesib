@@ -439,6 +439,17 @@ export default function SettingsScreen() {
             <Text style={[theme.type.body.rowTitleLg, { color: c.text }]}>{t('settings.recurring')}</Text>
             <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
           </Pressable>
+          <View style={[styles.rowDivider, { borderTopColor: c.border }]} />
+          <Pressable
+            style={({ pressed }) => [styles.mrow, pressed && { opacity: PRESSED_OPACITY }]}
+            onPress={() => router.push('/categories')}
+            hitSlop={ROW_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={t('settings.categories')}
+          >
+            <Text style={[theme.type.body.rowTitleLg, { color: c.text }]}>{t('settings.categories')}</Text>
+            <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
+          </Pressable>
         </Card>
 
         <Text style={[theme.type.body.captionSection, styles.sect, { color: c.textSecondary }]}>{t('settings.security')}</Text>
