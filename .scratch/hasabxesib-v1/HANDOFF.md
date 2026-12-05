@@ -230,7 +230,11 @@ backup on the device and telling the user (transactions only; categories and
 budgets stay), and two interactive Reports charts (both keep the latest months when
 an earlier month is selected; "Income vs expenses" shows four months at a time
 and scrolls sideways, with a value shown on a pressed bar; "Spending trend"
-shows values while a finger moves along it). The user will start v2 in a fresh
+shows values while a finger moves along it); a Reports pie that answers a
+press (the pressed slice is highlighted with its category and amount; the pie
+grows by at least 30%, and the category's name is shown outside the pie next
+to the pressed slice with its amount inside); and an app icon of the app's
+own. The user will start v2 in a fresh
 session with the ask-matt flow (grill, prototypes, spec, tickets). The
 orchestrator's proposal, for the user to confirm there: v2 is the name of the
 next body of work in the same app and repository, with its planning in the

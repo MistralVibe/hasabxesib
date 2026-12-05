@@ -39,6 +39,17 @@ the tickets. Do not start v2 unprompted.
    the transactions removed. It removes transactions only: categories and
    budgets stay (the user listed these two; accounts and recurring rules were
    not mentioned, see the questions).
+4. **Reports: a pie that answers a press.** The "Spending by category" pie
+   reacts to a press on one of its slices: that slice is highlighted, and the
+   screen shows which category it is and how much was spent on it.
+   - **The pie gets bigger, by at least 30%.** It is 168 points wide today, so
+     at least about 218.
+   - **Where the name and the amount go.** Either the pie is big enough to
+     carry long category names inside it, or, which the user thinks is the
+     better way, the category's name is shown outside the pie next to the
+     pressed slice and its amount is shown inside the pie.
+5. **The app's own icon.** The app needs an icon of its own; today it has none
+   that was made for it.
 
 ## How v2 is organised (proposal of the orchestrator, for the user to confirm)
 
@@ -79,3 +90,18 @@ The user suggested calling this work "v2" and doing it "in that folder".
   the removal, and a message after it? Should the screen offer to restore from
   that backup afterwards? Should the button be protected by a second
   confirmation, like the delete confirmations elsewhere in the app?
+- **Pressable pie:** does a press select one slice until the user taps
+  elsewhere or taps the slice again, or is a slice highlighted only while the
+  finger is on it? What does the pie show when nothing is pressed: the total
+  and the comparison with the previous month, as today? How is the pressed
+  slice highlighted: pulled a little out of the pie, while the others fade,
+  outlined, or a combination? With the name outside the pie, where does a long
+  name go when its slice is at the edge of the screen, and does the category's
+  row in the list under the pie highlight at the same time? Does a press open
+  the list of that category's transactions?
+- **App icon:** what should it show, and in which style (flat, gradient, a
+  symbol or letters)? Should it use the app's Dusk colours? Android shows the
+  icon in different shapes depending on the phone's launcher, and iOS shows it
+  as a rounded square; one drawing has to work in both. Should it have a
+  separate look in dark mode, as iOS and Android both allow? Is the icon shown
+  inside the app too (on the Settings "About" card)?
