@@ -1,43 +1,31 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Alert, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle, type ScrollViewInstance } from 'react-native';
+import { Alert, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { tabularNums } from '@/components/ui/tabular';
-import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP, TEXT_HIT_SLOP } from '@/components/ui/press';
+import { CHIP_HIT_SLOP, PRESSED_OPACITY, ROW_HIT_SLOP } from '@/components/ui/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Toggle } from '@/components/ui/Toggle';
+import { TimePickerSheet } from '@/components/ui/TimePicker';
 import { useI18n, Language } from '@/i18n';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDataStore } from '@/stores/useDataStore';
 import { useFormatters } from '@/hooks/useFormatters';
-import { useKeepFocusedInputAboveKeyboard } from '@/hooks/useKeepFocusedInputAboveKeyboard';
+import { parseTime } from '@/domain/timeOfDay';
 import { ThemeMode } from '@/theme/tokens';
 import { isLockAvailable } from '@/services/lock';
 import { exportCsv, exportJsonBackup, importJsonBackup } from '@/services/backup';
 import { scheduleNotification, cancelNotification, ensurePermissions } from '@/services/notifications';
 import Constants from 'expo-constants';
 
-/** Preset reminder times (24h "HH:MM"). Anything else is a custom time. */
+/** Preset reminder times (24h "HH:MM"). Anything else is a custom time, picked on the wheel sheet. */
 const REMINDER_PRESETS = ['18:00', '20:00', '21:00'];
 
-/** Parses "H:MM"/"HH:MM" into a 24h time, or null when it is not a real time. */
-function parseTime(value: string): { hour: number; minute: number } | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour > 23 || minute > 59) return null;
-  return { hour, minute };
-}
-
 export default function SettingsScreen() {
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const keepInputAboveKeyboard = useKeepFocusedInputAboveKeyboard(scrollRef);
   const { theme, mode, setMode } = useTheme();
   const { t, language, setLanguage } = useI18n();
   const { money, currency } = useFormatters();
@@ -56,11 +44,12 @@ export default function SettingsScreen() {
 
   const [busy, setBusy] = useState('');
   const router = useRouter();
-  // Settings are loaded before the tabs mount (StartupGate), so the store is a
-  // safe initial value for the editable draft.
-  const [timeDraft, setTimeDraft] = useState(settings.reminderTime);
-  const [customTimeOpen, setCustomTimeOpen] = useState(!REMINDER_PRESETS.includes(settings.reminderTime));
-  const customTimeSelected = customTimeOpen || !REMINDER_PRESETS.includes(settings.reminderTime);
+  // The wheel sheet is open; the custom chip is selected while it is, and
+  // stays selected afterwards while the stored time is not a preset.
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
+  const customTimeSelected = timePickerOpen || !REMINDER_PRESETS.includes(settings.reminderTime);
+  // The stored time shown on the custom chip when it is a valid time that is not a preset.
+  const customTimeLabel = REMINDER_PRESETS.includes(settings.reminderTime) ? null : parseTime(settings.reminderTime) ? settings.reminderTime.trim() : null;
 
   // Cards: the Settings prototype's 24 radius, 1px edge and 16/18 padding (the
   // shared Card defaults to 22 and a hairline, so the screen sets its own).
@@ -120,16 +109,12 @@ export default function SettingsScreen() {
   };
 
   const choosePresetTime = (value: string) => {
-    setTimeDraft(value);
-    setCustomTimeOpen(false);
     void applyReminderTime(value);
   };
 
-  const changeCustomTime = (text: string) => {
-    setTimeDraft(text);
-    // Only valid times are committed: the schedule must never be built from a
-    // half-typed value, and the stored setting should stay schedulable.
-    if (parseTime(text)) void applyReminderTime(text);
+  const confirmCustomTime = (value: string) => {
+    void applyReminderTime(value);
+    setTimePickerOpen(false);
   };
 
   const doExportCsv = async () => {
@@ -248,7 +233,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <Screen scrollRef={scrollRef} style={styles.screen} background={c.background}>
+    <Screen style={styles.screen} background={c.background}>
       <LinearGradient
         colors={theme.colors.skyGradient}
         start={{ x: 0.1, y: 0 }}
@@ -371,45 +356,24 @@ export default function SettingsScreen() {
                 {t('settings.reminderTime')}
               </Text>
               {optionRow(
-                [...REMINDER_PRESETS.map((preset) => ({ value: preset, label: preset })), { value: 'custom', label: t('settings.reminderTimeCustom') }],
+                [
+                  ...REMINDER_PRESETS.map((preset) => ({ value: preset, label: preset })),
+                  // A set custom time is the chip's own label ("07:30"); otherwise "Custom".
+                  { value: 'custom', label: customTimeLabel ?? t('settings.reminderTimeCustom') },
+                ],
                 customTimeSelected ? 'custom' : settings.reminderTime,
                 (v) => {
-                  if (v === 'custom') setCustomTimeOpen(true);
+                  if (v === 'custom') setTimePickerOpen(true);
                   else choosePresetTime(v);
                 },
               )}
-              {customTimeSelected ? (
-                <>
-                  <TextInput
-                    value={timeDraft}
-                    onChangeText={changeCustomTime}
-                    placeholder="HH:MM"
-                    maxLength={5}
-                    placeholderTextColor={c.textSecondary}
-                    keyboardType="numbers-and-punctuation"
-                    onFocus={keepInputAboveKeyboard}
-                    accessibilityLabel={t('settings.reminderTime')}
-                    accessibilityHint={t('settings.reminderTimeHint')}
-                    style={[
-                      theme.type.body.fieldValue,
-                      styles.timeInput,
-                      { color: c.text, borderColor: c.border, borderRadius: theme.radii.sm, borderCurve: 'continuous', backgroundColor: surface2 },
-                    ]}
-                  />
-                  {timeDraft !== '' ? (
-                    <Pressable
-                      onPress={() => { setTimeDraft(''); }}
-                      hitSlop={TEXT_HIT_SLOP}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('common.clear')}
-                      style={({ pressed }) => (pressed ? { opacity: PRESSED_OPACITY } : null)}
-                    >
-                      <Ionicons name="close" size={18} color={c.textSecondary} />
-                    </Pressable>
-                  ) : null}
-                  <Text style={[theme.type.body.small, styles.hint, { color: c.textSecondary }]}>{t('settings.reminderTimeHint')}</Text>
-                </>
-              ) : null}
+              <TimePickerSheet
+                visible={timePickerOpen}
+                value={settings.reminderTime}
+                title={t('settings.reminderTimePickerTitle')}
+                onCancel={() => setTimePickerOpen(false)}
+                onConfirm={confirmCustomTime}
+              />
             </View>
           ) : null}
         </Card>
@@ -511,14 +475,6 @@ const styles = StyleSheet.create({
 
   // — reminder block (t31) —
   reminderBlock: { marginTop: 12, gap: 10 },
-  timeInput: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    ...tabularNums,
-  },
-  hint: { marginTop: 2 },
 
   // — data buttons (import visually separated, destructive-replace warning) —
   datacol: { gap: 10 },
