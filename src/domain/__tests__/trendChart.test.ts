@@ -7,6 +7,7 @@ import {
   TrendAreaRect,
   trendAreaRect,
   trendGridValues,
+  trendNearestIndex,
   trendPoints,
   trendY,
   withAlpha,
@@ -85,6 +86,59 @@ describe('trendPoints', () => {
 
   it('returns nothing without values', () => {
     expect(trendPoints([], 264, 100)).toEqual([]);
+  });
+});
+
+describe('trendNearestIndex', () => {
+  // Twelve months over a 264 wide plot: the points sit 24 apart, the last at 264.
+
+  it('snaps a position to the point nearest to it, never between two months', () => {
+    expect(trendNearestIndex(0, 264, 12)).toBe(0);
+    expect(trendNearestIndex(11.9, 264, 12)).toBe(0);
+    expect(trendNearestIndex(12, 264, 12)).toBe(1); // exactly between two months: the later one
+    expect(trendNearestIndex(23.9, 264, 12)).toBe(1);
+    expect(trendNearestIndex(24, 264, 12)).toBe(1);
+    expect(trendNearestIndex(60, 264, 12)).toBe(3); // 12 past the 3rd point, 12 short of the 4th
+    expect(trendNearestIndex(252, 264, 12)).toBe(11);
+    expect(trendNearestIndex(264, 264, 12)).toBe(11); // the current month
+  });
+
+  it('never leaves the chart: a position past either end is clamped onto that end', () => {
+    expect(trendNearestIndex(-40, 264, 12)).toBe(0);
+    expect(trendNearestIndex(300, 264, 12)).toBe(11);
+    expect(trendNearestIndex(1e9, 264, 12)).toBe(11);
+  });
+
+  it('answers with the month the finger is drawn over: it agrees with trendPoints', () => {
+    const points = trendPoints([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 264, 12);
+    points.forEach((point, index) => {
+      expect(trendNearestIndex(point.x, 264, points.length)).toBe(index);
+    });
+    // ... and with the point whose x is genuinely the closest, position by position.
+    for (const x of [-5, 0, 3, 17, 25, 63.5, 100, 131, 260, 400]) {
+      const closest = points.reduce(
+        (best, point, index) => (Math.abs(point.x - x) < Math.abs(points[best].x - x) ? index : best),
+        0,
+      );
+      expect(trendNearestIndex(x, 264, points.length)).toBe(closest);
+    }
+  });
+
+  it('selects the only month of a one-month chart wherever the finger is', () => {
+    expect(trendNearestIndex(0, 264, 1)).toBe(0);
+    expect(trendNearestIndex(132, 264, 1)).toBe(0); // a single point is centred on the plot
+    expect(trendNearestIndex(264, 264, 1)).toBe(0);
+  });
+
+  it('has nothing to select without a month to select', () => {
+    expect(trendNearestIndex(0, 264, 0)).toBe(-1);
+    expect(trendNearestIndex(120, 264, -3)).toBe(-1);
+  });
+
+  it('keeps the first month before the plot has been measured, or for a broken position', () => {
+    expect(trendNearestIndex(120, 0, 12)).toBe(0);
+    expect(trendNearestIndex(120, -5, 12)).toBe(0);
+    expect(trendNearestIndex(Number.NaN, 264, 12)).toBe(0);
   });
 });
 

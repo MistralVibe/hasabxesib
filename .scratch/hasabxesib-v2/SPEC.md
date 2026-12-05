@@ -319,16 +319,34 @@ The user uses HasabXesib daily and has five things it does not let them do:
 
 ### The app icon
 
-- The look is chosen by the user from the prototype page
-  `prototypes/icon-candidates.html`. The mark is drawn once and rendered into
-  every image the app config references: the general icon (1024), the Android
-  foreground and monochrome layers, the favicon and the splash icon. The
-  Android background colour stays the Dusk navy already configured.
+- **The look (the user's pick, 2026-12-05, from the prototype page
+  `prototypes/icon-candidates.html`):** the Reports pie with its slice at the
+  top left replaced by a dollar sign. A ring sector of two thirds (from 15° to
+  255° clockwise from 12 o'clock) in the Dusk gradient (indigo, violet, pink),
+  and one dollar sign in the soft lavender in the gap at the top left. The
+  exact geometry and colours are recorded in ticket 07. The user's reasons:
+  the pie is the app's own shape and the sign stands for money.
+- The mark is drawn once and rendered into every image the app config
+  references: the general icon (1024), the Android foreground, background and
+  monochrome layers, the favicon and the splash icon. The Android background
+  is the Dusk navy already configured.
 - The images are produced by a script kept with the v2 planning files, with no
-  new dependency: either the system's QuickLook renderer or a small
-  dependency-free rasteriser written for the mark.
+  new dependency: either the system's QuickLook renderer (cropping its
+  letterboxed output) or a small dependency-free rasteriser written for the
+  mark.
 - The About card on Settings shows the icon at 48 points above the app's name
-  and version. The splash screen's background becomes the icon's navy.
+  and version.
+
+### The splash screen
+
+- The splash shows the mark on the Dusk navy and, once the app's fonts are
+  loaded, a short phrase at the bottom in the app's language, in the display
+  face: "Every penny counts." in English and "Копейка рубль бережёт" in
+  Russian (the user's idea: every small sum matters on the way to wealth; the
+  user may replace the wording, which is one entry per dictionary).
+- The splash view replaces the native splash screen without a frame of
+  another colour between them, and the app appears once the fonts are loaded
+  and at least 1200 ms have passed (a number the user can change).
 
 ## Testing decisions
 

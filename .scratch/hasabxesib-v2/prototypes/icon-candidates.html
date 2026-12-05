@@ -6,6 +6,7 @@
 <style>
   @font-face { font-family: "Inter"; src: url("../../../node_modules/@expo-google-fonts/inter/400Regular.ttf"); }
   @font-face { font-family: "Inter"; font-weight: 700; src: url("../../../node_modules/@expo-google-fonts/inter/700Bold.ttf"); }
+  @font-face { font-family: "Inter"; font-weight: 800; src: url("../../../node_modules/@expo-google-fonts/inter/800ExtraBold.ttf"); }
   @font-face { font-family: "Space Grotesk"; src: url("../../../node_modules/@expo-google-fonts/space-grotesk/700Bold.ttf"); }
   :root {
     --navy: #0F172A; --navy-deep: #0A0E17; --page: #F4F6FB; --text: #0F172A; --muted: #64748B;
@@ -37,8 +38,10 @@
   .strip.light .cell small { color: #475569; }
   .labels { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 10px; color: var(--muted); font-size: 12px; }
   .checker { background-image: linear-gradient(45deg, #cbd5e1 25%, transparent 25%), linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #cbd5e1 75%), linear-gradient(-45deg, transparent 75%, #cbd5e1 75%); background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0; background-color: #e2e8f0; }
-  .splash { width: 150px; height: 300px; border-radius: 24px; background: var(--navy-deep); display: grid; place-items: center; border: 1px solid #1e293b; }
+  .splash { position: relative; width: 150px; height: 300px; border-radius: 24px; background: var(--navy-deep); display: grid; place-items: center; border: 1px solid #1e293b; }
   .splash svg { width: 72px; height: 72px; }
+  .phrase { position: absolute; left: 10px; right: 10px; bottom: 30px; text-align: center; font-family: "Space Grotesk", system-ui, sans-serif; font-size: 12px; line-height: 1.3; color: #E0E7FF; letter-spacing: -0.01em; }
+  .phrase.ru { bottom: 52px; font-family: "Inter", system-ui, sans-serif; font-weight: 500; font-size: 10px; color: #818CF8; }
   .swatches { display: flex; gap: 8px; align-items: center; margin-left: auto; }
   .sw { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
   .footer { margin-top: 44px; padding: 18px 22px; background: #EEF0FF; border-radius: 18px; }
@@ -49,25 +52,28 @@
 <body>
 <main>
   <h1>HasabXesib — app icon candidates</h1>
-  <p class="lead">Three drawings for the app's own icon, all in the app's Dusk colours (indigo → violet → pink on Dusk navy). Each is shown large, in the shapes the phones use (iPhone rounded square, Android circle and squircle), on a mock home screen in dark and light, as the Android monochrome layer, and on the splash screen. <b>Reply with A, B or C</b>, or say what to change in one of them.</p>
+  <p class="lead"><b>Your pick was C, changed as you asked</b>: the small soft slice is gone and a dollar sign sits in the gap at the top left. Choose between <b>C1 (one $)</b> and <b>C2 (two $)</b>, then pick a <b>splash phrase</b> (three are shown at the bottom of this page; reply with its number, or send your own words). A and B stay at the bottom for comparison.</p>
 
-  <h2>A — The ring</h2>
+  <h2>C — The pie and the dollar (your pick, changed as you asked)</h2>
+  <div class="cand" data-cand="pie1">
+    <p><b>C1 · one dollar sign.</b> The Reports pie with a missing slice at the top left, and a dollar sign in the gap. A ring of two thirds, the gradient of the Dusk sky, the sign in the soft lavender the charts use.</p>
+    <div class="row big"></div>
+    <div class="labels"></div>
+  </div>
+  <div class="cand" data-cand="pie2">
+    <p><b>C2 · two dollar signs.</b> The same ring with "$$" in the gap. At the home-screen size (48 points) the two signs are about 4 points tall each; one sign reads better there.</p>
+    <div class="row big"></div>
+    <div class="labels"></div>
+  </div>
+
+  <h2>The earlier candidates, for comparison</h2>
   <div class="cand" data-cand="ring">
-    <p>The Home screen's budget ring, almost closed: a thick gradient arc with a small gap at the top. It reads at the smallest size and is the simplest shape of the three.</p>
+    <p><b>A — The ring.</b> The Home screen's budget ring, almost closed.</p>
     <div class="row big"></div>
     <div class="labels"></div>
   </div>
-
-  <h2>B — The letter</h2>
   <div class="cand" data-cand="letter">
-    <p>A geometric "H" built from three rounded bars, the app's initial in the display face's weight. It names the app, but a letter is less recognisable than a shape at 48 points.</p>
-    <div class="row big"></div>
-    <div class="labels"></div>
-  </div>
-
-  <h2>C — The pie</h2>
-  <div class="cand" data-cand="pie">
-    <p>The Reports pie with one slice pulled out, which is what the pie does in v2 when it is pressed. The shape that is most the app's own; the detached slice is the detail that must survive at small sizes.</p>
+    <p><b>B — The letter.</b> A geometric "H".</p>
     <div class="row big"></div>
     <div class="labels"></div>
   </div>
@@ -82,11 +88,12 @@
   <p class="lead" style="margin-bottom:12px">Android draws the icon in whatever shape the phone's launcher uses, so the drawing must sit inside the central safe zone (the dashed circle). The monochrome layer is what a themed launcher shows.</p>
   <div class="row" id="layers"></div>
 
-  <h2>Splash screen</h2>
+  <h2>Splash screen: the mark with a phrase at the bottom</h2>
+  <p class="lead" style="margin-bottom:12px">The phrase is shown in the app's display face under the mark, in English or in Russian depending on the app's language (both are drawn in each mock: Russian above, English below).</p>
   <div class="row" id="splash"></div>
 
   <div class="footer">
-    <b>How to answer.</b> Reply with a letter, for example <code>C</code>, or describe a change, for example <code>A but with the gap at the bottom right</code>. Once you pick, the chosen drawing is rendered into every image the app uses (the general icon, the Android layers, the favicon and the splash icon), and the same mark goes on the Settings About card.
+    <b>How to answer.</b> Reply with the icon and the phrase, for example <code>C1, phrase 1</code>, or send your own words for the phrase (one sentence that fits on one line at the bottom of the screen; it is translated into Russian too). The chosen drawing is then rendered into every image the app uses (the general icon, the Android layers, the favicon and the splash icon), the splash shows it with the phrase, and the same mark goes on the Settings About card.
     <div class="swatches"><span style="color:var(--muted);font-size:12px;margin-right:6px">Colours:</span><span class="sw" style="background:#6366F1" title="#6366F1 indigo"></span><span class="sw" style="background:#8B5CF6" title="#8B5CF6 violet"></span><span class="sw" style="background:#EC4899" title="#EC4899 pink"></span><span class="sw" style="background:#0F172A" title="#0F172A Dusk navy"></span></div>
   </div>
 </main>
@@ -119,15 +126,18 @@ const MARKS = {
       <rect x="61" y="31" width="11" height="46" rx="5.5"/>
       <rect x="45" y="49.5" width="18" height="9" rx="4.5"/>
     </g>`,
-  pie: (mono) => (id) => {
-    const r0 = 16, r1 = 27;
-    const [dx, dy] = pt(5.5, 315).map((v, i) => v - (i === 0 ? CX : CY)); // the detached slice moves outward along its middle angle
-    return `${defs(id)}
-      <path d="${sectorPath(r0, r1, 0, 270)}" fill="${mono ? '#fff' : `url(#g-${id})`}"/>
-      <path d="${sectorPath(r0, r1, 274, 356)}" fill="${mono ? '#fff' : '#A5B4FC'}" transform="translate(${dx.toFixed(3)} ${dy.toFixed(3)})"/>`;
-  },
+  pie1: (mono) => (id) => pieMark(id, mono, '$', 21),
+  pie2: (mono) => (id) => pieMark(id, mono, '$$', 15.5),
 };
-const NAMES = { ring: 'A', letter: 'B', pie: 'C' };
+// The ring covers two thirds (15° to 255° clockwise from 12 o'clock); the gap at the top left holds the dollar sign.
+function pieMark(id, mono, text, fontSize) {
+  const r0 = 16, r1 = 27;
+  const [tx, ty] = pt(22, 315);
+  return `${defs(id)}
+    <path d="${sectorPath(r0, r1, 15, 255)}" fill="${mono ? '#fff' : `url(#g-${id})`}" transform="rotate(0 ${CX} ${CY})"/>
+    <text x="${tx.toFixed(3)}" y="${ty.toFixed(3)}" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fontSize}" fill="${mono ? '#fff' : '#C7D2FE'}" text-anchor="middle" dominant-baseline="central" letter-spacing="-1">${text}</text>`;
+}
+const NAMES = { ring: 'A', letter: 'B', pie1: 'C1', pie2: 'C2' };
 const svg = (kind, opts = {}) => {
   const id = `${kind}-${Math.random().toString(36).slice(2, 8)}`;
   const mono = !!opts.mono;
@@ -157,23 +167,29 @@ document.querySelectorAll('.cand').forEach((el) => {
 
 // ---- home screen strips ----
 const fake = (color, glyph) => `<div class="cell"><div class="icon r-squircle" style="width:48px;height:48px;background:${color}"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="9" fill="none" stroke="#fff" stroke-width="4" ${glyph === 'play' ? 'stroke-dasharray="40 60"' : ''}/></svg></div><small>Other app</small></div>`;
+const HOME = ['ring', 'letter', 'pie1', 'pie2'];
 ['dark', 'light'].forEach((mode) => {
   const strip = document.getElementById('strip-' + mode);
-  strip.innerHTML = ['ring', 'letter', 'pie'].map((k) =>
+  strip.innerHTML = HOME.map((k) =>
     `<div class="cell"><div class="icon r-circle" style="width:48px;height:48px">${svg(k)}</div><small>${NAMES[k]}</small></div>`).join('') +
-    fake('#0F172A', 'ring') + fake('#0F172A', 'play');
+    fake('#0F172A', 'ring');
 });
 
 // ---- Android layers ----
 document.getElementById('layers').innerHTML =
-  ['ring', 'letter', 'pie'].map((k) =>
+  ['pie1', 'pie2'].map((k) =>
     `<div class="cell"><div class="icon checker r-squircle" style="width:140px;height:140px">${svg(k, { safe: true })}</div><small>${NAMES[k]} · foreground with the safe zone</small></div>` +
     `<div class="cell"><div class="icon" style="width:140px;height:140px;background:#3b5b3b">${svg(k, { mono: true })}</div><small>${NAMES[k]} · monochrome on a themed background</small></div>`
   ).join('');
 
-// ---- splash ----
-document.getElementById('splash').innerHTML = ['ring', 'letter', 'pie'].map((k) =>
-  `<div class="cell"><div class="splash">${svg(k)}</div><small>${NAMES[k]} · splash</small></div>`).join('');
+// ---- splash: the mark with a phrase at the bottom, one mock per phrase ----
+const PHRASES = [
+  ['Every penny counts.', 'Копейка рубль бережёт'],
+  ['Big things start small.', 'Большое начинается с малого'],
+  ['Small savings today, wealth tomorrow.', 'Небольшие сбережения сегодня — богатство завтра'],
+];
+document.getElementById('splash').innerHTML = PHRASES.map(([en, ru], i) =>
+  `<div class="cell"><div class="splash" style="width:160px;height:330px">${svg('pie1', { scale: 1.1 })}<div class="phrase">${en}</div><div class="phrase ru">${ru}</div></div><small>phrase ${i + 1} · English and Russian</small></div>`).join('');
 </script>
 </body>
 </html>

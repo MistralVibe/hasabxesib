@@ -5,8 +5,42 @@ page (`.scratch/hasabxesib-v2/prototypes/icon-candidates.html`), in every
 image the app configuration references, replacing the template's images. The
 About card and the splash background are ticket 08.
 
-**Chosen look:** _(the user's pick is recorded here before this ticket starts;
-until then the ticket waits.)_
+**Chosen look (the user's pick, 2026-12-05): "C1 — the pie and the dollar sign".**
+The drawing is the prototype's `pie1` mark
+(`.scratch/hasabxesib-v2/prototypes/icon-candidates.html`, the `pieMark`
+function with one dollar sign at font size 21), on a 108-unit canvas centred
+at (54, 54):
+
+- a ring sector from 15° to 255° clockwise from 12 o'clock (two thirds of a
+  circle), inner radius 16 and outer radius 27, filled with the linear
+  gradient from (0,0) to (1,1) of the canvas: indigo `#6366F1` at 0, violet
+  `#8B5CF6` at 0.5, pink `#EC4899` at 1, with square ends (no round caps);
+- a dollar sign "$" centred at the point at radius 22 and angle 315° (the gap
+  at the top left), upright, in the soft lavender `#C7D2FE`, about 21 units
+  tall (a bold sans-serif; the app's Inter Extra Bold if the renderer can load
+  it, otherwise the system's bold face), one sign only.
+
+The user's reasons: the pie is the app's own shape, and the dollar sign stands
+for money in the slice's place. If the user later prefers two signs, the
+prototype's `pie2` variant (two signs at font size 15.5) is the alternative.
+
+**The splash icon's proportion:** the splash image is 1024 by 1024 with the
+mark drawn at 20 percent of the width (the ring's outer diameter 205 pixels),
+centred, transparent elsewhere, so that the native splash screen shows the
+mark at a calm size. The splash view of ticket 09 draws the mark at the same
+share of the screen.
+
+**Sizes per image.** The Android foreground layer draws the mark at the
+canvas's own scale (the ring's outer radius 27 of 54: inside the safe zone of
+33). The general icon, the favicon and the monochrome layer draw the same mark
+scaled by 1.32 about the centre (the ring's outer radius 35.6 of 54), as the
+prototype's iPhone shape does; the splash image as described above. **The
+system's QuickLook renderer letterboxes**: a thumbnail request of 216 pixels
+put the drawing in the top-left 155 pixels of a 216 image, so a script that
+uses it must crop the output to the drawn square (the bounds of the pixels
+that are neither white nor transparent) before resizing it to the target
+size; verify every output's dimensions and the mark's position by sampling
+pixels, not by eye.
 
 The rules, decided with the user:
 
@@ -31,10 +65,11 @@ The rules, decided with the user:
   pixel (the App Store rejects transparency); the monochrome layer is white on
   transparency; the foreground's mark lies inside the safe zone.
 
-**Blocked by:** the user's choice of the look (recorded above).
+**Blocked by:** None (the user's pick is recorded above).
 
-**Status:** waiting for the user's pick
+**Status:** ready-for-agent
 
+- [ ] The monochrome layer is the ring sector and the dollar sign in white on transparency (the gradient is not kept in that layer).
 - [ ] Every image the app configuration references is replaced by a rendering of the chosen mark, with the sizes and properties listed above, and the app configuration's references still resolve.
 - [ ] The Android background layer is the Dusk navy; the monochrome layer is the mark's silhouette in white.
 - [ ] The rendering script is kept with the planning files and uses no new dependency; `package.json` and the lockfile are unchanged.

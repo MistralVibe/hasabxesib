@@ -17,8 +17,9 @@ different files run at the same time.
 | Data | `src/db/repositories.ts`, `src/stores/useDataStore.ts` | 01 → 03 |
 | Reports | `app/(tabs)/reports.tsx` | 02 → 04 → 06 |
 | Settings | `app/(tabs)/settings.tsx` | 03 → 05 → 08 |
-| Icon | `assets/*.png`, `.scratch/hasabxesib-v2/tools/` | 07 (after the user's pick) |
-| Ship | `app.json` (version, splash), `settings.tsx` About card | 08 |
+| Icon | `assets/*.png`, `.scratch/hasabxesib-v2/tools/` | 07 (the user picked the look on 2026-12-05) |
+| Splash | `app/_layout.tsx`, the two dictionaries (one key) | 09 (after 07) |
+| Ship | `app.json` (version, splash background), `settings.tsx` About card | 08 |
 
 ## Waves
 
@@ -26,9 +27,9 @@ different files run at the same time.
 | --- | --- | --- |
 | 1 | 00, 01 | frontier: no blockers |
 | 2 | 02, 03 | 02 needs 00's strings; 03 needs 00 and 01's files |
-| 3 | 04, 05 | 04 follows 02 on the Reports file; 05 follows 01 and 03 |
-| 4 | 06 | follows 04 on the Reports file |
-| 5 | 07, 08 | 07 after the user's pick; 08 last |
+| 3 | 04, 05, 07 | 04 follows 02 on the Reports file; 05 follows 01 and 03; 07 after the user's pick |
+| 4 | 06, 09 | 06 follows 04 on the Reports file; 09 follows 07 |
+| 5 | 08 | last: the Settings file and the app configuration |
 
 ## Review
 

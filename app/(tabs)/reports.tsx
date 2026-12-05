@@ -17,7 +17,7 @@ import { useCategoryLabel } from '@/hooks/useCategoryLabel';
 import { biggestTransactions, monthlyIncomeExpense, spendingByCategory, spendingChangeRatio, spendingTrend } from '@/domain/reports';
 import { pieArcs, pieCenterRowWidths, PieChip } from '@/domain/pie';
 import type { PieCenterRow } from '@/domain/pie';
-import { TREND_BASELINE, TREND_HEADROOM, TREND_HEIGHT, TREND_PLOT_HEIGHT, trendAreaRect, trendGridValues, trendPoints, trendY, withAlpha } from '@/domain/trendChart';
+import { TREND_BASELINE, TREND_HEADROOM, TREND_HEIGHT, TREND_PLOT_HEIGHT, trendAreaRect, trendGridValues, trendNearestIndex, trendPoints, trendY, withAlpha } from '@/domain/trendChart';
 import type { TrendAreaRect } from '@/domain/trendChart';
 import { BAR_CHART_HEIGHT, BAR_PLOT_HEIGHT, barCells, barChartContentWidth, barChartInitialOffset, barColumns, barHeight, barValueLabelTop } from '@/domain/barChart';
 import type { BarSeries } from '@/domain/barChart';
@@ -60,13 +60,13 @@ const BAR_PAST_OPACITY = 0.4;
 /** Both charts start their plot this far from the left: a 32 label column plus a 4 gap (prototype .gline / .trendwrap). */
 const CHART_PLOT_INSET = 36;
 const CHART_LABEL_WIDTH = 32;
-/** The trend's last point stops this far short of the card edge so the endpoint dot's halo clears it (prototype: 302 - 284). */
+/** The trend's last point stops this far short of the card edge so the marker's halo clears it (prototype: 302 - 284). */
 const TREND_POINT_INSET_RIGHT = 18;
-/** Endpoint marker: a 9px accent dot inside a 2px surface ring (prototype r=4.5, stroke-width 2). */
+/** The marker: a 9px accent dot inside a 2px surface ring (prototype r=4.5, stroke-width 2). */
 const TREND_DOT_SIZE = 13;
 /** How much of the accent the area fill shows at the top gridline; it fades to nothing at the baseline (prototype: .18 -> 0). */
 const TREND_FILL_OPACITY = 0.18;
-/** The prototype's radial glow around the endpoint, stepped into three discs since RN has no radial gradient (ADR-0005). */
+/** The prototype's radial glow around the marker, stepped into three discs since RN has no radial gradient (ADR-0005). */
 const TREND_HALO = [
   { size: 34, alpha: 0.05 },
   { size: 26, alpha: 0.05 },
@@ -439,10 +439,14 @@ function IncomeExpenseChart({
  * top gridline 28 down, zero on the baseline 8 up from the bottom. Three
  * gridlines carry their own labels in the 32 column at the left; the area
  * under the line is painted by rotated views clipped to the plot box and
- * faded to the surface towards the baseline; the line is 2px rotated segments
- * and only the last point carries a marker (a 9px dot in a surface ring, with
- * a stepped halo standing in for the prototype's radial glow). All geometry
- * comes from the tested `trendChart` helpers.
+ * faded to the surface towards the baseline; the line is 2px rotated segments.
+ * Exactly one marker sits on the line, at the selected month (a 9px dot in a
+ * surface ring, with a stepped halo standing in for the prototype's radial
+ * glow) and a 1px guide line in the axis colour runs through it from the top
+ * of the plot to the baseline. A finger on the plot selects the month nearest
+ * to it and the marker follows it; the page's scroll is paused while the finger
+ * is on the plot, so a sideways scrub never drags the page (ticket 04). All
+ * geometry comes from the tested `trendChart` helpers.
  */
 function TrendChart({
   values,
@@ -450,6 +454,10 @@ function TrendChart({
   format,
   accessibilityLabel,
   scaleMax,
+  selectedIndex,
+  onSelect,
+  onScrubStart,
+  onScrubEnd,
 }: {
   values: number[];
   color: string;
@@ -458,6 +466,14 @@ function TrendChart({
   accessibilityLabel: string;
   /** Caller-known scale max (the axis label value) — keeps label and drawn line in sync. */
   scaleMax?: number;
+  /** The month the marker and the guide line sit on. */
+  selectedIndex: number;
+  /** A finger on the plot selects the month nearest to it. */
+  onSelect: (index: number) => void;
+  /** A finger lands on the plot: the screen pauses its scroll for the gesture. */
+  onScrubStart: () => void;
+  /** The finger left the plot (lifted or cancelled): the screen scrolls again. */
+  onScrubEnd: () => void;
 }) {
   const { theme } = useTheme();
   const [width, setWidth] = useState(0);
@@ -466,8 +482,15 @@ function TrendChart({
   // Nothing is drawn until the box has been measured.
   const points = useMemo(() => (width > 0 ? trendPoints(values, plotWidth, max) : []), [values, plotWidth, max, width]);
   const gridValues = useMemo(() => trendGridValues(max), [max]);
-  const last = points.length > 0 ? points[points.length - 1] : null;
+  const selected = points[selectedIndex] ?? null;
   const surface = theme.colors.surface;
+
+  // `locationX` is the finger's place inside the plot layer: 0 at the first
+  // month's point, the plot's width at the last one's.
+  const selectAt = (x: number) => {
+    const index = trendNearestIndex(x, plotWidth, values.length);
+    if (index >= 0) onSelect(index);
+  };
 
   return (
     <View
@@ -546,6 +569,21 @@ function TrendChart({
           <LinearGradient colors={[withAlpha(surface, 1 - TREND_FILL_OPACITY), surface]} style={styles.trendFillFade} />
         </View>
       ) : null}
+      {/* The guide line through the selected month, under the line and its marker. */}
+      {selected ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.trendGuide,
+            {
+              left: CHART_PLOT_INSET + selected.x,
+              top: TREND_HEADROOM,
+              height: TREND_PLOT_HEIGHT,
+              backgroundColor: theme.colors.border,
+            },
+          ]}
+        />
+      ) : null}
       {points.slice(1).map((point, i) => {
         const prev = points[i];
         const dx = point.x - prev.x;
@@ -569,15 +607,17 @@ function TrendChart({
           />
         );
       })}
-      {last
+      {/* The prototype's radial glow around the marker, not a marker of its own. */}
+      {selected
         ? TREND_HALO.map(({ size, alpha }, i) => (
             <View
               key={`halo-${i}`}
+              pointerEvents="none"
               style={[
                 styles.lineHalo,
                 {
-                  left: CHART_PLOT_INSET + last.x - size / 2,
-                  top: last.y - size / 2,
+                  left: CHART_PLOT_INSET + selected.x - size / 2,
+                  top: selected.y - size / 2,
                   width: size,
                   height: size,
                   backgroundColor: withAlpha(color, alpha),
@@ -586,18 +626,36 @@ function TrendChart({
             />
           ))
         : null}
-      {/* The one marker: a 9px accent dot inside a 2px surface ring, on the last point. */}
-      {last ? (
+      {/* The one marker: a 9px accent dot inside a 2px surface ring, on the selected month. */}
+      {selected ? (
         <View
+          pointerEvents="none"
           style={[
             styles.lineDot,
             {
-              left: CHART_PLOT_INSET + last.x - TREND_DOT_SIZE / 2,
-              top: last.y - TREND_DOT_SIZE / 2,
+              left: CHART_PLOT_INSET + selected.x - TREND_DOT_SIZE / 2,
+              top: selected.y - TREND_DOT_SIZE / 2,
               backgroundColor: color,
               borderColor: surface,
             },
           ]}
+        />
+      ) : null}
+      {/* The plot answers a finger: it claims the touch on contact, so the page
+          under it cannot start scrolling while a month is being read. */}
+      {plotWidth > 0 && values.length > 0 ? (
+        <View
+          style={[styles.trendTouch, { left: CHART_PLOT_INSET, width: plotWidth }]}
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={(e) => {
+            onScrubStart();
+            selectAt(e.nativeEvent.locationX);
+          }}
+          onResponderMove={(e) => selectAt(e.nativeEvent.locationX)}
+          // A scroll view that starts dragging must not take the gesture back.
+          onResponderTerminationRequest={() => false}
+          onResponderRelease={onScrubEnd}
+          onResponderTerminate={onScrubEnd}
         />
       ) : null}
     </View>
@@ -615,6 +673,11 @@ export default function ReportsScreen() {
 
   const thisMonth = monthKeyOf(startOfDayISO(new Date()));
   const [monthKey, setMonthKey] = useState(thisMonth);
+  // The trend's own selection: null until the user touches the chart, which
+  // reads as the current (last) month of the window (ticket 04).
+  const [trendIndex, setTrendIndex] = useState<number | null>(null);
+  // A finger on the plot pauses the page's scroll for the gesture.
+  const [scrubbing, setScrubbing] = useState(false);
 
   const byCategory = useMemo(
     () => spendingByCategory(transactions, categories, monthKey),
@@ -648,6 +711,11 @@ export default function ReportsScreen() {
   const trendSpendMonths = trendValues.filter((value) => value > 0);
   const trendLow = trendSpendMonths.length > 0 ? Math.min(...trendSpendMonths) : 0;
   const trendHigh = trendSpendMonths.length > 0 ? Math.max(...trendSpendMonths) : 0;
+  // The marker's month: the current (last) month until a touch moves it, and
+  // never past the window's end when the window itself has shifted under it.
+  const lastTrendIndex = Math.max(0, trend.length - 1);
+  const trendSelection = Math.min(trendIndex ?? lastTrendIndex, lastTrendIndex);
+  const trendSelected = trend[trendSelection];
 
   // Cashflow strip: the selector's own month, which the charts' window (ending
   // at the current month) may no longer hold once the user walks into the past.
@@ -719,10 +787,27 @@ export default function ReportsScreen() {
   const trendSummary = hasWindowData
     ? t('reports.a11yTrend', { min: money(trendLow), max: money(trendHigh) })
     : t('reports.a11yTrendEmpty');
+  // The chip in the trend card's title row: the month the marker reads and its
+  // amount in the axis formatter, e.g. "Nov · 1,234.56".
+  const trendChipText = trendSelected
+    ? `${shortMonth(trendSelected.month, locale)} · ${chartFormat(trendSelected.total)}`
+    : '';
+  // The chart still describes the whole window; the marker's month is appended.
+  const trendSelectedText = trendSelected
+    ? t('reports.a11yTrendSelected', {
+        month: monthLabel(trendSelected.month, locale),
+        amount: money(trendSelected.total),
+      })
+    : '';
+  const trendChartSummary =
+    hasWindowData && trendSelectedText ? `${trendSummary}. ${trendSelectedText}` : trendSummary;
 
   return (
     <Screen scroll={false} style={styles.screen} background={c.background}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: theme.spacing.xxl }]}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: theme.spacing.xxl }]}
+        scrollEnabled={!scrubbing}
+      >
         {/* — compact dusk band; the month card straddles its bottom edge — */}
         <LinearGradient
           colors={c.skyGradient}
@@ -891,9 +976,20 @@ export default function ReportsScreen() {
           />
         </Card>
 
-        {/* — spending trend — */}
+        {/* — spending trend: a finger on the plot reads a month — */}
         <Card style={[styles.card, { boxShadow: cardShadow }]}>
-          <CardTitle title={t('reports.trend')} color={c.text} />
+          <View style={styles.trendHeader}>
+            <View style={styles.flex}>
+              <CardTitle title={t('reports.trend')} color={c.text} />
+            </View>
+            {hasWindowData ? (
+              <View style={[styles.trendChip, { backgroundColor: surface2, borderColor: hairline }]}>
+                <Text numberOfLines={1} style={[theme.type.body.trendChip, tabularNums, { color: c.text }]}>
+                  {trendChipText}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           <Text style={[theme.type.body.small, styles.cardCaption, { color: c.textSecondary }]}>{t('reports.lastMonths')}</Text>
           {hasWindowData ? (
             <View style={styles.trendChartWrap}>
@@ -901,16 +997,13 @@ export default function ReportsScreen() {
                 values={trendValues}
                 color={c.accent}
                 format={chartFormat}
-                accessibilityLabel={trendSummary}
+                accessibilityLabel={trendChartSummary}
                 scaleMax={trendTop}
+                selectedIndex={trendSelection}
+                onSelect={setTrendIndex}
+                onScrubStart={() => setScrubbing(true)}
+                onScrubEnd={() => setScrubbing(false)}
               />
-              <View style={[styles.trendChip, { backgroundColor: surface2, borderColor: hairline }]}>
-                <Text numberOfLines={1} style={[theme.type.body.trendChip, tabularNums, { color: c.text }]}>
-                  {/* The figure is the prototype's 800 run; the month stays at 700. */}
-                  <Text style={theme.type.body.trendChipValue}>{money(monthExpense)}</Text>
-                  {` · ${shortMonth(monthKey, locale)}`}
-                </Text>
-              </View>
             </View>
           ) : (
             <EmptyState icon="trending-down-outline" title={t('reports.noData')} />
@@ -1140,19 +1233,23 @@ const styles = StyleSheet.create({
   axisLabel: { textAlign: 'center' },
 
   // — spending trend —
+  trendHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   trendChartWrap: { marginTop: 16, marginBottom: 6 },
   trendAxisLabel: { position: 'absolute', left: 0, width: CHART_LABEL_WIDTH },
   trendGrid: { position: 'absolute', height: 1 },
+  // The 1px guide line through the selected month, from the top gridline to the baseline.
+  trendGuide: { position: 'absolute', width: 1 },
+  // The plot's finger layer: a transparent strip over the drawn line only, so the axis labels stay out of it.
+  trendTouch: { position: 'absolute', top: 0, height: TREND_HEIGHT },
   // Clip box for the area fill: from the top gridline down to the baseline.
   trendFillClip: { position: 'absolute', overflow: 'hidden' },
   // One segment's column of that box, so a fill rect never reaches under its neighbour's line.
   trendAreaClip: { position: 'absolute', overflow: 'hidden' },
   trendArea: { position: 'absolute', transformOrigin: '0% 0%' },
   trendFillFade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  // The title row's readout: the selected month and its amount (prototype .tchip).
   trendChip: {
-    position: 'absolute',
-    top: -2,
-    right: 40,
+    flexShrink: 1,
     borderRadius: 9999,
     borderCurve: 'continuous',
     borderWidth: 1,

@@ -53,6 +53,25 @@ export function trendPoints(values: number[], width: number, max: number): Point
   }));
 }
 
+/**
+ * The month a finger on the plot reads: the index of the point nearest to a
+ * horizontal position, in the plot's own coordinates (0 at the first month's
+ * point, `plotWidth` at the last one's — the layout `trendPoints` draws). A
+ * position between two months snaps to the nearer one, and one past either end
+ * is clamped onto that end, so the selection never leaves the chart and never
+ * lands between two months. -1 when there are no months to select; the first
+ * month while the plot has no width to snap to.
+ */
+export function trendNearestIndex(x: number, plotWidth: number, count: number): number {
+  const months = Math.trunc(count);
+  if (months <= 0) return -1;
+  // A one-month chart centres its only point, so every position is that month.
+  if (months === 1 || !(plotWidth > 0)) return 0;
+  const position = Number.isFinite(x) ? x : 0;
+  const nearest = Math.round((position / plotWidth) * (months - 1));
+  return Math.min(months - 1, Math.max(0, nearest));
+}
+
 export interface TrendAreaRect {
   left: number;
   top: number;
